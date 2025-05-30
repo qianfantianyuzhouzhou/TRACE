@@ -1,0 +1,36 @@
+from strip_string import strip_string,extract_answer
+from trajectory import extract_program_output,extract_program
+
+def parse_question(example, data_name):
+    if data_name == "math":
+        for key in ["question", "problem", "Question", "input"]:
+            if key in example:
+                question = example[key]
+                break
+    
+    return question
+
+def parse_ground_truth(example, data_name):
+    if data_name in ["math"]:
+        gt_cot = example["solution"]
+        gt_answer = example["answer"]
+    return gt_cot,gt_answer
+
+STRIP_EXCEPTIONS = ["carp_en", "minerva_math"]
+
+def run_execute(executor, result, prompt_type, data_name, execute=False):
+    if not result or result == "error":
+        return None, None
+    report = None
+
+    if "program_only" in prompt_type:
+        prediction = extract_program_output(result)
+    elif prompt_type in ["pot", "pal"] and execute:
+        code = extract_program(result)
+        prediction, report = executor.apply(code)
+    else:
+        prediction = extract_answer(result, data_name)
+
+    # prediction = strip_string(prediction, skip_unit=data_name == "carp_en")
+    prediction = strip_string(prediction, skip_unit=data_name in STRIP_EXCEPTIONS)
+    return prediction, report
