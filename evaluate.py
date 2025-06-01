@@ -28,6 +28,7 @@ def parse_args():
     parser.add_argument("--n_sampling", default=1, type=int)
     parser.add_argument("--temperature", default=0, type=float)
     parser.add_argument("--top_p", default=1, type=float)
+    parser.add_argument("--dtype", default="bf16", type=str)
     parser.add_argument("--max_tokens_per_call", default=2048, type=int)
     args = parser.parse_args()
     return args
@@ -49,7 +50,8 @@ def setup(args):
     llm = LLM(
         model=args.model_name_or_path,
         tensor_parallel_size=len(available_gpus),
-        trust_remote_code=True
+        trust_remote_code=True,
+        dtype=args.dtype
     )
     tokenizer = AutoTokenizer.from_pretrained(args.model_name_or_path)
     result = main(llm,tokenizer,args.data_name,args)

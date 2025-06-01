@@ -19,6 +19,8 @@ python3 -u evaluate.py \
     --temperature 0.6 \
     --n_sampling 1 \
     --top_p 1 \
+    --dtype float16 \
+    
 
 # English multiple-choice datasets
 # DATA_NAME="aqua,sat_math,mmlu_stem"
