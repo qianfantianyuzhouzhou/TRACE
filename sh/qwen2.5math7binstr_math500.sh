@@ -1,6 +1,6 @@
 set -ex
 
-PROMPT_TYPE="cot"
+PROMPT_TYPE="qwen25-math-cot"
 MODEL_NAME_OR_PATH="/home/lijiakun25/models/Qwen2.5-math-7b-instr"
 DATA_DIR="/home/lijiakun25/models/datasets/math500/test.jsonl"
 
