@@ -1,0 +1,83 @@
+from utils import set_seed
+import argparse
+import os
+from transformers import AutoTokenizer
+from vllm import LLM, SamplingParams
+from datetime import datetime
+import multiprocessing
+
+from parse import parse_question, parse_ground_truth,run_execute
+from data_loader import load_data
+from base_tree import BaseTree
+
+OUTPUT_DIR = "./output/"
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model_name_or_path", default="/home/lijiakun25/models/", type=str)
+    parser.add_argument("--data_name", default="math", type=str)
+    parser.add_argument("--data_dir", default="", type=str)
+    parser.add_argument("--output_dir", default="", type=str)
+    parser.add_argument("--max_func_call", type=int, default=50)
+    # parser.add_argument("--num_shots",  default=2,type=int)
+    # parser.add_argument("--prompt_type",  default="cot",type=str)
+    # parser.add_argument("--n_sampling", default=1, type=int)
+    # parser.add_argument("--temperature", default=0, type=float)
+    # parser.add_argument("--top_p", default=1, type=float)
+    # parser.add_argument("--dtype", default="bf16", type=str)
+    # parser.add_argument("--max_tokens_per_call", default=2048, type=int)
+    parser.add_argument("--mcts_depth_limit", default=-1, type=int)
+    parser.add_argument("--uct_type",type=str,choices=["inf", "sqrt_parent"], required=True,default="inf")
+    parser.add_argument("--uct_inf", type=float, default=1.0)
+    parser.add_argument("--explore_constant", type=float, default=0.7)
+    parser.add_argument("--use_reflection", type=bool, default=True)
+
+    args = parser.parse_args()
+    return args
+
+def prepare_data(data_name, args):
+    dt_string = datetime.now().strftime("%H-%M")
+    examples = load_data(data_name=data_name,data_path=args.data_dir)
+    
+    model_name = args.model_name_or_path.split("/")[-1]
+    output_dir = args.output_dir if args.output_dir else OUTPUT_DIR
+    out_file = f"{output_dir}/{data_name}/{model_name}/{dt_string}/result.jsonl"
+    os.makedirs(f"{output_dir}/{data_name}/{model_name}/{dt_string}",exist_ok=True)
+
+    #断点机制可加
+    return examples, out_file
+
+def setup(args):
+    available_gpus = os.environ["CUDA_VISIBLE_DEVICES"].split(",")
+    llm = LLM(
+        model=args.model_name_or_path,
+        tensor_parallel_size=len(available_gpus),
+        trust_remote_code=True,
+        dtype=args.dtype
+    )
+    tokenizer = AutoTokenizer.from_pretrained(args.model_name_or_path)
+    result = main(llm,tokenizer,args.data_name,args)
+
+def main(llm, tokenizer, data_name, args):
+    examples, out_file = prepare_data(data_name, args)
+    print("=" * 50)
+    print("data:", data_name, " ,remain samples:", len(examples))
+    if len(examples) > 0:
+        print(examples[0])
+
+    tree_list = []
+    for i,example in enumerate(examples):
+        question = parse_question(example,data_name)
+        gt_cot, gt_ans = parse_ground_truth(example, data_name)
+        tree_list.append(BaseTree(i,question,gt_ans,gt_cot,args))
+
+    current_tree_list = []
+    end_prompt = []
+    max_func_call = args.max_func_call
+    for batch in range(max_func_call):
+        current_prompt = []
+        with multiprocessin
+
+if __name__ == "__main__":
+    args = parse_args()
+    set_seed()
+    setup(args)
