@@ -11,28 +11,14 @@ MAX_BATCH_TOKENS: int     = 4096     # 每个批次 token 上限
 GPU_MEM_UTIL: float | None = None    # 0–1，None 代表默认
 API_KEY: str | None        = None    # 若需鉴权填字符串；None=关闭鉴权
 
-
-def make_argv() -> list[str]:
-    """把上面的常量转成 CLI 形参列表，供 parser 使用"""
-    argv = [
-        "--model", MODEL_NAME,
-        "--tensor-parallel-size", str(TENSOR_PARALLEL),
-        "--host", HOST,
-        "--port", str(PORT),
-        "--max-batch-tokens", str(MAX_BATCH_TOKENS),
-        "--trust-remote-code",              # Qwen 系列必须
-    ]
-    if GPU_MEM_UTIL is not None:
-        argv += ["--gpu-memory-utilization", str(GPU_MEM_UTIL)]
-    if API_KEY:
-        argv += ["--api-key", API_KEY]
-    return argv
-
-def port():
-    parser = PARSER()
-    args = parser.parse_args(make_argv())
-    # run_server 是 async 函数，需要 asyncio 驱动
-    asyncio.run(run_server(args))
+# CUDA_VISIBLE_DEVICES=0,1 \
+# python -m vllm.entrypoints.openai.api_server \
+#   --model /home/lijiakun25/models/Qwen2.5-3b-Instruct \
+#   --tensor-parallel-size 2 \
+#   --host 0.0.0.0 \
+#   --port 8000 \
+#   --max-batch-tokens 4096 \
+#   --trust-remote-code
 
 def client_demo():
     client = OpenAI(
@@ -54,5 +40,4 @@ def client_demo():
     print(resp.choices[0].message.content)
 
 if __name__ == "__main__":
-    port()
     client_demo()
