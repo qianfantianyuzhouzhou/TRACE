@@ -75,7 +75,6 @@ def main(llm, tokenizer, data_name, args):
     max_func_call = args.max_func_call
     for batch in range(max_func_call):
         current_prompt = []
-        with multiprocessin
 
 if __name__ == "__main__":
     args = parse_args()

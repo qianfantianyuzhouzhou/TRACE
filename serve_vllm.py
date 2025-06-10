@@ -1,7 +1,8 @@
-from vllm.entrypoints.openai.api_server import OpenAIServer
+from vllm.entrypoints.openai.api_server import parser, run_server
 from openai import OpenAI
+import asyncio
 
-MODEL_NAME: str           = "mistralai/Mistral-7B-Instruct-v0.2"  # HF 仓库名或本地路径
+MODEL_NAME: str           = "/home/lijiakun25/models/Qwen2.5-3b-Instruct"  # HF 仓库名或本地路径
 TENSOR_PARALLEL: int      = 2        # 用几张 GPU；1=单卡
 HOST: str                 = "0.0.0.0"  # 监听地址（局域网可访问）
 PORT: int                 = 8000     # HTTP 端口
@@ -10,21 +11,26 @@ GPU_MEM_UTIL: float | None = None    # 0–1，None 代表默认
 API_KEY: str | None        = None    # 若需鉴权填字符串；None=关闭鉴权
 
 
+def make_argv() -> list[str]:
+    """把上面的常量转成 CLI 形参列表，供 parser 使用"""
+    argv = [
+        "--model", MODEL_NAME,
+        "--tensor-parallel-size", str(TENSOR_PARALLEL),
+        "--host", HOST,
+        "--port", str(PORT),
+        "--max-batch-tokens", str(MAX_BATCH_TOKENS),
+        "--trust-remote-code",              # Qwen 系列必须
+    ]
+    if GPU_MEM_UTIL is not None:
+        argv += ["--gpu-memory-utilization", str(GPU_MEM_UTIL)]
+    if API_KEY:
+        argv += ["--api-key", API_KEY]
+    return argv
+
 def port():
-    server = OpenAIServer(
-        model=MODEL_NAME,
-        tensor_parallel_size=TENSOR_PARALLEL,
-        host=HOST,
-        port=PORT,
-        max_batch_tokens=MAX_BATCH_TOKENS,
-        gpu_memory_utilization=GPU_MEM_UTIL,
-        api_key=API_KEY,
-    )
-    print(
-        f"[vLLM] Serving {MODEL_NAME!r} on http://{HOST}:{PORT} "
-        f"(TP={TENSOR_PARALLEL}, max_batch_tokens={MAX_BATCH_TOKENS})"
-    )
-    server.serve()
+    args = parser.parse_args(make_argv())
+    # run_server 是 async 函数，需要 asyncio 驱动
+    asyncio.run(run_server(args))
 
 def client_demo():
     client = OpenAI(
