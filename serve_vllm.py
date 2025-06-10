@@ -1,6 +1,7 @@
-from vllm.entrypoints.openai.api_server import parser, run_server
+from vllm.entrypoints.openai.api_server import run_server
 from openai import OpenAI
 import asyncio
+from argparse import PARSER
 
 MODEL_NAME: str           = "/home/lijiakun25/models/Qwen2.5-3b-Instruct"  # HF 仓库名或本地路径
 TENSOR_PARALLEL: int      = 2        # 用几张 GPU；1=单卡
@@ -28,6 +29,7 @@ def make_argv() -> list[str]:
     return argv
 
 def port():
+    parser = PARSER()
     args = parser.parse_args(make_argv())
     # run_server 是 async 函数，需要 asyncio 驱动
     asyncio.run(run_server(args))
