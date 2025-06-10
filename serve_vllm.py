@@ -22,7 +22,7 @@ API_KEY: str | None        = None    # 若需鉴权填字符串；None=关闭鉴
 
 def client_demo():
     client = OpenAI(
-        api_key=None,
+        api_key="EMPTY",
         base_url="http://127.0.0.1:8000/v1",
     )
 
