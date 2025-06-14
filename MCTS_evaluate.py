@@ -30,6 +30,7 @@ def parse_args():
     parser.add_argument("--uct_inf", type=float, default=1.0)
     parser.add_argument("--explore_constant", type=float, default=0.7)
     parser.add_argument("--use_reflection", type=bool, default=True)
+    parser.add_argument("--roll_policy", type=str,choices=["greedy_policy", "fast_rollout","random_policy"], required=True,default="inf")
 
     args = parser.parse_args()
     return args
