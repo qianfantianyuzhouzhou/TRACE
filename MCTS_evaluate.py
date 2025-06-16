@@ -18,7 +18,7 @@ def parse_args():
     parser.add_argument("--data_dir", default="", type=str)
     parser.add_argument("--output_dir", default="", type=str)
     parser.add_argument("--max_func_call", type=int, default=50)
-    # parser.add_argument("--num_shots",  default=2,type=int)
+    parser.add_argument("--num_shots",  default=2,type=int)
     # parser.add_argument("--prompt_type",  default="cot",type=str)
     # parser.add_argument("--n_sampling", default=1, type=int)
     # parser.add_argument("--temperature", default=0, type=float)
@@ -31,7 +31,11 @@ def parse_args():
     parser.add_argument("--explore_constant", type=float, default=0.7)
     parser.add_argument("--use_reflection", type=bool, default=True)
     parser.add_argument("--roll_policy", type=str,choices=["greedy_policy", "fast_rollout","random_policy"], required=True,default="inf")
-
+    parser.add_argument("--n_confidence",type=int, default=10)
+    parser.add_argument("--early_stop_confidence", type=float, default=0.5) # expand阶段早停的一致性阈值
+    parser.add_argument("--n_batch", type=int, default=3)
+    parser.add_argument("n_actions",type=int, default=3)
+    parser.add_argument("reward_alpha",type=float,default=0.5) # 节点一致性和自信度奖励平衡系数
     args = parser.parse_args()
     return args
 

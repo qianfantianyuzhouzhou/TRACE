@@ -1,11 +1,13 @@
 import math
 import random
 from serve_vllm import completion_request
-
+from grader import math_equal
+from strip_string import extract_answer
+from typing import Literal
 class TreeNode:
     def __init__(self, parent,action,args):
         self.state = ""
-        self.action = ""
+        self.action = action if action else ""
         self.parent = parent 
         self.depth = parent.depth + 1 if parent else 0
         self.children = {}
@@ -56,29 +58,36 @@ def get_next_step(tree: BaseTree, args):
 
 # MESSAGE: 接下来的内容都是定制化的，
 
-from 
+from .llmreasoner import get_llm_reasoner_examples
 class LLM_REASONER_TreeNode(TreeNode):
     def __init__(self, parent, args):
         super().__init__(parent, args)
+        self.confidence = 0.8
+        self.self_useful_judge = 0.5
+        self.answer = ""
     def get_state(self):
         state_list = []
         curnode = self
         while curnode.parent is not None:
-            state_list.append((curnode.action,curnode.state))
+            state_list.append((curnode.action,curnode.state,curnode.confidence))
             curnode = curnode.parent
         state_list.reverse()
         return state_list
 
 def should_expand(node:TreeNode, args):
     if node.depth >= args.mcts_depth_limit:
-        return True
+        return False
     elif node.is_terminal:
+        return False
+    else:
+        return True
+
+def is_terminal(node:TreeNode, args):
+    action = node.action
+    if get_llm_reasoner_examples()["format_last_question"] in action or node.depth == args.mcts_depth_limit:
         return True
     else:
         return False
-
-def is_terminal(node:TreeNode):
-    return
     # TODO:本函数功能是判断当前生成的节点是否是terminal。
 
 def select(tree:BaseTree,args):
@@ -117,30 +126,198 @@ def select(tree:BaseTree,args):
         tree.curnode = uct_select(tree.curnode, args)
 
 def expand(tree:BaseTree,args):
-    def expand_last_step(node:TreeNode,args):
-        
-        return 
-        # TODO:本函数功能是如果当前节点的深度达到了depth_limit - 1，则直接生成答案。输入为节点和args，输出是一个固定的prompt的list:[请生成剩下的所有过程并输出最终答案] * 1。
-    def get_actions(node:TreeNode,args):
-        return
-        # TODO:本函数功能是为当前节点生成一系列接下来要解决的子问题。输入为节点和args，输出是模型生成的当前子问题。
-    def get_state(node:TreeNode,args):
-        return
-        # TODO:本函数功能是根据当前子问题直接生成答案。输入为节点动作和节点和args，输出是模型生成的当前子问题。
-    expand_node = tree.curnode
-    if should_expand(expand_node,args):
-        prompts = []
-    elif expand_node.depth == args.mcts_depth_limit - 1:
-        prompts = expand_last_step(expand_node,args)
-    else:
-        prompts = get_actions(expand_node,args)
-    for prompt in prompts:
-        expand_node.create_child(prompt,args)
+    def get_prompt(node:TreeNode,type:Literal["action","state"],args):
+        num_shots = args.num_shots
+        examples = get_llm_reasoner_examples()
+        states = node.get_state()
+        input_prompt = ""
+        input_prompt += examples["format_prompt"]
+        input_examples = examples["format_examples"][:num_shots]
+        for input_example in input_examples:
+            for key,value in input_example.items():
+                input_prompt += key
+                input_prompt += value
+                input_prompt += "\n\n"
+            input_prompt += "\n\n"
+        input_question = examples["format_question"].format(idx=num_shots + 1, question=tree.question)
+        input_prompt += input_question
+        input_prompt += "\n\n"
+        cnt = 0
+        for subid,(question,answer,confidence) in enumerate(states):
+            if question:
+                f_subquestion = examples["format_subquestion"].format(idx=num_shots + 1, sub_idx=subid + 1)
+                input_prompt += f_subquestion
+                input_prompt += question
+                input_prompt += "\n"
+                cnt += 1
+            if answer:
+                f_subanswer = examples["format_subanswer"].format(idx=num_shots + 1, sub_idx=len(states))
+                input_prompt += f_subanswer
+                input_prompt += answer
+                input_prompt += "\n"
+                cnt += 1 
+            
+        if type == "action":
+            assert cnt == 2 * len(states)
+            format_subquestion = examples["format_subquestion"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
+            input_prompt += format_subquestion
+            if node.depth == args.mcts_depth_limit - 1:
+                input_prompt += examples["format_last_question"]
+        elif type == "state":
+            assert cnt == 2 * len(states) - 1
+            format_subanswer = examples["format_subanswer"].format(idx=num_shots + 1, sub_idx=len(states))
+            input_prompt += format_subanswer
+        return input_prompt
     
-    for child in expand_node.children.values():
-        state = get_state(child,args)
-        child.refine_state(state)
-        child.is_terminal = is_terminal(child)
+    def get_actions(node:TreeNode,args):
+        num_shots = args.num_shots
+        examples = get_llm_reasoner_examples()
+        input_prompt = get_prompt(node,"action",args)
+        
+        model_input = input_prompt
+        stop_tokens = f"Answer {num_shots+1}."
+        n_actions = 1 if node.depth == args.mcts_depth_limit - 1 else args.n_actions
+        n_batch = args.n_batch
+
+        for start1 in range(0,n_actions,n_batch):
+            stop1 = min(start1 + n_batch, n_actions)
+            n_sampling = stop1 - start1
+            outputs = completion_request(question=model_input,stop_tokens=stop_tokens,n_sampling=n_sampling).text
+            outputs = [output.strip() for output in outputs]
+            if node.depth == args.mcts_depth_limit - 1:
+                outputs = [examples["format_last_question"] + ' ' + output for output in outputs]
+            outputs = list(dict.fromkeys(outputs))
+            
+            actions = outputs
+            for action in actions:
+                node.create_child(action,args)
+        return
+        # MESSAGE:本函数功能是为当前节点生成一系列接下来要解决的子问题。输入为节点和args，输出是模型生成的当前子问题。
+
+    def get_state(node:TreeNode,args):
+        num_shots = args.num_shots
+        input_prompt = get_prompt(node,"state",args)
+
+        model_input = input_prompt
+        stop_tokens = f"Question {num_shots+2}" if "Now we can answer the final question" in node.action else f"Question {num_shots+1}."
+        n_confidence = args.n_confidence
+        n_batch = args.n_batch
+        early_stop_confidence = args.early_stop_confidence
+
+        answer_dict = {}  # map from answer to answers per num
+        text_dict = {}
+        answer_number = 0
+        answer_map = {} # 用于和answer_dict之间取得联系，知道每个int键代表什么答案
+        for start1 in range(0,n_confidence,n_batch):
+            stop1 = min(start1 + n_batch, n_confidence)
+            n_sampling = stop1 - start1
+            outputs = completion_request(question=model_input,stop_tokens=stop_tokens,n_sampling=n_sampling).text
+            for output in outputs:
+                result = output.strip()
+                answer = extract_answer(question=result,data_name=args.data_name)
+                find = False
+                for i,answer_i in answer_map.items():
+                    if math_equal(answer_i,answer):
+                        find = True
+                        answer_dict[i] = answer_dict[i] + 1
+                        break
+                if not find:
+                    answer_dict[answer_number] = 1
+                    answer_map[answer_number] = answer
+                    text_dict[answer_number] = result
+                    answer_number += 1
+            if len(answer_dict) == 0:  # no answer yet
+                continue
+            max_value = max(answer_dict.values())
+            # 找到所有对应最大值的键
+            max_keys = [key for key, value in answer_dict.items() if value == max_value]
+
+            if max_value / stop1 >= early_stop_confidence:
+                if len(answer_dict) >= 2 and len(max_keys) != 1:
+                    pass  # Tie with the second best answer
+                else:
+                    break
+            
+        if len(answer_dict) == 0:
+            print("Warning: no answer found")
+            confidence, answer,text = 0, result,result
+        else:
+            max_value = max(answer_dict.values())
+            # 找到所有对应最大值的键
+            max_keys = next(key for key, value in answer_dict.items() if value == max_value)
+            answer = answer_map[max_keys]
+            total = sum(answer_dict.values())
+            confidence = max_value / total
+            text = text_dict[max_keys]
+        final_dict = {
+            "state": text,
+            "action":node.action,
+            "answer":answer,
+            "confidence":confidence
+        }
+        assert isinstance(node,LLM_REASONER_TreeNode)
+        node.confidence = confidence
+        node.refine_state(text)
+        node.answer = answer
+        node.is_terminal = is_terminal(node,args)
+        # MESSAGE:本函数功能是根据当前子问题直接生成答案。输入为节点动作和节点和args，输出是模型生成的当前子问题。
+
+    expand_node = tree.curnode
+    if expand_node.depth == 0:
+        get_actions(expand_node,args)
+        
+    elif should_expand(expand_node,args):
+        get_state(expand_node,args)
+        get_actions(expand_node,args)
+    elif expand_node.state == "":
+        get_state(expand_node,args)
+
+
+def expand_evalutate(tree:BaseTree,args):
+    def reward(node:LLM_REASONER_TreeNode,args):
+        n_confidence = node.confidence
+        self_useful_judge = node.self_useful_judge
+        reward_alpha = args.reward_alpha
+        return self_useful_judge ** reward_alpha * n_confidence ** (1 - reward_alpha)
+    
+    def fast_reward(node:LLM_REASONER_TreeNode,args):
+        num_shots = args.num_shots
+        examples = get_llm_reasoner_examples()
+        states = node.get_state()
+        input_prompt = ""
+        input_prompt += examples["useful_prompt"]
+        useful_examples = examples["useful_examples"][:num_shots]
+        for useful_example in useful_examples:
+            for key,value in useful_example.items():
+                input_prompt += key
+                input_prompt += value
+                input_prompt += "\n"
+            input_prompt += "\n\n"
+        input_question = examples["format_question"].format(idx=num_shots + 1, question=tree.question)
+        input_prompt += input_question
+        input_prompt += "\n"
+        for subid,(question,answer,confidence) in enumerate(states):
+            if question:
+                f_subquestion = examples["format_subquestion"].format(idx=num_shots + 1, sub_idx=subid + 1)
+                input_prompt += f_subquestion
+                input_prompt += question
+                input_prompt += "\n"
+                cnt += 1
+
+        f_subquestion = examples["format_subquestion"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
+        input_prompt += f_subquestion
+
+        input_prompts = [input_prompt] * len(node.children.values())
+        for child_id, child in enumerate(node.children.values()):
+            new_question = child.action
+            input_prompts[child_id] = input_prompts[child_id] + new_question + "\n"
+            prefix = examples["useful_prefix"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
+            input_prompts[child_id] = input_prompts[child_id] + prefix
+        
+        ouputs = completion_request(input_prompts,get_next_token_logits=1,)
+            
+        #每个节点都要fast_reward所以这个地方需要for循环改进一下。
+        return 
 
 def simulate(tree:BaseTree,args):  # TODO:args增加一个选项是否将rollout后的结果加入到树里面？
     def greedy_policy(node:TreeNode,args):

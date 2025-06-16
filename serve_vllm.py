@@ -2,7 +2,7 @@ from vllm.entrypoints.openai.api_server import run_server
 from openai import OpenAI
 import asyncio
 from argparse import PARSER
-from typing import Union
+from typing import Union,Optional
 
 MODEL_NAME: str           = "/home/lijiakun25/models/Qwen2.5-3b-Instruct"  # HF 仓库名或本地路径
 TENSOR_PARALLEL: int      = 2        # 用几张 GPU；1=单卡
@@ -40,10 +40,15 @@ def client_demo():
 
     print(resp.choices[0].message.content)
 
+# question 可能是 list[str], list[dict], list[list[dict]], str分别处理
 def completion_request(
     question: Union[str, list],
     use_chat: bool = False,
     model_id: str = MODEL_NAME,
+    stop_tokens: Optional[str] = None,
+    n_sampling: int=1,
+    get_next_token_logits: int=1,
+    need_get_next_token: bool = False,
 ):
     client = OpenAI(
         api_key="EMPTY",
@@ -56,13 +61,14 @@ def completion_request(
             model=model_id, messages=messages,
             temperature=0.2, stop=["\n\n"]
         )
-        return r.choices[0].message.content.strip()
+        return {"text":r.choices[0].message.content.strip()}
     elif isinstance(question,str):
         r = client.completions.create(
             model=model_id, prompt=question,
             temperature=0.2, stop=["\n\n"]
         )
-        return r.choices[0].text.strip()
+        return {"text":r.choices[0].text.strip()}
+# return 为一个dict比较好扩展
 
 
 if __name__ == "__main__":
