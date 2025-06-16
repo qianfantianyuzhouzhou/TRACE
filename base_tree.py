@@ -3,7 +3,7 @@ import random
 from serve_vllm import completion_request
 from grader import math_equal
 from strip_string import extract_answer
-from typing import Literal
+from typing import Literal,Callable
 import numpy as np
 class TreeNode:
     def __init__(self, parent,action,args):
@@ -15,6 +15,8 @@ class TreeNode:
         self.is_terminal = False
         self.num_visits = 0
         self.value = 0.0
+    def get_q(self):
+        return self.value
     def get_state(self):
         return self.state
     def refine_state(self,state):
@@ -67,6 +69,10 @@ class LLM_REASONER_TreeNode(TreeNode):
         self.self_useful_judge = 0.5
         self.answer = ""
         self.fast_reward = 0
+        self.cum_rewards = []
+    def get_q(self):
+        return np.mean(self.cum_rewards)
+    
     def get_state(self):
         state_list = []
         curnode = self
@@ -85,12 +91,14 @@ def should_expand(node:TreeNode, args):
         return False
     elif node.is_terminal:
         return False
+    elif len(node.children.values()) != 0:
+        return False
     else:
         return True
 
 def is_terminal(node:TreeNode, args):
     action = node.action
-    if get_llm_reasoner_examples()["format_last_question"] in action or node.depth == args.mcts_depth_limit:
+    if get_llm_reasoner_examples()["last_question_query"] in action or node.depth == args.mcts_depth_limit:
         return True
     else:
         return False
@@ -114,12 +122,15 @@ def select(tree:BaseTree,args):
         best_value = 0
         best_node = []
         for child in curnode.children.values():
+            assert isinstance(child, LLM_REASONER_TreeNode)
+            if child.num_visits != len(child.cum_rewards):
+                raise AssertionError("num visit is not equal with len of cum_rewards")
             if child.num_visits > 0:
-                node_value = child.value + args.explore_constant * math.sqrt(2 * math.log(curnode.num_visits) / child.num_visits)
+                node_value = child.get_q() + args.explore_constant * math.sqrt(2 * math.log(curnode.num_visits) / child.num_visits)
             elif child.num_visits == 0 and args.uct_type == "inf":
-                node_value = child.value + args.uct_inf
+                node_value = child.get_q() + args.uct_inf
             elif child.num_visits == 0 and args.uct_type == "sqrt_parent":
-                node_value = child.value + args.explore_constant * math.sqrt(2 * math.log(curnode.num_visits))
+                node_value = child.get_q() + args.explore_constant * math.sqrt(2 * math.log(curnode.num_visits))
             
             if node_value > best_value:
                 best_node = [child]
@@ -276,7 +287,7 @@ def expand(tree:BaseTree,args):
         get_actions(expand_node,args)
     elif expand_node.state == "":
         get_state(expand_node,args)
-        expand_evalutate(tree,args)
+    expand_evalutate(tree,args)
 
 
 def expand_evalutate(tree:BaseTree,args):
@@ -346,27 +357,45 @@ def expand_evalutate(tree:BaseTree,args):
         reward(expand_node,args)
 
 
-def simulate(tree:BaseTree,args):  # TODO:args增加一个选项是否将rollout后的结果加入到树里面？
+def simulate(tree:BaseTree,args):  # FUTUREWORK:args增加一个选项是否将rollout后的结果加入到树里面？
     def greedy_policy(node:TreeNode,args):
         return
-    # TODO: policy是step式的模拟，要经过多步，每一步都根据预估价值选最大的。
+    # FUTUREWORK: policy是step式的模拟，要经过多步，每一步都根据预估价值选最大的。
     def fast_rollout(node:TreeNode,args):
         return
-    # TODO: fast_rollout是直接生成最终回答，可以直接用expand_last_step里面的。
+    # FUTUREWORK: fast_rollout是直接生成最终回答，可以直接用expand_last_step里面的。
     def random_policy(node:TreeNode,args):
         return
-    # TODO: policy是step式的模拟，要经过多步，每一步都随机选择。
-    curnode = tree.curnode
-    if args.roll_policy == "greedy_policy":
-        best_V = greedy_policy(curnode,args)
-    elif args.roll_policy == "random_policy":
-        best_V = random_policy(curnode,args)
-    elif args.roll_policy == "fast_rollout":
-        best_V = fast_rollout(curnode,args)
-    
-    #TODO:simulate的方式，这个需要定制。
+    # FUTUREWORK: policy是step式的模拟，要经过多步，每一步都随机选择。
+
+    simulate_node = tree.curnode
+    default_simulate_strategies: dict[str, Callable[[list[float]], int]] = {
+            'max': lambda x: np.argmax(x),
+            'sample': lambda x: np.random.choice(len(x), p=x),
+            'random': lambda x: np.random.choice(len(x)),
+        }
+    simulate_choice: Callable[[list[float]], int] = default_simulate_strategies.get(args.simulate_strategy)
+    while True:
+        if simulate_node.state is "" or simulate_node.depth == 0:
+            expand(simulate_node)
+        if is_terminal(simulate_node,args) or len(simulate_node.children) == 0:
+            tree.curnode == simulate_node
+            return
+        fast_rewards = [child.fast_reward for child in simulate_node.children.values()]
+        simulate_node = simulate_node.children.values()[simulate_choice(fast_rewards)]
+        
 
 
 def back_propagate(tree:BaseTree,args):
+    back_propagate_node = tree.curnode
+    assert isinstance(back_propagate_node, LLM_REASONER_TreeNode)
+    rewards = []
+    while back_propagate_node is not None:
+        back_propagate_node.num_visits += 1
+        rewards.append(back_propagate_node.value)
+        cum_reward = sum(rewards[::-1])
+        back_propagate_node.cum_rewards.append(cum_reward)
+        back_propagate_node = back_propagate_node.parent
+    #FUTUREWORK: 一个是sum路径上的总reward,一个是和其它子节点取平均值。这个地方先实现的是取sum路径上的总reward，但是我觉得他做的很不对。
     return
 

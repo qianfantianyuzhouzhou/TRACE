@@ -30,12 +30,13 @@ def parse_args():
     parser.add_argument("--uct_inf", type=float, default=1.0)
     parser.add_argument("--explore_constant", type=float, default=0.7)
     parser.add_argument("--use_reflection", type=bool, default=True)
-    parser.add_argument("--roll_policy", type=str,choices=["greedy_policy", "fast_rollout","random_policy"], required=True,default="inf")
+    # parser.add_argument("--roll_policy", type=str,choices=["greedy_policy", "fast_rollout","random_policy"], required=True,default="inf")
     parser.add_argument("--n_confidence",type=int, default=10)
     parser.add_argument("--early_stop_confidence", type=float, default=0.5) # expand阶段早停的一致性阈值
     parser.add_argument("--n_batch", type=int, default=3)
     parser.add_argument("n_actions",type=int, default=3)
     parser.add_argument("reward_alpha",type=float,default=0.5) # 节点一致性和自信度奖励平衡系数
+    parser.add_argument("simulate_strategy",type=str,choices=["max", "sample","random"], required=True,default="sample")
     args = parser.parse_args()
     return args
 
