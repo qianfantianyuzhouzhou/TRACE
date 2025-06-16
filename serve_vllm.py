@@ -48,6 +48,7 @@ def completion_request(
     stop_tokens: Optional[str] = None,
     n_sampling: int=1,
     get_next_token_logits: int=1,
+    next_token: list[str] = ["Yes", "No"],
     need_get_next_token: bool = False,
 ):
     client = OpenAI(
@@ -68,7 +69,7 @@ def completion_request(
             temperature=0.2, stop=["\n\n"]
         )
         return {"text":r.choices[0].text.strip()}
-# return 为一个dict比较好扩展
+# return 为一个dict比较好扩展 {"text":, "logits":}
 
 
 if __name__ == "__main__":

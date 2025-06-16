@@ -4,6 +4,7 @@ from serve_vllm import completion_request
 from grader import math_equal
 from strip_string import extract_answer
 from typing import Literal
+import numpy as np
 class TreeNode:
     def __init__(self, parent,action,args):
         self.state = ""
@@ -65,6 +66,7 @@ class LLM_REASONER_TreeNode(TreeNode):
         self.confidence = 0.8
         self.self_useful_judge = 0.5
         self.answer = ""
+        self.fast_reward = 0
     def get_state(self):
         state_list = []
         curnode = self
@@ -73,6 +75,10 @@ class LLM_REASONER_TreeNode(TreeNode):
             curnode = curnode.parent
         state_list.reverse()
         return state_list
+    def set_fast_reward(self,fast_reward,args):
+        self.fast_reward = fast_reward
+        if self.value == 0:
+            self.value = fast_reward
 
 def should_expand(node:TreeNode, args):
     if node.depth >= args.mcts_depth_limit:
@@ -265,12 +271,12 @@ def expand(tree:BaseTree,args):
     expand_node = tree.curnode
     if expand_node.depth == 0:
         get_actions(expand_node,args)
-        
     elif should_expand(expand_node,args):
         get_state(expand_node,args)
         get_actions(expand_node,args)
     elif expand_node.state == "":
         get_state(expand_node,args)
+        expand_evalutate(tree,args)
 
 
 def expand_evalutate(tree:BaseTree,args):
@@ -314,10 +320,31 @@ def expand_evalutate(tree:BaseTree,args):
             prefix = examples["useful_prefix"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
             input_prompts[child_id] = input_prompts[child_id] + prefix
         
-        ouputs = completion_request(input_prompts,get_next_token_logits=1,)
-            
+        outputs = completion_request(input_prompts,get_next_token_logits=1,need_get_next_token=True).logits
+        reward_alpha = args.reward_alpha
+        for output_id, output in enumerate(outputs):
+            # logits = self.base_model.get_next_token_logits(model_input, ["Yes", "No"])[0]
+            #TODO:这个地方还需要纠正
+            fast_reward_node = node.children.values()[output_id]
+            assert isinstance(fast_reward_node,LLM_REASONER_TreeNode)
+            logits = output
+            probs = np.exp(logits) / np.sum(np.exp(logits))
+            useful_prob = probs[0]
+            fast_reward = useful_prob ** reward_alpha * fast_reward_node.confidence ** (1 - reward_alpha)
+            fast_reward_node.self_useful_judge = useful_prob
+            fast_reward_node.set_fast_reward(fast_reward,args)
         #每个节点都要fast_reward所以这个地方需要for循环改进一下。
         return 
+    
+    expand_node = tree.curnode
+    if expand_node.depth == 0:
+        fast_reward(expand_node,args)
+    elif should_expand(expand_node,args):
+        reward(expand_node,args)
+        fast_reward(expand_node,args)
+    elif expand_node.state == "":
+        reward(expand_node,args)
+
 
 def simulate(tree:BaseTree,args):  # TODO:args增加一个选项是否将rollout后的结果加入到树里面？
     def greedy_policy(node:TreeNode,args):
