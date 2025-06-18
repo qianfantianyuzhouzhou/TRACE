@@ -40,36 +40,97 @@ def client_demo():
 
     print(resp.choices[0].message.content)
 
-# question 可能是 list[str], list[dict], list[list[dict]], str分别处理
+# question 可能是 list[str], str分别处理。 list[dict], list[list[dict]]交给completion_chat_request处理
 def completion_request(
     question: Union[str, list],
     use_chat: bool = False,
     model_id: str = MODEL_NAME,
-    stop_tokens: Optional[str] = None,
+    stop_tokens: Optional[Union[str, list]] = None,
     n_sampling: int=1,
-    get_next_token_logits: int=1,
+    get_next_token_logits: float=1,
     next_token: list[str] = ["Yes", "No"],
-    need_get_next_token: bool = False,
+    need_get_next_token_prob: bool = False,
+    temp: float = 0.6,
 ):
+    if isinstance(question, str):
+        questions = [question]
+    elif isinstance(question, list):
+        # chat 格式在此处直接抛给外部处理
+        if use_chat or (questions and isinstance(questions[0], dict)):
+            raise ValueError(
+                "检测到 Chat 格式，请调用 completion_chat_request()"
+            )
+        questions = question
+    else:
+        raise TypeError("`question` must be str or list[str].")
+    assert isinstance(questions,list[str])
+    
+    if n_sampling > 1:
+        temp = max(temp, 0.9)
+
+    if stop_tokens is None:
+        stop_list: list[str] | None = None
+    elif isinstance(stop_tokens, str):
+        stop_list = [stop_tokens]
+    else:  # list[str]
+        stop_list = list(stop_tokens)
+    
+
     client = OpenAI(
         api_key="EMPTY",
         base_url="http://127.0.0.1:8000/v1",
     )
-    
-    if isinstance(question,list):
-        messages = question
-        r = client.chat.completions.create(
-            model=model_id, messages=messages,
-            temperature=0.2, stop=["\n\n"]
-        )
-        return {"text":r.choices[0].message.content.strip()}
-    elif isinstance(question,str):
-        r = client.completions.create(
-            model=model_id, prompt=question,
-            temperature=0.2, stop=["\n\n"]
-        )
-        return {"text":r.choices[0].text.strip()}
-# return 为一个dict比较好扩展 {"text":, "logits":}
+
+    texts_out: list | None = []           # 每个 prompt 一个条目
+    logits_out: list | None = None
+    if need_get_next_token_prob:
+        logits_out = []
+        texts_out = None
+        for prompt in questions:
+            resp = client.completions.create(
+                model=model_id,
+                prompt=prompt,
+                max_tokens=1,
+                temperature=0.0,                # 取模型分布，不做采样
+                logprobs=get_next_token_logits, # 要多少 top-k
+                echo=False,
+                stop=stop_list,
+            )
+            choice = resp.choices[0]
+            top_dict = choice.logprobs.top_logprobs[0]
+            if next_token:
+                filtered = {tok: float("%.6f" % (2.718281828**lp))
+                            for tok, lp in top_dict.items()
+                            if tok.strip() in next_token}
+            else:
+                filtered = {tok: float("%.6f" % (2.718281828**lp))
+                            for tok, lp in top_dict.items()}
+            logits_out.append(filtered)
+    else:
+        for prompt in questions:
+            resp = client.completions.create(
+                model=model_id,
+                prompt=prompt,
+                max_tokens=4096,
+                temperature=temp,
+                n=n_sampling,
+                stop=stop_list,
+            )
+            # n_sampling == 1 -> 单条字符串
+            if n_sampling == 1:
+                texts_out.append(resp.choices[0].text.strip())
+            else:
+                # 多采样：每个 prompt 对应一个字符串列表
+                texts_out.append(
+                    [c.text.strip() for c in resp.choices]
+                )
+    return {
+        "texts": texts_out,
+        "logits": logits_out,
+    }
+
+
+
 
 
 if __name__ == "__main__":

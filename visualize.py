@@ -1,0 +1,39 @@
+from pyvis.network import Network
+import networkx as nx
+from base_tree import TreeNode
+
+def visualize_tree_local(root: TreeNode, html_path="tree.html"):
+    """
+    将 TreeNode 构成的树保存为交互式 HTML 文件（适用于无图形界面服务器）
+
+    :param root: 树的根节点，类型为 TreeNode
+    :param html_path: 生成的 HTML 文件保存路径
+    """
+    g = nx.DiGraph()
+    id_map = {}
+    id_counter = [0]  # 使用列表做可变整数
+
+    def traverse(node):
+        node_id = id_counter[0]
+        id_map[node] = node_id
+        id_counter[0] += 1
+
+        label = (
+            f"depth={node.depth}\n"
+            f"action={node.action}\n"
+            f"value={node.value:.2f}\n"
+            f"visits={node.num_visits}\n"
+            f"state={node.state}"
+        )
+        g.add_node(node_id, label=label, title=label)
+        for child in node.children.values():
+            child_id = id_counter[0]
+            g.add_edge(node_id, child_id)
+            traverse(child)
+
+    traverse(root)
+
+    net = Network(height="800px", width="100%", directed=True, notebook=False)
+    net.from_nx(g)
+    net.save_graph(html_path)  # 不自动打开浏览器
+    print(f"[✅] 树结构已保存为 HTML: {html_path}")

@@ -10,6 +10,7 @@ from tqdm import tqdm
 from parse import parse_question, parse_ground_truth,run_execute
 from data_loader import load_data
 from base_tree import BaseTree, llm_reasoner_mcts
+from visualize import visualize_tree_local
 
 OUTPUT_DIR = "./output/"
 def parse_args():
@@ -89,6 +90,8 @@ def main(llm, tokenizer, data_name, args):
         with tqdm(total=len(tree_list),desc="Generate") as progress_bar:
             try:
                 result = async_results.get()
+                if len(final_tree_list) == 0:
+                    visualize_tree_local(result)
                 final_tree_list.append(result)
             except Exception as e:
                 print("Error:",e)

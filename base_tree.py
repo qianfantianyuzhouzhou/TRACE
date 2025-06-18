@@ -379,7 +379,7 @@ def expand_evalutate(tree:BaseTree,args):
             prefix = examples["useful_prefix"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
             input_prompts[child_id] = input_prompts[child_id] + prefix
         
-        outputs = completion_request(input_prompts,get_next_token_logits=1,need_get_next_token=True).logits
+        outputs = completion_request(input_prompts,get_next_token_logits=1,need_get_next_token_prob=True).logits
         reward_alpha = args.reward_alpha
         for output_id, output in enumerate(outputs):
             # logits = self.base_model.get_next_token_logits(model_input, ["Yes", "No"])[0]
