@@ -41,7 +41,7 @@ class BaseTree:
         self.tree_status.append("simulate")
         self.tree_status.append("back_propagate")
 
-        root = TreeNode.__init__(None,None,args)
+        root = TreeNode(None,None,args)
         self.curnode:TreeNode = root
         self.root:TreeNode = root
         self.final_node = None
@@ -76,8 +76,8 @@ def get_next_step(tree: BaseTree, args):
 
 from .llmreasoner import get_llm_reasoner_examples
 class LLM_REASONER_TreeNode(TreeNode):
-    def __init__(self, parent, args):
-        super().__init__(parent, args)
+    def __init__(self, parent, action,args):
+        super().__init__(parent, action,args)
         self.confidence = 0.8
         self.self_useful_judge = 0.5
         self.answer = ""
@@ -185,7 +185,7 @@ def select(tree:BaseTree,args):
                 best_value = node_value
             elif node_value == best_value:
                 best_node.append(child)
-            return random.choice(best_node)
+        return random.choice(best_node)
         
     while not is_select_terminal(tree.curnode):
         tree.curnode = uct_select(tree.curnode, args)
@@ -247,7 +247,7 @@ def expand(tree:BaseTree,args):
         for start1 in range(0,n_actions,n_batch):
             stop1 = min(start1 + n_batch, n_actions)
             n_sampling = stop1 - start1
-            outputs = completion_request(question=model_input,stop_tokens=stop_tokens,n_sampling=n_sampling).text
+            outputs = completion_request(question=model_input,stop_tokens=stop_tokens,n_sampling=n_sampling)["texts"]
             outputs = [output.strip() for output in outputs]
             if node.depth == args.mcts_depth_limit - 1:
                 outputs = [examples["format_last_question"] + ' ' + output for output in outputs]
@@ -276,7 +276,7 @@ def expand(tree:BaseTree,args):
         for start1 in range(0,n_confidence,n_batch):
             stop1 = min(start1 + n_batch, n_confidence)
             n_sampling = stop1 - start1
-            outputs = completion_request(question=model_input,stop_tokens=stop_tokens,n_sampling=n_sampling).text
+            outputs = completion_request(question=model_input,stop_tokens=stop_tokens,n_sampling=n_sampling)["texts"]
             for output in outputs:
                 result = output.strip()
                 answer = extract_answer(question=result,data_name=args.data_name)
@@ -361,6 +361,7 @@ def expand_evalutate(tree:BaseTree,args):
         input_question = examples["format_question"].format(idx=num_shots + 1, question=tree.question)
         input_prompt += input_question
         input_prompt += "\n"
+        cnt = 0
         for subid,(question,answer,confidence) in enumerate(states):
             if question:
                 f_subquestion = examples["format_subquestion"].format(idx=num_shots + 1, sub_idx=subid + 1)
@@ -368,7 +369,7 @@ def expand_evalutate(tree:BaseTree,args):
                 input_prompt += question
                 input_prompt += "\n"
                 cnt += 1
-
+        assert cnt == node.depth
         f_subquestion = examples["format_subquestion"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
         input_prompt += f_subquestion
 
@@ -379,16 +380,23 @@ def expand_evalutate(tree:BaseTree,args):
             prefix = examples["useful_prefix"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
             input_prompts[child_id] = input_prompts[child_id] + prefix
         
-        outputs = completion_request(input_prompts,get_next_token_logits=1,need_get_next_token_prob=True).logits
+        outputs = completion_request(input_prompts,get_next_token_logits=1,need_get_next_token_prob=True)["logits"]
         reward_alpha = args.reward_alpha
         for output_id, output in enumerate(outputs):
-            # logits = self.base_model.get_next_token_logits(model_input, ["Yes", "No"])[0]
-            #TODO:这个地方还需要纠正
-            fast_reward_node = node.children.values()[output_id]
+            children_list = list(node.children.values())
+            fast_reward_node = children_list[output_id]
             assert isinstance(fast_reward_node,LLM_REASONER_TreeNode)
-            logits = output
-            probs = np.exp(logits) / np.sum(np.exp(logits))
-            useful_prob = probs[0]
+            prob_map = {tok.strip().lower(): p for tok, p in output.items()}
+            yes_prob = prob_map.get("yes", 0.0)
+            no_prob  = prob_map.get("no", 0.0)
+
+            denom = yes_prob + no_prob
+            if denom > 0:
+                useful_prob = yes_prob / denom
+            else:
+                # 如果两者都缺失，给个默认值
+                useful_prob = 0.5
+            
             fast_reward = useful_prob ** reward_alpha * fast_reward_node.confidence ** (1 - reward_alpha)
             fast_reward_node.self_useful_judge = useful_prob
             fast_reward_node.set_fast_reward(fast_reward,args)
@@ -424,13 +432,16 @@ def simulate(tree:BaseTree,args):  # FUTUREWORK:args增加一个选项是否将r
         }
     simulate_choice: Callable[[list[float]], int] = default_simulate_strategies.get(args.simulate_strategy)
     while True:
-        if simulate_node.state is "" or simulate_node.depth == 0:
-            expand(simulate_node)
+        children_list = list(simulate_node.children.values())
+        fast_rewards = [child.fast_reward for child in children_list]
+        chosen_idx = simulate_choice(fast_rewards)
+        simulate_node = children_list[chosen_idx]
+        tree.curnode = simulate_node
+        if simulate_node.state == "" or simulate_node.depth == 0:
+            expand(tree,args)
         if is_terminal(simulate_node,args) or len(simulate_node.children) == 0:
-            tree.curnode == simulate_node
+            tree.curnode = simulate_node
             return
-        fast_rewards = [child.fast_reward for child in simulate_node.children.values()]
-        simulate_node = simulate_node.children.values()[simulate_choice(fast_rewards)]
 
 
 
