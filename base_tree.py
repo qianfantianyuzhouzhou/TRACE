@@ -115,10 +115,10 @@ def llm_reasoner_mcts(tree:BaseTree, args):
         max_value = -math.inf
         max_node = cur
         for visited_child in visited_children:
-            value,node = dfs_max_reward(visited_child,args)
+            value,dfs_node = dfs_max_reward(visited_child,args)
             if value > max_value:
                 max_value = value
-                max_node = node
+                max_node = dfs_node
         max_value += cur.value
         return max_value, max_node
     num_iterations = args.num_iterations
@@ -167,18 +167,18 @@ def select(tree:BaseTree,args):
         return False
     
     def uct_select(curnode:TreeNode, args):
-        best_value = 0
+        best_value = -math.inf
         best_node = []
         for child in curnode.children.values():
             assert isinstance(child, LLM_REASONER_TreeNode)
             if child.num_visits != len(child.cum_rewards):
                 raise AssertionError("num visit is not equal with len of cum_rewards")
             if child.num_visits > 0:
-                node_value = child.get_q() + args.explore_constant * math.sqrt(2 * math.log(curnode.num_visits) / child.num_visits)
+                node_value = child.get_q() + args.explore_constant * math.sqrt(2 * math.log(max(curnode.num_visits, 1)) / child.num_visits)
             elif child.num_visits == 0 and args.uct_type == "inf":
                 node_value = child.get_q() + args.uct_inf
             elif child.num_visits == 0 and args.uct_type == "sqrt_parent":
-                node_value = child.get_q() + args.explore_constant * math.sqrt(2 * math.log(curnode.num_visits))
+                node_value = child.get_q() + args.explore_constant * math.sqrt(2 * math.log(max(curnode.num_visits,1)))
             
             if node_value > best_value:
                 best_node = [child]
@@ -343,7 +343,7 @@ def expand_evalutate(tree:BaseTree,args):
         n_confidence = node.confidence
         self_useful_judge = node.self_useful_judge
         reward_alpha = args.reward_alpha
-        return self_useful_judge ** reward_alpha * n_confidence ** (1 - reward_alpha)
+        node.value = self_useful_judge ** reward_alpha * n_confidence ** (1 - reward_alpha)
     
     def fast_reward(node:LLM_REASONER_TreeNode,args):
         num_shots = args.num_shots
@@ -373,8 +373,9 @@ def expand_evalutate(tree:BaseTree,args):
         f_subquestion = examples["format_subquestion"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
         input_prompt += f_subquestion
 
-        input_prompts = [input_prompt] * len(node.children.values())
-        for child_id, child in enumerate(node.children.values()):
+        children_list = list(node.children.values())
+        input_prompts = [input_prompt] * len(children_list)
+        for child_id, child in enumerate(children_list):
             new_question = child.action
             input_prompts[child_id] = input_prompts[child_id] + new_question + "\n"
             prefix = examples["useful_prefix"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
@@ -424,10 +425,26 @@ def simulate(tree:BaseTree,args):  # FUTUREWORK:args增加一个选项是否将r
         return
     # FUTUREWORK: policy是step式的模拟，要经过多步，每一步都随机选择。
 
+    def sigmoid_sample(x: list[float] | np.ndarray):
+        x = np.asarray(x, dtype=float)
+        # ---- ① 数值稳定的 sigmoid ----
+        # 直接 1/(1+exp(-x)) 在 x 很大或很小时可能溢出，下面做片段处理
+        # 大于 20 基本可看作 1，小于 -20 基本看作 0
+        z = np.clip(x, -20, 20)
+        probs = 1.0 / (1.0 + np.exp(-z))      # ∈ (0,1)
+        # ---- ② 归一化为真正的概率 ----
+        s = probs.sum()
+        if s == 0 or not np.isfinite(s):       # 全 0 或数值异常的兜底
+            probs = np.ones_like(probs) / len(probs)
+        else:
+            probs /= s
+        # ---- ③ 采样 ----
+        return int(np.random.choice(len(probs), p=probs))
+
     simulate_node = tree.curnode
     default_simulate_strategies: dict[str, Callable[[list[float]], int]] = {
             'max': lambda x: np.argmax(x),
-            'sample': lambda x: np.random.choice(len(x), p=x),
+            'sample': sigmoid_sample,
             'random': lambda x: np.random.choice(len(x)),
         }
     simulate_choice: Callable[[list[float]], int] = default_simulate_strategies.get(args.simulate_strategy)
