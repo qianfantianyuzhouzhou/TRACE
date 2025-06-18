@@ -33,6 +33,7 @@ class BaseTree:
         self.gt_ans = gt_ans
         self.gt_cot = gt_cot
         
+        self.final_answer = None
         self.tree_status = []
         self.tree_status_index = 0
         self.tree_status.append("select")
@@ -43,12 +44,18 @@ class BaseTree:
         root = TreeNode.__init__(None,None,args)
         self.curnode:TreeNode = root
         self.root:TreeNode = root
+        self.final_node = None
 
     def get_cur_state(self):
         return self.tree_status[self.tree_status_index % len(self.tree_status)]
     
     def step(self):
         self.tree_status_index += 1
+    
+    def get_final_ans(self):
+        return self.final_answer if self.final_answer is not None else self.final_node.get_state()
+    
+
 
 
 def get_next_step(tree: BaseTree, args):
@@ -56,7 +63,13 @@ def get_next_step(tree: BaseTree, args):
         select(tree,args)
     elif tree.get_cur_state() == "expand":
         expand(tree,args)
+    elif tree.get_cur_state() == "simulate":
+        simulate(tree,args)
+    elif tree.get_cur_state() == "back_propagate":
+        back_propagate(tree,args)
     tree.step()
+
+
 
 
 # MESSAGE: 接下来的内容都是定制化的，
@@ -71,7 +84,10 @@ class LLM_REASONER_TreeNode(TreeNode):
         self.fast_reward = 0
         self.cum_rewards = []
     def get_q(self):
-        return np.mean(self.cum_rewards)
+        if self.state:
+            return np.mean(self.cum_rewards)
+        else:
+            return self.fast_reward
     
     def get_state(self):
         state_list = []
@@ -83,8 +99,39 @@ class LLM_REASONER_TreeNode(TreeNode):
         return state_list
     def set_fast_reward(self,fast_reward,args):
         self.fast_reward = fast_reward
-        if self.value == 0:
-            self.value = fast_reward
+        # if self.value == 0:
+        #     self.value = fast_reward
+
+def llm_reasoner_mcts(tree:BaseTree, args):
+    def dfs_max_reward(node:TreeNode, args):
+        cur = node
+        if is_terminal(cur,args):
+            return cur.value,node
+        elif len(node.children.values()) == 0:
+            return -math.inf, node
+        visited_children = [x for x in cur.children.values() if x.state]
+        if len(visited_children) == 0:
+            return -math.inf, node
+        max_value = -math.inf
+        max_node = cur
+        for visited_child in visited_children:
+            value,node = dfs_max_reward(visited_child,args)
+            if value > max_value:
+                max_value = value
+                max_node = node
+        max_value += cur.value
+        return max_value, max_node
+    num_iterations = args.num_iterations
+    final_reward = -math.inf
+    node = None
+    output_strategy = args.output_strategy
+    for iteration in range(num_iterations):
+        for steps in range(len(tree.tree_status)):
+            get_next_step(tree,args)
+    if output_strategy == "max_reward":
+        final_reward,node = dfs_max_reward(tree.root,args)
+    tree.final_node = node
+    return tree
 
 def should_expand(node:TreeNode, args):
     if node.depth >= args.mcts_depth_limit:
@@ -99,7 +146,8 @@ def should_expand(node:TreeNode, args):
 def is_terminal(node:TreeNode, args):
     action = node.action
     if get_llm_reasoner_examples()["last_question_query"] in action or node.depth == args.mcts_depth_limit:
-        return True
+        if node.state:
+            return True
     else:
         return False
     # TODO:本函数功能是判断当前生成的节点是否是terminal。
@@ -383,7 +431,7 @@ def simulate(tree:BaseTree,args):  # FUTUREWORK:args增加一个选项是否将r
             return
         fast_rewards = [child.fast_reward for child in simulate_node.children.values()]
         simulate_node = simulate_node.children.values()[simulate_choice(fast_rewards)]
-        
+
 
 
 def back_propagate(tree:BaseTree,args):

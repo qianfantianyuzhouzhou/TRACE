@@ -5,10 +5,11 @@ from transformers import AutoTokenizer
 from vllm import LLM, SamplingParams
 from datetime import datetime
 import multiprocessing
+from tqdm import tqdm
 
 from parse import parse_question, parse_ground_truth,run_execute
 from data_loader import load_data
-from base_tree import BaseTree
+from base_tree import BaseTree, llm_reasoner_mcts
 
 OUTPUT_DIR = "./output/"
 def parse_args():
@@ -17,7 +18,7 @@ def parse_args():
     parser.add_argument("--data_name", default="math", type=str)
     parser.add_argument("--data_dir", default="", type=str)
     parser.add_argument("--output_dir", default="", type=str)
-    parser.add_argument("--max_func_call", type=int, default=50)
+    parser.add_argument("--max_func_call", type=int, default=0)
     parser.add_argument("--num_shots",  default=2,type=int)
     # parser.add_argument("--prompt_type",  default="cot",type=str)
     # parser.add_argument("--n_sampling", default=1, type=int)
@@ -25,7 +26,9 @@ def parse_args():
     # parser.add_argument("--top_p", default=1, type=float)
     # parser.add_argument("--dtype", default="bf16", type=str)
     # parser.add_argument("--max_tokens_per_call", default=2048, type=int)
-    parser.add_argument("--mcts_depth_limit", default=-1, type=int)
+    parser.add_argument("--num_iterations",type=int,default=10)
+    parser.add_argument("--output_strategy",type=str,choices=["follow_max", "max_reward"], required=True,default="max_reward") # 最终返回的路径和结果，但是目前最有用和实现的就是max_reward。
+    parser.add_argument("--mcts_depth_limit", default=6, type=int)
     parser.add_argument("--uct_type",type=str,choices=["inf", "sqrt_parent"], required=True,default="inf")
     parser.add_argument("--uct_inf", type=float, default=1.0)
     parser.add_argument("--explore_constant", type=float, default=0.7)
@@ -34,9 +37,9 @@ def parse_args():
     parser.add_argument("--n_confidence",type=int, default=10)
     parser.add_argument("--early_stop_confidence", type=float, default=0.5) # expand阶段早停的一致性阈值
     parser.add_argument("--n_batch", type=int, default=3)
-    parser.add_argument("n_actions",type=int, default=3)
-    parser.add_argument("reward_alpha",type=float,default=0.5) # 节点一致性和自信度奖励平衡系数
-    parser.add_argument("simulate_strategy",type=str,choices=["max", "sample","random"], required=True,default="sample")
+    parser.add_argument("--n_actions",type=int, default=3)
+    parser.add_argument("--reward_alpha",type=float,default=0.5) # 节点一致性和自信度奖励平衡系数
+    parser.add_argument("--simulate_strategy",type=str,choices=["max", "sample","random"], required=True,default="sample") # 采样节点的方式
     args = parser.parse_args()
     return args
 
@@ -71,16 +74,25 @@ def main(llm, tokenizer, data_name, args):
         print(examples[0])
 
     tree_list = []
-    for i,example in enumerate(examples):
+    for i,example in enumerate(tqdm(examples,total=len(examples),disable=False)):
         question = parse_question(example,data_name)
         gt_cot, gt_ans = parse_ground_truth(example, data_name)
         tree_list.append(BaseTree(i,question,gt_ans,gt_cot,args))
 
-    current_tree_list = []
-    end_prompt = []
-    max_func_call = args.max_func_call
-    for batch in range(max_func_call):
-        current_prompt = []
+    async_results = []
+    final_tree_list = []
+    num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
+    with multiprocessing.Pool(processes=num_processes) as pool:
+        for tree in tree_list:
+            async_results.append(pool.apply_async(llm_reasoner_mcts,args=(tree,args,)))
+        
+        with tqdm(total=len(tree_list),desc="Generate") as progress_bar:
+            try:
+                result = async_results.get()
+                final_tree_list.append(result)
+            except Exception as e:
+                print("Error:",e)
+            progress_bar.update(1)
 
 if __name__ == "__main__":
     args = parse_args()
