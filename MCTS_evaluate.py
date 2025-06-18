@@ -19,13 +19,15 @@ def parse_args():
     parser.add_argument("--data_name", default="math", type=str)
     parser.add_argument("--data_dir", default="", type=str)
     parser.add_argument("--output_dir", default="", type=str)
+    
+    parser.add_argument("--use_api",type=bool, default=True)
     parser.add_argument("--max_func_call", type=int, default=0)
     parser.add_argument("--num_shots",  default=2,type=int)
+    parser.add_argument("--dtype", default="bf16", type=str)
     # parser.add_argument("--prompt_type",  default="cot",type=str)
     # parser.add_argument("--n_sampling", default=1, type=int)
     # parser.add_argument("--temperature", default=0, type=float)
     # parser.add_argument("--top_p", default=1, type=float)
-    # parser.add_argument("--dtype", default="bf16", type=str)
     # parser.add_argument("--max_tokens_per_call", default=2048, type=int)
     parser.add_argument("--num_iterations",type=int,default=10)
     parser.add_argument("--output_strategy",type=str,choices=["follow_max", "max_reward"], required=True,default="max_reward") # 最终返回的路径和结果，但是目前最有用和实现的就是max_reward。
@@ -40,7 +42,7 @@ def parse_args():
     parser.add_argument("--n_batch", type=int, default=3)
     parser.add_argument("--n_actions",type=int, default=3)
     parser.add_argument("--reward_alpha",type=float,default=0.5) # 节点一致性和自信度奖励平衡系数
-    parser.add_argument("--simulate_strategy",type=str,choices=["max", "sample","random"], required=True,default="sample") # 采样节点的方式
+    parser.add_argument("--simulate_strategy",type=str,choices=["max", "sample","random"],default="sample") # 采样节点的方式
     args = parser.parse_args()
     return args
 
@@ -57,14 +59,18 @@ def prepare_data(data_name, args):
     return examples, out_file
 
 def setup(args):
-    available_gpus = os.environ["CUDA_VISIBLE_DEVICES"].split(",")
-    llm = LLM(
-        model=args.model_name_or_path,
-        tensor_parallel_size=len(available_gpus),
-        trust_remote_code=True,
-        dtype=args.dtype
-    )
-    tokenizer = AutoTokenizer.from_pretrained(args.model_name_or_path)
+    if not args.use_api:
+        available_gpus = os.environ["CUDA_VISIBLE_DEVICES"].split(",")
+        llm = LLM(
+            model=args.model_name_or_path,
+            tensor_parallel_size=len(available_gpus),
+            trust_remote_code=True,
+            dtype=args.dtype
+        )
+        tokenizer = AutoTokenizer.from_pretrained(args.model_name_or_path)
+    else:
+        llm = None
+        tokenizer = None
     result = main(llm,tokenizer,args.data_name,args)
 
 def main(llm, tokenizer, data_name, args):
@@ -88,14 +94,15 @@ def main(llm, tokenizer, data_name, args):
             async_results.append(pool.apply_async(llm_reasoner_mcts,args=(tree,args,)))
         
         with tqdm(total=len(tree_list),desc="Generate") as progress_bar:
-            try:
-                result = async_results.get()
-                if len(final_tree_list) == 0:
-                    visualize_tree_local(result)
-                final_tree_list.append(result)
-            except Exception as e:
-                print("Error:",e)
-            progress_bar.update(1)
+            for async_result in async_results:
+                try:
+                    result = async_result.get()
+                    if len(final_tree_list) == 0:
+                        visualize_tree_local(result)
+                    final_tree_list.append(result)
+                except Exception as e:
+                    print("Error:",e)
+                progress_bar.update(1)
 
 if __name__ == "__main__":
     args = parse_args()
