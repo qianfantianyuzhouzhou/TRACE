@@ -56,11 +56,11 @@ def completion_request(
         questions = [question]
     elif isinstance(question, list):
         # chat 格式在此处直接抛给外部处理
+        questions = question
         if use_chat or (questions and isinstance(questions[0], dict)):
             raise ValueError(
                 "检测到 Chat 格式，请调用 completion_chat_request()"
             )
-        questions = question
     else:
         raise TypeError("`question` must be str or list[str].")
     assert isinstance(questions,list)
