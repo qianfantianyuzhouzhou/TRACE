@@ -74,7 +74,7 @@ def get_next_step(tree: BaseTree, args):
 
 # MESSAGE: 接下来的内容都是定制化的，
 
-from .llmreasoner import get_llm_reasoner_examples
+from llmreasoner import get_llm_reasoner_examples
 class LLM_REASONER_TreeNode(TreeNode):
     def __init__(self, parent, action,args):
         super().__init__(parent, action,args)
