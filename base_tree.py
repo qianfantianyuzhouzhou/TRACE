@@ -296,7 +296,7 @@ def expand(tree:BaseTree,args):
             outputs = outputs[0]
             for output in outputs:
                 result = output.strip()
-                answer = extract_answer(question=result,data_name=args.data_name)
+                answer = extract_answer(pred_str=result,data_name=args.data_name)
                 find = False
                 for i,answer_i in answer_map.items():
                     if math_equal(answer_i,answer):
