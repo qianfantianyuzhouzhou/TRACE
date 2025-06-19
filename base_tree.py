@@ -79,11 +79,11 @@ from llmreasoner import get_llm_reasoner_examples
 
 class LLM_REASONER_Tree(BaseTree):
     def __init__(self, tree_id, question, gt_ans, gt_cot ,args):
-        super.__init__(tree_id, question, gt_ans, gt_cot ,args)
+        super().__init__(tree_id, question, gt_ans, gt_cot ,args)
         root = LLM_REASONER_TreeNode(None,None,args)
         self.curnode:TreeNode = root
         self.root:TreeNode = root
-        
+
 class LLM_REASONER_TreeNode(TreeNode):
     def __init__(self, parent, action,args):
         super().__init__(parent, action,args)
