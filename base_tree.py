@@ -187,8 +187,9 @@ def select(tree:BaseTree,args):
             elif node_value == best_value:
                 best_node.append(child)
         return random.choice(best_node)
-        
+    
     while not is_select_terminal(tree.curnode):
+        print(f"is_select_terminal:{is_select_terminal(tree.curnode)}, depth:{tree.curnode.depth}")
         tree.curnode = uct_select(tree.curnode, args)
         print("b\n")
 
