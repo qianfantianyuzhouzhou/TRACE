@@ -251,7 +251,8 @@ def expand(tree:BaseTree,args):
             stop1 = min(start1 + n_batch, n_actions)
             n_sampling = stop1 - start1
             outputs = completion_request(question=model_input,stop_tokens=stop_tokens,n_sampling=n_sampling)["texts"]
-            outputs = [[text.strip() for text in group] for group in outputs]
+            outputs = outputs[0]
+            outputs = [output.strip() for output in outputs]
             if node.depth == args.mcts_depth_limit - 1:
                 outputs = [examples["format_last_question"] + ' ' + output for output in outputs]
             outputs = list(dict.fromkeys(outputs))
