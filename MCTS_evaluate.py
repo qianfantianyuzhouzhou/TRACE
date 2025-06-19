@@ -95,13 +95,17 @@ def main(llm, tokenizer, data_name, args):
         
         with tqdm(total=len(tree_list),desc="Generate") as progress_bar:
             for async_result in async_results:
-                try:
-                    result = async_result.get()
-                    if len(final_tree_list) == 0:
-                        visualize_tree_local(result)
-                    final_tree_list.append(result)
-                except Exception as e:
-                    print("Error:",e)
+                result = async_result.get()
+                if len(final_tree_list) == 0:
+                    visualize_tree_local(result)
+                final_tree_list.append(result)
+                # try:
+                #     result = async_result.get()
+                #     if len(final_tree_list) == 0:
+                #         visualize_tree_local(result)
+                #     final_tree_list.append(result)
+                # except Exception as e:
+                #     print("Error:",e)
                 progress_bar.update(1)
 
 if __name__ == "__main__":
