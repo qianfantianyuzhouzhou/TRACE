@@ -60,6 +60,7 @@ class BaseTree:
 
 def get_next_step(tree: BaseTree, args):
     if tree.get_cur_state() == "select":
+        print("a\n")
         select(tree,args)
     elif tree.get_cur_state() == "expand":
         expand(tree,args)
@@ -189,6 +190,7 @@ def select(tree:BaseTree,args):
         
     while not is_select_terminal(tree.curnode):
         tree.curnode = uct_select(tree.curnode, args)
+        print("b\n")
 
 def expand(tree:BaseTree,args):
     def get_prompt(node:TreeNode,type:Literal["action","state"],args):
