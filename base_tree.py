@@ -60,7 +60,7 @@ class BaseTree:
 
 def get_next_step(tree: BaseTree, args):
     if tree.get_cur_state() == "select":
-        print("a\n")
+        # print("a\n")
         select(tree,args)
     elif tree.get_cur_state() == "expand":
         expand(tree,args)
@@ -163,7 +163,7 @@ def select(tree:BaseTree,args):
             return True
         elif curnode.is_terminal:
             return True
-        elif len(curnode.children) == 0:
+        elif len(curnode.children.values()) == 0:
             return True
         return False
     
