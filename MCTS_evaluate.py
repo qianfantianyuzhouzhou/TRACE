@@ -32,7 +32,7 @@ def parse_args():
     parser.add_argument("--num_iterations",type=int,default=10)
     parser.add_argument("--output_strategy",type=str,choices=["follow_max", "max_reward"],default="max_reward") # 最终返回的路径和结果，但是目前最有用和实现的就是max_reward。
     parser.add_argument("--mcts_depth_limit", default=6, type=int)
-    parser.add_argument("--uct_type",type=str,choices=["inf", "sqrt_parent"], required=True,default="inf")
+    parser.add_argument("--uct_type",type=str,choices=["inf", "sqrt_parent"],default="inf")
     parser.add_argument("--uct_inf", type=float, default=1.0)
     parser.add_argument("--explore_constant", type=float, default=0.7)
     parser.add_argument("--use_reflection", type=bool, default=True)
