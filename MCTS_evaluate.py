@@ -21,8 +21,8 @@ def parse_args():
     parser.add_argument("--output_dir", default="", type=str)
     
     parser.add_argument("--use_api",type=bool, default=True)
-    parser.add_argument("--max_func_call", type=int, default=0)
-    parser.add_argument("--num_shots",  default=2,type=int)
+    parser.add_argument("--max_func_call", type=int, default=50)
+    parser.add_argument("--num_shots",  default=3,type=int)
     parser.add_argument("--dtype", default="bf16", type=str)
     # parser.add_argument("--prompt_type",  default="cot",type=str)
     # parser.add_argument("--n_sampling", default=1, type=int)
@@ -30,7 +30,7 @@ def parse_args():
     # parser.add_argument("--top_p", default=1, type=float)
     # parser.add_argument("--max_tokens_per_call", default=2048, type=int)
     parser.add_argument("--num_iterations",type=int,default=10)
-    parser.add_argument("--output_strategy",type=str,choices=["follow_max", "max_reward"], required=True,default="max_reward") # 最终返回的路径和结果，但是目前最有用和实现的就是max_reward。
+    parser.add_argument("--output_strategy",type=str,choices=["follow_max", "max_reward"],default="max_reward") # 最终返回的路径和结果，但是目前最有用和实现的就是max_reward。
     parser.add_argument("--mcts_depth_limit", default=6, type=int)
     parser.add_argument("--uct_type",type=str,choices=["inf", "sqrt_parent"], required=True,default="inf")
     parser.add_argument("--uct_inf", type=float, default=1.0)

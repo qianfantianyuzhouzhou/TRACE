@@ -1,7 +1,7 @@
-CUDA_VISIBLE_DEVICES=0,1 \
+CUDA_VISIBLE_DEVICES=0 \
 python -m vllm.entrypoints.openai.api_server \
   --model /home/lijiakun25/models/Qwen2.5-3b-Instruct \
-  --tensor-parallel-size 2 \
+  --tensor-parallel-size 1 \
   --host 0.0.0.0 \
   --port 8000 \
   --max-num-batched-tokens 32768 \
