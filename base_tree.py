@@ -191,7 +191,6 @@ def select(tree:BaseTree,args):
     while not is_select_terminal(tree.curnode):
         print(f"is_select_terminal:{is_select_terminal(tree.curnode)}, depth:{tree.curnode.depth}")
         tree.curnode = uct_select(tree.curnode, args)
-        print("b\n")
 
 def expand(tree:BaseTree,args):
     def get_prompt(node:TreeNode,type:Literal["action","state"],args):
@@ -240,6 +239,7 @@ def expand(tree:BaseTree,args):
     def get_actions(node:TreeNode,args):
         num_shots = args.num_shots
         examples = get_llm_reasoner_examples()
+        # print(f"examples: ex")
         input_prompt = get_prompt(node,"action",args)
         
         model_input = input_prompt
