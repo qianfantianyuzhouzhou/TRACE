@@ -293,6 +293,7 @@ def expand(tree:BaseTree,args):
             stop1 = min(start1 + n_batch, n_confidence)
             n_sampling = stop1 - start1
             outputs = completion_request(question=model_input,stop_tokens=stop_tokens,n_sampling=n_sampling)["texts"]
+            outputs = outputs[0]
             for output in outputs:
                 result = output.strip()
                 answer = extract_answer(question=result,data_name=args.data_name)
