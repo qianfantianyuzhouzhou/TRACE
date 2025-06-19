@@ -76,6 +76,14 @@ def get_next_step(tree: BaseTree, args):
 # MESSAGE: 接下来的内容都是定制化的，
 
 from llmreasoner import get_llm_reasoner_examples
+
+class LLM_REASONER_Tree(BaseTree):
+    def __init__(self, tree_id, question, gt_ans, gt_cot ,args):
+        super.__init__(tree_id, question, gt_ans, gt_cot ,args)
+        root = LLM_REASONER_TreeNode(None,None,args)
+        self.curnode:TreeNode = root
+        self.root:TreeNode = root
+        
 class LLM_REASONER_TreeNode(TreeNode):
     def __init__(self, parent, action,args):
         super().__init__(parent, action,args)
@@ -102,6 +110,10 @@ class LLM_REASONER_TreeNode(TreeNode):
         self.fast_reward = fast_reward
         # if self.value == 0:
         #     self.value = fast_reward
+    def create_child(self,action,args):
+        child = LLM_REASONER_TreeNode(self,action,args)
+        if action not in self.children.keys():
+            self.children[action] = child
 
 def llm_reasoner_mcts(tree:BaseTree, args):
     def dfs_max_reward(node:TreeNode, args):

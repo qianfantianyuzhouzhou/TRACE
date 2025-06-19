@@ -9,7 +9,7 @@ from tqdm import tqdm
 
 from parse import parse_question, parse_ground_truth,run_execute
 from data_loader import load_data
-from base_tree import BaseTree, llm_reasoner_mcts
+from base_tree import LLM_REASONER_Tree, llm_reasoner_mcts
 from visualize import visualize_tree_local
 
 OUTPUT_DIR = "./output/"
@@ -84,7 +84,7 @@ def main(llm, tokenizer, data_name, args):
     for i,example in enumerate(tqdm(examples,total=len(examples),disable=False)):
         question = parse_question(example,data_name)
         gt_cot, gt_ans = parse_ground_truth(example, data_name)
-        tree_list.append(BaseTree(i,question,gt_ans,gt_cot,args))
+        tree_list.append(LLM_REASONER_Tree(i,question,gt_ans,gt_cot,args))
 
     async_results = []
     final_tree_list = []
