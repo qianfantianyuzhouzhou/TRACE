@@ -63,8 +63,8 @@ def completion_request(
         questions = question
     else:
         raise TypeError("`question` must be str or list[str].")
-    assert isinstance(questions,list[str])
-    
+    assert isinstance(questions,list)
+
     if n_sampling > 1:
         temp = max(temp, 0.9)
 
