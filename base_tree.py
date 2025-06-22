@@ -400,8 +400,8 @@ def expand_evalutate(tree:BaseTree,args):
         
         outputs = completion_request(input_prompts,get_next_token_logits=1,need_get_next_token_prob=True)["logits"]
         reward_alpha = args.reward_alpha
+        children_list = list(node.children.values())
         for output_id, output in enumerate(outputs):
-            children_list = list(node.children.values())
             fast_reward_node = children_list[output_id]
             assert isinstance(fast_reward_node,LLM_REASONER_TreeNode)
             prob_map = {tok.strip().lower(): p for tok, p in output.items()}
