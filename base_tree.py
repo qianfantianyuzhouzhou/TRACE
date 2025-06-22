@@ -81,8 +81,8 @@ class LLM_REASONER_Tree(BaseTree):
     def __init__(self, tree_id, question, gt_ans, gt_cot ,args):
         super().__init__(tree_id, question, gt_ans, gt_cot ,args)
         root = LLM_REASONER_TreeNode(None,None,args)
-        self.curnode:TreeNode = root
-        self.root:TreeNode = root
+        self.curnode:LLM_REASONER_TreeNode = root
+        self.root:LLM_REASONER_TreeNode = root
 
 class LLM_REASONER_TreeNode(TreeNode):
     def __init__(self, parent, action,args):

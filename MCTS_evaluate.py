@@ -97,7 +97,8 @@ def main(llm, tokenizer, data_name, args):
             for async_result in async_results:
                 result = async_result.get()
                 if len(final_tree_list) == 0:
-                    visualize_tree_local(result)
+                    result_root = result.root
+                    visualize_tree_local(result_root)
                 final_tree_list.append(result)
                 # try:
                 #     result = async_result.get()
