@@ -433,8 +433,8 @@ def expand_evalutate(tree:BaseTree,expand_evaluate_type,args):
         fast_reward(expand_node,args)
     elif expand_evaluate_type == "state_only":
         reward(expand_node,args)
-    else:
-        raise ValueError("Undetected evaluate type")
+    # else:
+    #     raise ValueError("Undetected evaluate type")
 
 
 def simulate(tree:BaseTree,args):  # FUTUREWORK:args增加一个选项是否将rollout后的结果加入到树里面？
