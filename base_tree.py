@@ -201,7 +201,7 @@ def select(tree:BaseTree,args):
         return random.choice(best_node)
     
     while not is_select_terminal(tree.curnode):
-        print(f"tree_id:{treee.tree_id}, is_select_terminal:{is_select_terminal(tree.curnode)}, depth:{tree.curnode.depth}")
+        print(f"tree_id:{tree.tree_id}, is_select_terminal:{is_select_terminal(tree.curnode)}, depth:{tree.curnode.depth}")
         tree.curnode = uct_select(tree.curnode, args)
 
 def expand(tree:BaseTree,args):
