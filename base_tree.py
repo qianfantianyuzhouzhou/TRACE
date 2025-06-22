@@ -345,17 +345,21 @@ def expand(tree:BaseTree,args):
         # MESSAGE:本函数功能是根据当前子问题直接生成答案。输入为节点动作和节点和args，输出是模型生成的当前子问题。
 
     expand_node = tree.curnode
+    expand_evalutate_type = ""
     if expand_node.depth == 0:
         get_actions(expand_node,args)
+        expand_evalutate_type = "action_only"
     elif should_expand(expand_node,args):
         get_state(expand_node,args)
         get_actions(expand_node,args)
+        expand_evalutate_type = "state_action"
     elif expand_node.state == "":
         get_state(expand_node,args)
-    expand_evalutate(tree,args)
+        expand_evalutate_type = "state_only"
+    expand_evalutate(tree,expand_evalutate_type,args)
 
 
-def expand_evalutate(tree:BaseTree,args):
+def expand_evalutate(tree:BaseTree,expand_evaluate_type,args):
     def reward(node:LLM_REASONER_TreeNode,args):
         n_confidence = node.confidence
         self_useful_judge = node.self_useful_judge
@@ -422,13 +426,15 @@ def expand_evalutate(tree:BaseTree,args):
         return 
     
     expand_node = tree.curnode
-    if expand_node.depth == 0:
+    if expand_evaluate_type == "action_only":
         fast_reward(expand_node,args)
-    elif should_expand(expand_node,args):
+    elif expand_evaluate_type == "state_action":
         reward(expand_node,args)
         fast_reward(expand_node,args)
-    elif expand_node.state == "":
+    elif expand_evaluate_type == "state_only":
         reward(expand_node,args)
+    else:
+        raise ValueError("Undetected evaluate type")
 
 
 def simulate(tree:BaseTree,args):  # FUTUREWORK:args增加一个选项是否将rollout后的结果加入到树里面？

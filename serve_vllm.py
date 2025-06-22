@@ -92,7 +92,7 @@ def completion_request(
                 prompt=prompt,
                 max_tokens=1,
                 temperature=0.0,                # 取模型分布，不做采样
-                logprobs=get_next_token_logits, # 要多少 top-k
+                logprobs=5,  # 要多少 top-k
                 echo=False,
                 stop=stop_list,
             )
