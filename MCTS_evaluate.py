@@ -6,11 +6,16 @@ from vllm import LLM, SamplingParams
 from datetime import datetime
 import multiprocessing
 from tqdm import tqdm
+import numpy as np
+import time
+import json
 
 from parse import parse_question, parse_ground_truth,run_execute
 from data_loader import load_data
-from base_tree import LLM_REASONER_Tree, llm_reasoner_mcts
+from base_tree import LLM_REASONER_Tree, llm_reasoner_mcts, BaseTree
 from visualize import visualize_tree_local
+from grader import math_equal_process\
+
 
 OUTPUT_DIR = "./output/"
 def parse_args():
@@ -21,6 +26,7 @@ def parse_args():
     parser.add_argument("--output_dir", default="", type=str)
     
     parser.add_argument("--use_api",type=bool, default=True)
+    parser.add_argument("--num_of_models",type=int,default=1)
     parser.add_argument("--max_func_call", type=int, default=50)
     parser.add_argument("--num_shots",  default=3,type=int)
     parser.add_argument("--dtype", default="bf16", type=str)
@@ -71,10 +77,14 @@ def setup(args):
     else:
         llm = None
         tokenizer = None
-    result = main(llm,tokenizer,args.data_name,args)
+    result_json = main(llm,tokenizer,args.data_name,args)
+
+
 
 def main(llm, tokenizer, data_name, args):
     examples, out_file = prepare_data(data_name, args)
+    start_time = time.time()
+
     print("=" * 50)
     print("data:", data_name, " ,remain samples:", len(examples))
     if len(examples) > 0:
@@ -108,7 +118,73 @@ def main(llm, tokenizer, data_name, args):
                 # except Exception as e:
                 #     print("Error:",e)
                 progress_bar.update(1)
+    
+    scores =  []
+    timeout_cnt = 0
+    timeout_length = 3
+    async_results = []
+    params = []
+    for tree in final_tree_list:
+        assert isinstance(tree,BaseTree)
+        final_ans_list = tree.get_final_ans()
+        for final_ans in final_ans_list:
+            params.append((tree.tree_id,final_ans,tree.gt_ans))
 
+    with multiprocessing.Pool(processes=4) as pool:
+        for param in params:
+            async_results.append(pool.apply_async(math_equal_process, args=(param,)))
+
+        with tqdm(total=len(params), desc="Evaluate") as progress_bar:
+            for async_result in async_results:
+                try:
+                    result = async_result.get(timeout=timeout_length)
+                    scores.append(result)
+                except multiprocessing.TimeoutError:
+                    print("Timeout occurred")
+                    scores.append(False)
+                    timeout_cnt += 1
+                except Exception as e:
+                    print("Error:", e)
+                    scores.append(False)
+                progress_bar.update(1)
+    idx = 0
+    score_mat = []
+
+    for tree in final_tree_list:
+        assert isinstance(tree,BaseTree)
+        tree.final_scores = scores[idx:idx + len(tree.get_final_ans())]
+        assert len(tree.final_scores) == len(tree.get_final_ans())
+        score_mat.append(tree.final_scores)
+        idx += len(tree.final_scores)
+    
+    max_len = max([len(s) for s in score_mat])
+    for i, s in enumerate(score_mat):
+        if len(s) < max_len:
+            score_mat[i] = s + [s[-1]] * (max_len - len(s))
+    col_means= np.array(score_mat).mean(axis=0)
+    mean_score = list(np.round(col_means * 100, decimals=1))
+
+    result_json = {
+        "num_samples": len(final_tree_list),
+        "num_scores": len(scores),
+        "timeout_samples": timeout_cnt,
+        # "empty_samples": len([s for s in samples if not s['pred'][-1]]),
+        "acc": mean_score
+    }
+
+    time_use = time.time() - start_time
+    result_json["time_use_in_second"] = time_use
+    result_json["time_use_in_minite"] = (
+        f"{int(time_use // 60)}:{int(time_use % 60):02d}"
+    )
+
+    with open(
+        out_file.replace(".jsonl", f"_{args.prompt_type}_metrics.json"), "w"
+    ) as f:
+        json.dump(result_json, f, indent=4)
+    return result_json
+
+    
 if __name__ == "__main__":
     args = parse_args()
     set_seed()

@@ -3,6 +3,7 @@ from openai import OpenAI
 import asyncio
 from argparse import PARSER
 from typing import Union,Optional
+import itertools, random
 
 MODEL_NAME: str           = "/home/lijiakun25/models/Qwen2.5-3b-Instruct"  # HF 仓库名或本地路径
 TENSOR_PARALLEL: int      = 2        # 用几张 GPU；1=单卡
@@ -11,6 +12,8 @@ PORT: int                 = 8000     # HTTP 端口
 MAX_BATCH_TOKENS: int     = 4096     # 每个批次 token 上限
 GPU_MEM_UTIL: float | None = None    # 0–1，None 代表默认
 API_KEY: str | None        = None    # 若需鉴权填字符串；None=关闭鉴权
+
+BASE_PORT = 8000
 
 # CUDA_VISIBLE_DEVICES=0,1 \
 # python -m vllm.entrypoints.openai.api_server \
@@ -43,6 +46,7 @@ def client_demo():
 # question 可能是 list[str], str分别处理。 list[dict], list[list[dict]]交给completion_chat_request处理
 def completion_request(
     question: Union[str, list],
+    args,
     use_chat: bool = False,
     model_id: str = MODEL_NAME,
     stop_tokens: Optional[Union[str, list]] = None,
@@ -75,10 +79,13 @@ def completion_request(
     else:  # list[str]
         stop_list = list(stop_tokens)
     
-
+    num_of_models = args.num_of_models
+    ports = [BASE_PORT + i for i in range(num_of_models)]
+    urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
+    base_url = random.choice(urls)
     client = OpenAI(
         api_key="EMPTY",
-        base_url="http://127.0.0.1:8000/v1",
+        base_url=base_url,
     )
 
     texts_out: list | None = []           # 每个 prompt 一个条目
@@ -106,7 +113,7 @@ def completion_request(
                 filtered = {tok: float("%.6f" % (2.718281828**lp))
                             for tok, lp in top_dict.items()}
             logits_out.append(filtered)
-            print(logits_out)
+        print(logits_out)
     else:
         for prompt in questions:
             resp = client.completions.create(

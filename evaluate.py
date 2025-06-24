@@ -214,7 +214,7 @@ def evaluate(data_name, prompt_type, samples:list=None,file_path:str=None,max_nu
         samples = {sample['idx']: sample for sample in samples}.values()
         samples = sorted(samples, key=lambda x:x['idx'])
     else:
-        samples =  samples = [dict(idx=idx, **sample) for idx, sample in enumerate(samples)]
+        samples = [dict(idx=idx, **sample) for idx, sample in enumerate(samples)]
     
     if max_num_samples:
         print(f"max_num_samples: {max_num_samples} / {len(samples)}")

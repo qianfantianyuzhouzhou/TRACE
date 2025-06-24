@@ -34,6 +34,8 @@ class BaseTree:
         self.gt_cot = gt_cot
         
         self.final_answer = None
+        self.final_scores = []
+
         self.tree_status = []
         self.tree_status_index = 0
         self.tree_status.append("select")
@@ -52,8 +54,8 @@ class BaseTree:
     def step(self):
         self.tree_status_index += 1
     
-    def get_final_ans(self):
-        return self.final_answer if self.final_answer is not None else self.final_node.get_state()
+    def get_final_ans(self): # 返回为list
+        return [self.final_answer] if self.final_answer is not None else [extract_answer(self.final_node.get_state())]
     
 
 
@@ -144,6 +146,7 @@ def llm_reasoner_mcts(tree:BaseTree, args):
     if output_strategy == "max_reward":
         final_reward,node = dfs_max_reward(tree.root,args)
     tree.final_node = node
+    tree.final_answer = extract_answer(pred_str=node.state, data_name=args.data_name)
     return tree
 
 def should_expand_action_and_state(node:TreeNode, args): # 0代表既不生成子节点也不生成state， 1表示只生成state，2表示生成state也生成action
@@ -268,7 +271,7 @@ def expand(tree:BaseTree,args):
         for start1 in range(0,n_actions,n_batch):
             stop1 = min(start1 + n_batch, n_actions)
             n_sampling = stop1 - start1
-            outputs = completion_request(question=model_input,stop_tokens=stop_tokens,n_sampling=n_sampling)["texts"]
+            outputs = completion_request(question=model_input,args=args,stop_tokens=stop_tokens,n_sampling=n_sampling)["texts"]
             outputs = outputs[0]
             outputs = [output.strip() for output in outputs]
             if node.depth == args.mcts_depth_limit - 1:
@@ -300,7 +303,7 @@ def expand(tree:BaseTree,args):
         for start1 in range(0,n_confidence,n_batch):
             stop1 = min(start1 + n_batch, n_confidence)
             n_sampling = stop1 - start1
-            outputs = completion_request(question=model_input,stop_tokens=stop_tokens,n_sampling=n_sampling)["texts"]
+            outputs = completion_request(question=model_input,args=args,stop_tokens=stop_tokens,n_sampling=n_sampling)["texts"]
             outputs = outputs[0]
             for output in outputs:
                 result = output.strip()
@@ -410,7 +413,7 @@ def expand_evalutate(tree:BaseTree,expand_evaluate_type,args):
             prefix = examples["useful_prefix"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
             input_prompts[child_id] = input_prompts[child_id] + prefix
         
-        outputs = completion_request(input_prompts,get_next_token_logits=1,need_get_next_token_prob=True)["logits"]
+        outputs = completion_request(input_prompts,args=args,get_next_token_logits=1,need_get_next_token_prob=True)["logits"]
         reward_alpha = args.reward_alpha
         children_list = list(node.children.values())
         for output_id, output in enumerate(outputs):
