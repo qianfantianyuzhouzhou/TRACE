@@ -6,7 +6,7 @@ def get_llm_reasoner_examples():
     examples["format_subquestion"] = "Question {idx}.{sub_idx}:"
     examples["format_subanswer"] = "Answer {idx}.{sub_idx}:"
     examples["format_last_question"] = "Now we can answer the final question: "
-    examples["last_question_query"] = "Now we can answer the final question"
+    examples["last_question_query"] = "we can answer the final question"
     examples["format_examples"] = [
     {
         "Question 1:": "The center of the circle with equation $x^2+y^2=8x-6y-20$ is the point $(x,y)$. What is $x+y$?",
