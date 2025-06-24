@@ -153,7 +153,7 @@ def should_expand_action_and_state(node:TreeNode, args): # 0代表既不生成�
         return 0
     elif len(node.children.values()) != 0:
         return 0
-    elif get_llm_reasoner_examples()["last_question_query"] in node.action:
+    elif get_llm_reasoner_examples()["last_question_query"] in node.action and node.state == "":
         return 1
     elif node.depth == args.mcts_depth_limit:
         return 1
@@ -165,6 +165,8 @@ def is_terminal(node:TreeNode, args):
     if get_llm_reasoner_examples()["last_question_query"] in action or node.depth == args.mcts_depth_limit:
         if node.state:
             return True
+    elif node.is_terminal:
+        return True
     else:
         return False
     # TODO:本函数功能是判断当前生成的节点是否是terminal。
@@ -476,16 +478,15 @@ def simulate(tree:BaseTree,args):  # FUTUREWORK:args增加一个选项是否将r
         }
     simulate_choice: Callable[[list[float]], int] = default_simulate_strategies.get(args.simulate_strategy)
     while True:
+        if is_terminal(simulate_node,args) or len(simulate_node.children) == 0:
+            tree.curnode = simulate_node
+            return
         children_list = list(simulate_node.children.values())
         fast_rewards = [child.fast_reward for child in children_list]
         chosen_idx = simulate_choice(fast_rewards)
         simulate_node = children_list[chosen_idx]
         tree.curnode = simulate_node
-        if is_terminal(simulate_node,args) or len(simulate_node.children) == 0:
-            tree.curnode = simulate_node
-            return
-        else:
-            expand(tree,args)
+        expand(tree,args)
 
 
 
