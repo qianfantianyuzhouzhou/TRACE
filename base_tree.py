@@ -481,11 +481,11 @@ def simulate(tree:BaseTree,args):  # FUTUREWORK:args增加一个选项是否将r
         chosen_idx = simulate_choice(fast_rewards)
         simulate_node = children_list[chosen_idx]
         tree.curnode = simulate_node
-        if simulate_node.state == "" or simulate_node.depth == 0:
-            expand(tree,args)
         if is_terminal(simulate_node,args) or len(simulate_node.children) == 0:
             tree.curnode = simulate_node
             return
+        else:
+            expand(tree,args)
 
 
 
