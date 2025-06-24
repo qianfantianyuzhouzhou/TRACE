@@ -146,15 +146,19 @@ def llm_reasoner_mcts(tree:BaseTree, args):
     tree.final_node = node
     return tree
 
-def should_expand(node:TreeNode, args):
-    if node.depth >= args.mcts_depth_limit:
-        return False
+def should_expand_action_and_state(node:TreeNode, args): # 0代表既不生成子节点也不生成state， 1表示只生成state，2表示生成state也生成action
+    if node.depth > args.mcts_depth_limit:
+        return 0
     elif node.is_terminal:
-        return False
+        return 0
     elif len(node.children.values()) != 0:
-        return False
+        return 0
+    elif get_llm_reasoner_examples()["last_question_query"] in node.action:
+        return 1
+    elif node.depth == args.mcts_depth_limit:
+        return 1
     else:
-        return True
+        return 2
 
 def is_terminal(node:TreeNode, args):
     action = node.action
@@ -349,11 +353,11 @@ def expand(tree:BaseTree,args):
     if expand_node.depth == 0:
         get_actions(expand_node,args)
         expand_evalutate_type = "action_only"
-    elif should_expand(expand_node,args):
+    elif should_expand_action_and_state(expand_node,args) == 2:
         get_state(expand_node,args)
         get_actions(expand_node,args)
         expand_evalutate_type = "state_action"
-    elif expand_node.state == "":
+    elif should_expand_action_and_state(expand_node,args) == 1:
         get_state(expand_node,args)
         expand_evalutate_type = "state_only"
     expand_evalutate(tree,expand_evalutate_type,args)
