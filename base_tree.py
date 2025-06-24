@@ -261,7 +261,7 @@ def expand(tree:BaseTree,args):
         input_prompt = get_prompt(node,"action",args)
         
         model_input = input_prompt
-        stop_tokens = f"Answer {num_shots+1}."
+        stop_tokens = [f"Answer {num_shots+1}.", "Question"]
         n_actions = 1 if node.depth == args.mcts_depth_limit - 1 else args.n_actions
         n_batch = args.n_batch
 
@@ -286,7 +286,9 @@ def expand(tree:BaseTree,args):
         input_prompt = get_prompt(node,"state",args)
 
         model_input = input_prompt
-        stop_tokens = f"Question {num_shots+2}" if "Now we can answer the final question" in node.action else f"Question {num_shots+1}."
+        stop_tokens = []
+        stop_token1 = f"Question {num_shots+2}" if "Now we can answer the final question" in node.action else f"Question {num_shots+1}."
+        stop_tokens.append(stop_token1)
         n_confidence = args.n_confidence
         n_batch = args.n_batch
         early_stop_confidence = args.early_stop_confidence
