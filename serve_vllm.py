@@ -189,9 +189,5 @@ def completion_request(
         "logits": logits_out,
     }
 
-
-
-
-
 if __name__ == "__main__":
     client_demo()
