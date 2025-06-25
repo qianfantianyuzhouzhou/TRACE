@@ -14,7 +14,8 @@ from parse import parse_question, parse_ground_truth,run_execute
 from data_loader import load_data
 from base_tree import LLM_REASONER_Tree, llm_reasoner_mcts, BaseTree
 from visualize import visualize_tree_local
-from grader import math_equal_process\
+from grader import math_equal_process
+from serve_vllm import clean_llm_output_files
 
 
 OUTPUT_DIR = "./output/"
@@ -24,6 +25,8 @@ def parse_args():
     parser.add_argument("--data_name", default="math", type=str)
     parser.add_argument("--data_dir", default="", type=str)
     parser.add_argument("--output_dir", default="", type=str)
+
+    parser.add_argument("--debug",type=bool,default=True)
     
     parser.add_argument("--use_api",type=bool, default=True)
     parser.add_argument("--num_of_models",type=int,default=1)
@@ -77,6 +80,8 @@ def setup(args):
     else:
         llm = None
         tokenizer = None
+    if args.debug:
+        clean_llm_output_files(args=args)
     result_json = main(llm,tokenizer,args.data_name,args)
 
 
@@ -156,7 +161,7 @@ def main(llm, tokenizer, data_name, args):
         assert len(tree.final_scores) == len(tree.get_final_ans())
         score_mat.append(tree.final_scores)
         idx += len(tree.final_scores)
-    
+
     max_len = max([len(s) for s in score_mat])
     for i, s in enumerate(score_mat):
         if len(s) < max_len:

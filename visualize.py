@@ -23,6 +23,7 @@ def visualize_tree_local(root: TreeNode, html_path="tree.html"):
             f"depth={node.depth}\n"
             f"action={node.action}\n"
             f"value={node.value:.2f}\n"
+            f"answer={node.answer}\n"
             f"fast_reward={node.fast_reward:2f}\n"
             f"confidence={node.confidence}\n"
             f"self_useful_judge={node.self_useful_judge}\n"

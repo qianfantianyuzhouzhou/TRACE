@@ -201,7 +201,7 @@ def select(tree:BaseTree,args):
                 node_value = child.get_q() + args.uct_inf
             elif child.num_visits == 0 and args.uct_type == "sqrt_parent":
                 node_value = child.get_q() + args.explore_constant * math.sqrt(2 * math.log(max(curnode.num_visits,1)))
-            
+
             if node_value > best_value:
                 best_node = [child]
                 best_value = node_value
@@ -210,8 +210,8 @@ def select(tree:BaseTree,args):
         return random.choice(best_node)
     
     while not is_select_terminal(tree.curnode):
-        print(f"tree_id:{tree.tree_id}, is_select_terminal:{is_select_terminal(tree.curnode)}, depth:{tree.curnode.depth}")
         tree.curnode = uct_select(tree.curnode, args)
+        print(f"tree_id:{tree.tree_id}, is_select_terminal:{is_select_terminal(tree.curnode)}, depth:{tree.curnode.depth}")
 
 def expand(tree:BaseTree,args):
     def get_prompt(node:TreeNode,type:Literal["action","state"],args):
@@ -271,7 +271,7 @@ def expand(tree:BaseTree,args):
         for start1 in range(0,n_actions,n_batch):
             stop1 = min(start1 + n_batch, n_actions)
             n_sampling = stop1 - start1
-            outputs = completion_request(question=model_input,args=args,stop_tokens=stop_tokens,n_sampling=n_sampling)["texts"]
+            outputs = completion_request(question=model_input,args=args,tree_id=tree.tree_id,stop_tokens=stop_tokens,n_sampling=n_sampling)["texts"]
             outputs = outputs[0]
             outputs = [output.strip() for output in outputs]
             if node.depth == args.mcts_depth_limit - 1:
@@ -303,7 +303,7 @@ def expand(tree:BaseTree,args):
         for start1 in range(0,n_confidence,n_batch):
             stop1 = min(start1 + n_batch, n_confidence)
             n_sampling = stop1 - start1
-            outputs = completion_request(question=model_input,args=args,stop_tokens=stop_tokens,n_sampling=n_sampling)["texts"]
+            outputs = completion_request(question=model_input,args=args,tree_id=tree.tree_id,stop_tokens=stop_tokens,n_sampling=n_sampling)["texts"]
             outputs = outputs[0]
             for output in outputs:
                 result = output.strip()
@@ -413,7 +413,7 @@ def expand_evalutate(tree:BaseTree,expand_evaluate_type,args):
             prefix = examples["useful_prefix"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
             input_prompts[child_id] = input_prompts[child_id] + prefix
         
-        outputs = completion_request(input_prompts,args=args,get_next_token_logits=1,need_get_next_token_prob=True)["logits"]
+        outputs = completion_request(input_prompts,args=args,tree_id=tree.tree_id,get_next_token_logits=1,need_get_next_token_prob=True)["logits"]
         reward_alpha = args.reward_alpha
         children_list = list(node.children.values())
         for output_id, output in enumerate(outputs):

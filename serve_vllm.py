@@ -4,6 +4,10 @@ import asyncio
 from argparse import PARSER
 from typing import Union,Optional
 import itertools, random
+import time
+import multiprocessing
+import json
+from pathlib import Path
 
 MODEL_NAME: str           = "/home/lijiakun25/models/Qwen2.5-3b-Instruct"  # HF 仓库名或本地路径
 TENSOR_PARALLEL: int      = 2        # 用几张 GPU；1=单卡
@@ -43,10 +47,37 @@ def client_demo():
 
     print(resp.choices[0].message.content)
 
+def clean_llm_output_files(args):
+    num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
+
+    output_dir = Path("./llm_output")
+    output_dir.mkdir(parents=True, exist_ok=True)  # 创建目录（如果不存在）
+
+    for i in range(num_processes):
+        file_path = output_dir / f"{i}.jsonl"
+        with open(file_path, "w", encoding="utf-8") as f:
+            pass  # 打开文件并立即关闭，相当于清空或创建
+
+def _serialize_entry(prompt: str,
+                     result: dict,
+                     model_id: str,
+                     elapsed: float) -> dict:
+    """把一次调用信息整理成可 JSON 化的字典。"""
+    return {
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+        "model_id": model_id,
+        "latency_sec": round(elapsed, 3),
+        "prompt": prompt,
+        # 只存储文本输出；logits 很大时可按需裁剪或去掉
+        "texts": result.get("texts"),
+        "logits": result.get("logits"),
+    }
+
 # question 可能是 list[str], str分别处理。 list[dict], list[list[dict]]交给completion_chat_request处理
 def completion_request(
     question: Union[str, list],
     args,
+    tree_id: int,
     use_chat: bool = False,
     model_id: str = MODEL_NAME,
     stop_tokens: Optional[Union[str, list]] = None,
@@ -87,7 +118,7 @@ def completion_request(
         api_key="EMPTY",
         base_url=base_url,
     )
-
+    
     texts_out: list | None = []           # 每个 prompt 一个条目
     logits_out: list | None = None
     if need_get_next_token_prob:
@@ -132,6 +163,27 @@ def completion_request(
                 texts_out.append(
                     [c.text.strip() for c in resp.choices]
                 )
+    
+    if args.debug:
+        num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
+        file_index = tree_id % num_processes
+        output_path = Path("llm_output") / f"{file_index}.jsonl"
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+
+        prompts = [question] if isinstance(question, str) else question
+        outputs = texts_out if texts_out is not None else [{}] * len(prompts)
+
+        with open(output_path, "a", encoding="utf-8") as f:
+            for prompt, output in zip(prompts, outputs):
+                log_entry = {
+                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+                    "tree_id": tree_id,
+                    "prompt": prompt,
+                    "output": output,
+                    "logits": logits_out,
+                    "model_id": model_id
+                }
+                f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
     return {
         "texts": texts_out,
         "logits": logits_out,

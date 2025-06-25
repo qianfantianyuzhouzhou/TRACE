@@ -76,29 +76,32 @@ def get_llm_reasoner_examples():
     examples["useful_prefix"] = "Is Useful {idx}.{sub_idx}:"
     examples["useful_examples"] = [
     {
-        "Question 1:": "Four years ago, Kody was only half as old as Mohamed. If Mohamed is currently twice as 30 years old, how old is Kody?",
-        "Question 1.1:": "How old is Mohamed?",
-        "Question 1.2:": "How old was Mohamed four years ago?",
-        "Question 1.3:": "How old was Kody four years ago?",
-        "Is Useful 1.3:": "Yes. We need the answer to calculate how old is Kody now."
+        "Question 1:": "What value of x will give the maximum value for -x^2 - 6x + 12?",
+        "Question 1.1:": "What are the coefficients a and b in the quadratic expression -x^2 - 6x + 12?",
+        "Question 1.2:": "Using the vertex formula x = -b / (2a), what is the x-coordinate of the parabola's vertex?",
+        "Question 1.3:": "What is the maximum (y-)value of -x^2 - 6x + 12 at that vertex?",
+        "Is Useful 1.3:": "No. The actual maximum value of the quadratic is not required to determine which x gives that maximum."
     },
     {
-        "Question 2:": "Traci and Harris are baking cakes together. Traci has brought flour from her own house and Harris has 400g of flour in his house. Each cake needs 100g of flour and Traci and Harris have created 9 cakes each. How much flour, in grams, did Traci bring from her own house?",
-        "Question 2.1:": "How many cakes did Traci bring from her own house?",
-        "Is Useful 2.1:": "No. The new question is not related to the original question."
+        "Question 2:": "What is the total number of digits used when the first 2002 positive even integers are written?",
+        "Question 2.1:": "How many of the first 2002 positive even integers have exactly one digit?",
+        "Question 2.2:": "How many of the first 2002 positive even integers have exactly two digits?",
+        "Question 2.3:": "How many of the first 2002 positive even integers have exactly three digits?",
+        "Question 2.4:": "How many of the first 2002 positive even integers have exactly four digits?",
+        "Is Useful 2.4:": "Yes. Knowing the count of four-digit numbers is necessary to determine their digit contribution and, together with the earlier sub-questions, to compute the overall total."
     },
     {
-        "Question 3:": "A quantity surveyor is figuring the construction costs for a couple that wishes to build a house. The costs are as follows: land costs $50 per square meter, bricks cost $100 per 1000 bricks and roof tiles cost $10 per roof tile. If the house they wish to build requires 2000 square meters, 10000 bricks, and 500 roof tiles, how much construction costs are required for this project?",
-        "Question 3.1:": "How much does the land cost?",
-        "Question 3.2:": "How much do the bricks cost?",
-        "Question 3.3:": "How much do the roof tiles cost?",
-        "Is Useful 3.3:": "Yes. We need the answer to calculate the total construction costs."
+        "Question 3:": "Wallace's water heater is twice the size of Catherine's water heater. If the capacity of Wallace's water heater is 40 gallons and it's 3/4 full, calculate the total number of gallons of water they both have if Catherine's water heater is also full with water to 3/4 of its capacity.",
+        "Question 3.1:": "How much water is in Wallace's water heater?",
+        "Question 3.2:": "How much water do they have in total?",
+        "Is Useful 3.2:": "No. It is too hard to answer the new question based on the current information."
     },
     {
-        "Question 4:": "Wallace's water heater is twice the size of Catherine's water heater. If the capacity of Wallace's water heater is 40 gallons and it's 3/4 full, calculate the total number of gallons of water they both have if Catherine's water heater is also full with water to 3/4 of its capacity.",
-        "Question 4.1:": "How much water is in Wallace's water heater?",
-        "Question 4.2:": "How much water do they have in total?",
-        "Is Useful 4.2:": "No. It is too hard to answer the new question based on the current information."
-    }
+        "Question 1:": "Find the point in the plane 3x - 4y + 5z = 30 that is closest to the point (1, 2, 3).",
+        "Question 1.1:": "What is a normal vector to the plane 3x - 4y + 5z = 30?",
+        "Question 1.2:": "What is the vector equation of the line passing through (1, 2, 3) in the direction of this normal vector?",
+        "Question 1.3:": "For what value of the parameter t does this line intersect the plane 3x - 4y + 5z = 30?",
+        "Is Useful 1.3:": "Yes. Determining t locates the intersection point, which is exactly the point on the plane closest to (1, 2, 3)."
+    },
     ]
     return examples
