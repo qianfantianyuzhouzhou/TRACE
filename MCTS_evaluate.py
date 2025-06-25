@@ -29,7 +29,7 @@ def parse_args():
     parser.add_argument("--debug",type=bool,default=True)
     
     parser.add_argument("--use_api",type=bool, default=True)
-    parser.add_argument("--num_of_models",type=int,default=1)
+    parser.add_argument("--num_of_models",type=int,default=2)
     parser.add_argument("--max_func_call", type=int, default=50)
     parser.add_argument("--num_shots",  default=3,type=int)
     parser.add_argument("--dtype", default="bf16", type=str)
