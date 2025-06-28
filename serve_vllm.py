@@ -157,7 +157,7 @@ def completion_request(
             )
             # n_sampling == 1 -> 单条字符串
             if n_sampling == 1:
-                texts_out.append(resp.choices[0].text.strip())
+                texts_out.append([resp.choices[0].text.strip()])
             else:
                 # 多采样：每个 prompt 对应一个字符串列表
                 texts_out.append(
@@ -187,7 +187,7 @@ def completion_request(
     return {
         "texts": texts_out,
         "logits": logits_out,
-    }
+    }  # all of texts are list[list[str]], logits are list[dict]
 
 if __name__ == "__main__":
     client_demo()

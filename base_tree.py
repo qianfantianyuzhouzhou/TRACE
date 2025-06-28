@@ -239,7 +239,7 @@ def expand(tree:BaseTree,args):
                 input_prompt += "\n"
                 cnt += 1
             if answer:
-                f_subanswer = examples["format_subanswer"].format(idx=num_shots + 1, sub_idx=len(states))
+                f_subanswer = examples["format_subanswer"].format(idx=num_shots + 1, sub_idx=subid + 1)
                 input_prompt += f_subanswer
                 input_prompt += answer
                 input_prompt += "\n"
