@@ -246,13 +246,17 @@ def expand(tree:BaseTree,args):
                 cnt += 1 
             
         if type == "action":
-            assert cnt == 2 * len(states)
+            if cnt != 2 * len(states):
+                print(input_prompt)
+                assert cnt == 2 * len(states)
             format_subquestion = examples["format_subquestion"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
             input_prompt += format_subquestion
             if node.depth == args.mcts_depth_limit - 1:
                 input_prompt += examples["format_last_question"]
         elif type == "state":
-            assert cnt == 2 * len(states) - 1
+            if cnt != 2 * len(states) - 1:
+                print(input_prompt)
+                assert cnt == 2 * len(states) - 1
             format_subanswer = examples["format_subanswer"].format(idx=num_shots + 1, sub_idx=len(states))
             input_prompt += format_subanswer
         return input_prompt
