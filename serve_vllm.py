@@ -174,13 +174,13 @@ def completion_request(
         outputs = texts_out if texts_out is not None else [{}] * len(prompts)
 
         with open(output_path, "a", encoding="utf-8") as f:
-            for prompt, output in zip(prompts, outputs):
+            for prompt, output, logit in zip(prompts, outputs, logits_out):
                 log_entry = {
                     "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
                     "tree_id": tree_id,
                     "prompt": prompt,
                     "output": output,
-                    "logits": logits_out,
+                    "logits": logit,
                     "model_id": model_id
                 }
                 f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")

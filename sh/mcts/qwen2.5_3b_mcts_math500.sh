@@ -16,4 +16,4 @@ python3 -u MCTS_evaluate.py \
     --data_dir ${DATA_DIR} \
     --dtype float16 \
     --num_of_models 2 \
-    --max_func_call 2 \
+    --max_func_call 12 \

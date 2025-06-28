@@ -135,7 +135,7 @@ def main(llm, tokenizer, data_name, args):
         for final_ans in final_ans_list:
             params.append((tree.tree_id,final_ans,tree.gt_ans))
 
-    with multiprocessing.Pool(processes=4) as pool:
+    with multiprocessing.Pool(processes=num_processes) as pool:
         for param in params:
             async_results.append(pool.apply_async(math_equal_process, args=(param,)))
 
@@ -184,7 +184,7 @@ def main(llm, tokenizer, data_name, args):
     )
 
     with open(
-        out_file.replace(".jsonl", f"_{args.prompt_type}_metrics.json"), "w"
+        out_file.replace(".jsonl", "_MCTS_metrics.json"), "w"
     ) as f:
         json.dump(result_json, f, indent=4)
     return result_json
