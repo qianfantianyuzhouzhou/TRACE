@@ -2,7 +2,7 @@ set -ex
 
 PROMPT_TYPE="cot"
 MODEL_NAME_OR_PATH="/home/lijiakun25/models/Qwen2.5-3b-Instruct"
-DATA_DIR="/home/lijiakun25/models/datasets/math500/test_debug.jsonl"
+DATA_DIR="/home/lijiakun25/models/datasets/math500/test.jsonl"
 
 export CUDA_VISIBLE_DEVICES="0"
 
@@ -16,4 +16,4 @@ python3 -u MCTS_evaluate.py \
     --data_dir ${DATA_DIR} \
     --dtype float16 \
     --num_of_models 2 \
-    --max_func_call 12 \
+    --max_func_call 100 \
