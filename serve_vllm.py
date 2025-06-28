@@ -172,9 +172,9 @@ def completion_request(
 
         prompts = [question] if isinstance(question, str) else question
         outputs = texts_out if texts_out is not None else [{}] * len(prompts)
-
+        logit_outputs = logits_out if logits_out is not None else [{}] * len(prompts)
         with open(output_path, "a", encoding="utf-8") as f:
-            for prompt, output, logit in zip(prompts, outputs, logits_out):
+            for prompt, output, logit in zip(prompts, outputs, logit_outputs):
                 log_entry = {
                     "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
                     "tree_id": tree_id,
