@@ -10,7 +10,7 @@ def load_data(data_name,data_path):
         examples = datasets.load_dataset("json", data_files={"test": data_path})["test"]
     else:
         if data_name == "math":
-            examples = examples = datasets.load_dataset("json", data_files={"test": MATH500_DATASET_DIR})["test"]
+            examples = datasets.load_dataset("json", data_files={"test": MATH500_DATASET_DIR})["test"]
         else:
             raise NotImplementedError(data_name)
     return examples
