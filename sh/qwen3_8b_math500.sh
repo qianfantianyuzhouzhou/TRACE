@@ -6,6 +6,7 @@ DATA_DIR="/home/lijiakun25/models/datasets/MATH/test_debug.jsonl"
 
 export CUDA_VISIBLE_DEVICES="0,1"
 export VLLM_FLASH_ATTN_DISABLE=1
+export VLLM_USE_TRITON_FLASH_ATTN=0
 
 # English open datasets
 # DATA_NAME="gsm8k,math,svamp,asdiv,mawps,carp_en,tabmwp,minerva_math,gaokao2023en,olympiadbench,college_math"
