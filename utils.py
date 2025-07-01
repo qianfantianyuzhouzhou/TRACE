@@ -48,6 +48,12 @@ def construct_prompt(example, data_name,question, args):
             full_prompt = input_template.format(input=full_prompt)
         else:
             full_prompt = demo_prompt + splitter + context
+    
+    if args.prompt_type == "qwen3-math-cot":
+        if args.model_args["enable_thinking"]:
+            full_prompt = full_prompt + "<think>\n"
+        else:
+            full_prompt = full_prompt + "<think>\n\n</think>\n"
     return full_prompt.strip(" ")
 
 

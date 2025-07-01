@@ -30,7 +30,13 @@ def parse_args():
     parser.add_argument("--top_p", default=1, type=float)
     parser.add_argument("--dtype", default="bf16", type=str)
     parser.add_argument("--max_tokens_per_call", default=2048, type=int)
+
+    parser.add_argument("--model_enable_thinking", type=bool, default=True)
     args = parser.parse_args()
+    model_args = {
+        "enable_thinking": args.model_enable_thinking,
+    }
+    args.model_args = model_args
     return args
 
 def prepare_data(data_name, args):
