@@ -21,5 +21,5 @@ python3 -u evaluate.py \
     --temperature 0.6 \
     --n_sampling 1 \
     --top_p 1 \
-    --dtype float16 \
+    --dtype float32 \
     --model_enable_thinking true
