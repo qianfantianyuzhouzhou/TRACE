@@ -2,7 +2,7 @@ set -ex
 
 PROMPT_TYPE="qwen3-math-cot"
 MODEL_NAME_OR_PATH="/home/lijiakun25/models/Qwen3-8b"
-DATA_DIR="/home/lijiakun25models/datasets/MATH/test_debug.jsonl"
+DATA_DIR="/home/lijiakun25/models/datasets/MATH/test_debug.jsonl"
 
 export CUDA_VISIBLE_DEVICES="0,1"
 export VLLM_FLASH_ATTN_DISABLE=1
@@ -21,3 +21,4 @@ python3 -u evaluate.py \
     --n_sampling 1 \
     --top_p 1 \
     --dtype float16 \
+    --model_enable_thinking true
