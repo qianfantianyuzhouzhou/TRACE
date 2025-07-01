@@ -30,8 +30,11 @@ def parse_args():
     parser.add_argument("--top_p", default=1, type=float)
     parser.add_argument("--dtype", default="bf16", type=str)
     parser.add_argument("--max_tokens_per_call", default=2048, type=int)
+    
+    parser.add_argument("--save_output_number",type=int,default=0)
 
     parser.add_argument("--model_enable_thinking", type=bool, default=True)
+    
     args = parser.parse_args()
     model_args = {
         "enable_thinking": args.model_enable_thinking,
@@ -125,13 +128,16 @@ def main(llm, tokenizer, data_name, args):
         outputs = sorted(
             outputs, key=lambda x: int(x.request_id)
         )  # sort outputs by request_id
+
+        input_tokens = [len(r.prompt_token_ids) for r in outputs]
+        output_tokens = [len(r.outputs[0].token_ids) for r in outputs]
         outputs = [output.outputs[0].text for output in outputs]
 
         assert len(outputs) == len(current_prompts)
         
         remain_prompts = []
         remain_codes = []
-        for (i,query), output in zip(current_prompts, outputs):
+        for (i,query), output,input_token,output_token in zip(current_prompts, outputs,input_tokens,output_tokens):
             output =  output.rstrip()
             query += output
             if args.prompt_type == "pal":
@@ -146,7 +152,7 @@ def main(llm, tokenizer, data_name, args):
                 remain_prompts.append((i, query))
                 remain_codes.append(program)
             else:
-                end_prompts.append((i, query))
+                end_prompts.append((i, query,input_token,output_token))
 
             remain_results = executor.batch_apply(remain_codes)
         for k in range(len(remain_prompts)):
@@ -168,14 +174,19 @@ def main(llm, tokenizer, data_name, args):
 
         # remove input_prompt from end_prompt
     codes = []
+    output_tokens = []
+    input_tokens = []
     assert len(input_prompts) == len(end_prompts)
     for i in range(len(input_prompts)):
-        _, end_prompt = end_prompts[i]
+        _, end_prompt,input_token,output_token = end_prompts[i]
         code = end_prompt.split(input_prompts[i])[-1].strip()
         for stop_word in stop_words:
             if stop_word in code:
                 code = code.split(stop_word)[0].strip()
         codes.append(code)
+        input_tokens.append(input_token)
+        output_tokens.append(output_token)
+        
     
     results = [
         run_execute(executor, code, args.prompt_type, data_name) for code in codes
@@ -185,21 +196,25 @@ def main(llm, tokenizer, data_name, args):
     for i,sample in enumerate(samples):
         code = codes[i * args.n_sampling : (i + 1) * args.n_sampling]
         result = results[i * args.n_sampling : (i + 1) * args.n_sampling]
+        input_token = input_tokens[i * args.n_sampling : (i + 1) * args.n_sampling]
+        output_token = output_tokens[i * args.n_sampling : (i + 1) * args.n_sampling]
         preds = [item[0] for item in result]
         reports = [item[1] for item in result]
         sample.pop("prompt")
-        sample.update({"code": code, "pred": preds, "report": reports})
+        sample.update({"code": code, "pred": preds, "report": reports, "input_token":input_token, "output_token":output_token})
         all_samples.append(sample)
     # all_samples.extend(processed_samples)
     all_samples, result_json = evaluate(
         samples=all_samples,
         data_name=data_name,
         prompt_type=args.prompt_type,
+        args=args,
         execute=True,
     )
-
+    
     time_use = time.time() - start_time
 
+        
     result_json["time_use_in_second"] = time_use
     result_json["time_use_in_minite"] = (
         f"{int(time_use // 60)}:{int(time_use % 60):02d}"
@@ -209,10 +224,21 @@ def main(llm, tokenizer, data_name, args):
         out_file.replace(".jsonl", f"_{args.prompt_type}_metrics.json"), "w"
     ) as f:
         json.dump(result_json, f, indent=4)
+    
+    with open(
+        out_file.replace(".jsonl", f"_{args.prompt_type}_outputs.jsonl"), "w"
+    ) as f:
+        for sample in all_samples[:args.save_output_number]:
+            output_json = {}
+            sample["code"] = sample["code"][:min(2,len(sample["code"]))]
+            output_json.update(sample)
+            json.dump(sample, f, ensure_ascii=False)
+            f.write("\n")
+            
     return result_json
 
 
-def evaluate(data_name, prompt_type, samples:list=None,file_path:str=None,max_num_samples=None,execute=False):
+def evaluate(data_name, prompt_type, args,samples:list=None,file_path:str=None,max_num_samples=None,execute=False):
     assert samples or file_path, "samples or file_path must be provided"
     if not samples:
         samples = list(load_jsonl(file_path))
