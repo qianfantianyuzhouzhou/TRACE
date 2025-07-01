@@ -214,7 +214,7 @@ def main(llm, tokenizer, data_name, args):
     
     time_use = time.time() - start_time
 
-        
+    result_json["avg_response_len"] = sum(output_tokens) / len(output_tokens)
     result_json["time_use_in_second"] = time_use
     result_json["time_use_in_minite"] = (
         f"{int(time_use // 60)}:{int(time_use % 60):02d}"
