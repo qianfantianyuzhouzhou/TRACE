@@ -22,4 +22,5 @@ python3 -u evaluate.py \
     --n_sampling 1 \
     --top_p 1 \
     --dtype float32 \
+    --save_output_number 3 \
     --model_enable_thinking true
