@@ -17,7 +17,7 @@ python3 -u evaluate.py \
     --data_name ${DATA_NAME} \
     --data_dir ${DATA_DIR} \
     --prompt_type ${PROMPT_TYPE} \
-    --num_shots 0\
+    --num_shots 4\
     --temperature 0.6 \
     --n_sampling 1 \
     --top_p 1 \
