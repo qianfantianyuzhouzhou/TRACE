@@ -6,7 +6,7 @@ from datetime import datetime
 import multiprocessing
 import numpy as np
 
-from utils import set_seed, construct_prompt, add_remain_field,get_stop_words, load_jsonl, save_jsonl
+from utils import set_seed, construct_prompt, add_remain_field,get_stop_words, load_jsonl, save_jsonl,str2bool
 from data_loader import load_data
 from parse import parse_question, parse_ground_truth,run_execute
 from trajectory import extract_program
@@ -33,7 +33,7 @@ def parse_args():
     
     parser.add_argument("--save_output_number",type=int,default=0)
 
-    parser.add_argument("--model_enable_thinking", type=bool, default=True)
+    parser.add_argument("--model_enable_thinking", type=str2bool, default=True)
     
     args = parser.parse_args()
     model_args = {

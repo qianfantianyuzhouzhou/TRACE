@@ -115,3 +115,14 @@ def save_jsonl(samples, save_path):
         for sample in samples:
             f.write(json.dumps(sample, ensure_ascii=False) + "\n")
     print("Saved to", save_path)
+
+
+def str2bool(v):
+    if isinstance(v, bool):
+        return v
+    if v.lower() in ("yes", "true", "t", "1"):
+        return True
+    elif v.lower() in ("no", "false", "f", "0"):
+        return False
+    else:
+        return False
