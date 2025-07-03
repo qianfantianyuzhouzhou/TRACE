@@ -21,4 +21,27 @@ python -m vllm.entrypoints.openai.api_server \
   --trust-remote-code \
   --dtype half \
   --disable-custom-all-reduce
+
+
+CUDA_VISIBLE_DEVICES=2 \
+python -m vllm.entrypoints.openai.api_server \
+  --model /home/lijiakun25/models/Qwen2.5-3b-Instruct \
+  --tensor-parallel-size 1 \
+  --host 0.0.0.0 \
+  --port 8002 \
+  --max-num-batched-tokens 32768 \
+  --trust-remote-code \
+  --dtype half \
+  --disable-custom-all-reduce
   
+
+CUDA_VISIBLE_DEVICES=3 \
+python -m vllm.entrypoints.openai.api_server \
+  --model /home/lijiakun25/models/Qwen2.5-3b-Instruct \
+  --tensor-parallel-size 1 \
+  --host 0.0.0.0 \
+  --port 8003 \
+  --max-num-batched-tokens 32768 \
+  --trust-remote-code \
+  --dtype half \
+  --disable-custom-all-reduce
