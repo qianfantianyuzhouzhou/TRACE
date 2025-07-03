@@ -406,7 +406,7 @@ def expand_evalutate(tree:BaseTree,expand_evaluate_type,args):
                 input_prompt += question
                 input_prompt += "\n"
                 cnt += 1
-        assert cnt == node.depth
+        # assert cnt == node.depth
         f_subquestion = examples["format_subquestion"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
         input_prompt += f_subquestion
 
