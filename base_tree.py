@@ -165,7 +165,7 @@ def should_expand_action_and_state(node:TreeNode, args): # 0代表既不生成�
 
 def is_terminal(node:TreeNode, args):
     action = node.action
-    if get_llm_reasoner_examples()["last_question_query"] in action or node.depth == args.mcts_depth_limit:
+    if get_llm_reasoner_examples()["last_question_query"] in action or node.depth >= args.mcts_depth_limit:
         if node.state:
             return True
     elif node.is_terminal:

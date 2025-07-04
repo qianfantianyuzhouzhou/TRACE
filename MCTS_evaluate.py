@@ -101,6 +101,8 @@ def main(llm, tokenizer, data_name, args):
         gt_cot, gt_ans = parse_ground_truth(example, data_name)
         tree_list.append(LLM_REASONER_Tree(i,question,gt_ans,gt_cot,args))
 
+    
+    reason_time_out = 600
     async_results = []
     final_tree_list = []
     num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
@@ -110,11 +112,17 @@ def main(llm, tokenizer, data_name, args):
         
         with tqdm(total=len(tree_list),desc="Generate") as progress_bar:
             for async_result in async_results:
-                result = async_result.get()
-                if len(final_tree_list) == 0:
-                    result_root = result.root
-                    visualize_tree_local(result_root)
-                final_tree_list.append(result)
+                try:
+                    result = async_result.get(timeout=reason_time_out)
+                    if len(final_tree_list) == 0:
+                        result_root = result.root
+                        visualize_tree_local(result_root)
+                    final_tree_list.append(result)
+                except multiprocessing.TimeoutError:
+                    print("⚠️  timeout; terminating pool …")
+                    pool.terminate()
+                    pool.join()
+                    raise RuntimeError("worker hung > {} s".format(reason_time_out))
                 # try:
                 #     result = async_result.get()
                 #     if len(final_tree_list) == 0:
