@@ -294,7 +294,7 @@ def expand(tree:BaseTree,args):
             
             actions = outputs
             for action in actions:
-                if action:
+                if not action:
                     text = {
                         "input":input_prompt,
                         "outputs":outputs,
