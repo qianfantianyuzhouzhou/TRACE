@@ -298,7 +298,9 @@ def expand(tree:BaseTree,args):
                     text = {
                         "input":input_prompt,
                         "outputs":outputs,
+                        "tree_id": tree.tree_id
                     }
+                    print(text)
                     raise ValueError()
                 node.create_child(action,args)
         return
