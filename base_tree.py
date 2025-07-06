@@ -156,6 +156,7 @@ def llm_reasoner_mcts(tree:BaseTree, args):
         final_reward,node = dfs_max_reward(tree.root,args)
     tree.final_node = node
     tree.final_answer = extract_answer(pred_str=node.state, data_name=args.data_name)
+    print(f"tree {tree.tree_id} is finished.")
     return tree
 
 def should_expand_action_and_state(node:TreeNode, args): # 0代表既不生成子节点也不生成state， 1表示只生成state，2表示生成state也生成action

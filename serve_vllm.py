@@ -144,7 +144,7 @@ def completion_request(
                 filtered = {tok: float("%.6f" % (2.718281828**lp))
                             for tok, lp in top_dict.items()}
             logits_out.append(filtered)
-        print(logits_out)
+        # print(logits_out)
     else:
         for prompt in questions:
             resp = client.completions.create(
