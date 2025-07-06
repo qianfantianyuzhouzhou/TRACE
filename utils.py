@@ -126,3 +126,8 @@ def str2bool(v):
         return False
     else:
         return False
+
+def print_time_exceed_warning(cost_time,input:str=""):
+    reason_time_out = 1000
+    if cost_time > reason_time_out:
+        print("⚠️  time out warning!" + input)

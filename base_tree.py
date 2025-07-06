@@ -3,8 +3,10 @@ import random
 from serve_vllm import completion_request
 from grader import math_equal
 from strip_string import extract_answer
+from utils import print_time_exceed_warning
 from typing import Literal,Callable
 import numpy as np
+import time
 class TreeNode:
     def __init__(self, parent,action,args):
         self.state = ""
@@ -47,6 +49,8 @@ class BaseTree:
         self.curnode:TreeNode = root
         self.root:TreeNode = root
         self.final_node = None
+
+        self.starttime = None
 
     def get_cur_state(self):
         return self.tree_status[self.tree_status_index % len(self.tree_status)]
@@ -106,6 +110,7 @@ class LLM_REASONER_TreeNode(TreeNode):
         while curnode.parent is not None:
             state_list.append((curnode.action,curnode.state,curnode.confidence))
             curnode = curnode.parent
+            
         state_list.reverse()
         return state_list
     def set_fast_reward(self,fast_reward,args):
@@ -136,10 +141,14 @@ def llm_reasoner_mcts(tree:BaseTree, args):
                 max_node = dfs_node
         max_value += cur.value
         return max_value, max_node
+    
+    tree.starttime = time.time()
+    
     num_iterations = args.num_iterations
     final_reward = -math.inf
     node = None
     output_strategy = args.output_strategy
+
     for iteration in range(num_iterations):
         for steps in range(len(tree.tree_status)):
             get_next_step(tree,args)
@@ -175,12 +184,11 @@ def is_terminal(node:TreeNode, args):
     # TODO:本函数功能是判断当前生成的节点是否是terminal。
 
 def select(tree:BaseTree,args):
-    is_depth_limit = False if args.mcts_depth_limit <= 0 else True
     depth_limit = args.mcts_depth_limit    
     tree.curnode = tree.root
     
     def is_select_terminal(curnode:TreeNode):
-        if is_depth_limit and curnode.depth >= depth_limit:
+        if curnode.depth >= depth_limit:
             return True
         elif curnode.is_terminal:
             return True
@@ -211,7 +219,8 @@ def select(tree:BaseTree,args):
     
     while not is_select_terminal(tree.curnode):
         tree.curnode = uct_select(tree.curnode, args)
-        print(f"tree_id:{tree.tree_id}, is_select_terminal:{is_select_terminal(tree.curnode)}, depth:{tree.curnode.depth}")
+        print_time_exceed_warning(cost_time=time.time() - tree.starttime,input=f"tree:{tree.tree_id}, state:select")
+        # print(f"tree_id:{tree.tree_id}, is_select_terminal:{is_select_terminal(tree.curnode)}, depth:{tree.curnode.depth}")
 
 def expand(tree:BaseTree,args):
     def get_prompt(node:TreeNode,type:Literal["action","state"],args):
@@ -284,6 +293,12 @@ def expand(tree:BaseTree,args):
             
             actions = outputs
             for action in actions:
+                if action:
+                    text = {
+                        "input":input_prompt,
+                        "outputs":outputs,
+                    }
+                    raise ValueError()
                 node.create_child(action,args)
         return
         # MESSAGE:本函数功能是为当前节点生成一系列接下来要解决的子问题。输入为节点和args，输出是模型生成的当前子问题。
@@ -356,6 +371,9 @@ def expand(tree:BaseTree,args):
         assert isinstance(node,LLM_REASONER_TreeNode)
         node.confidence = confidence
         node.refine_state(text)
+        if not text:
+            print(final_dict)
+            raise ValueError()
         node.answer = answer
         node.is_terminal = is_terminal(node,args)
         # MESSAGE:本函数功能是根据当前子问题直接生成答案。输入为节点动作和节点和args，输出是模型生成的当前子问题。
@@ -488,6 +506,7 @@ def simulate(tree:BaseTree,args):  # FUTUREWORK:args增加一个选项是否将r
         }
     simulate_choice: Callable[[list[float]], int] = default_simulate_strategies.get(args.simulate_strategy)
     while True:
+        print_time_exceed_warning(cost_time=time.time() - tree.starttime,input=f"tree:{tree.tree_id}, state:simulate")
         if is_terminal(simulate_node,args) or len(simulate_node.children) == 0:
             tree.curnode = simulate_node
             return
@@ -505,6 +524,7 @@ def back_propagate(tree:BaseTree,args):
     assert isinstance(back_propagate_node, LLM_REASONER_TreeNode)
     rewards = []
     while back_propagate_node is not None:
+        print_time_exceed_warning(cost_time=time.time() - tree.starttime,input=f"tree:{tree.tree_id}, state:back_propagate")
         back_propagate_node.num_visits += 1
         rewards.append(back_propagate_node.value)
         cum_reward = sum(rewards[::-1])
