@@ -1,5 +1,5 @@
 from vllm.entrypoints.openai.api_server import run_server
-from openai import OpenAI
+from openai import OpenAI, RateLimitError, APIConnectionError, APITimeoutError
 import asyncio
 from argparse import PARSER
 from typing import Union,Optional
@@ -86,6 +86,7 @@ def completion_request(
     next_token: list[str] = ["Yes", "No"],
     need_get_next_token_prob: bool = False,
     temp: float = 0.6,
+    timeout_sec: float = 60,
 ):
     if isinstance(question, str):
         questions = [question]
@@ -118,6 +119,21 @@ def completion_request(
         api_key="EMPTY",
         base_url=base_url,
     )
+
+    def _call_with_retry(create_kwargs: dict, max_retry: int = 3):
+        """对 client.completions.create 进行至多 3 次重试，超时即再试。"""
+        for attempt in range(1, max_retry + 1):
+            try:
+                return client.completions.create(**create_kwargs, timeout=timeout_sec)
+            except (RateLimitError, APIConnectionError, APITimeoutError) as e:
+                if attempt == max_retry:
+                    raise RuntimeError(
+                        f"OpenAI request failed after {max_retry} attempts: {e}"
+                    ) from e
+                # 小退避，避免请求风暴
+                time.sleep(1.5 * attempt)
+            except Exception:              # 其余异常直接抛
+                raise
     
     texts_out: list | None = []           # 每个 prompt 一个条目
     logits_out: list | None = None
@@ -125,14 +141,16 @@ def completion_request(
         logits_out = []
         texts_out = None
         for prompt in questions:
-            resp = client.completions.create(
-                model=model_id,
-                prompt=prompt,
-                max_tokens=1,
-                temperature=0.0,                # 取模型分布，不做采样
-                logprobs=5,  # 要多少 top-k
-                echo=False,
-                stop=stop_list,
+            resp = _call_with_retry(
+                dict(
+                    model=model_id,
+                    prompt=prompt,
+                    max_tokens=1,
+                    temperature=0.0,      # 取模型分布，不做采样
+                    logprobs=5,            # 要多少 top-k
+                    echo=False,
+                    stop=stop_list,
+                )
             )
             choice = resp.choices[0]
             top_dict = choice.logprobs.top_logprobs[0]
@@ -147,13 +165,15 @@ def completion_request(
         # print(logits_out)
     else:
         for prompt in questions:
-            resp = client.completions.create(
-                model=model_id,
-                prompt=prompt,
-                max_tokens=4096,
-                temperature=temp,
-                n=n_sampling,
-                stop=stop_list,
+            resp = _call_with_retry(
+                dict(
+                    model=model_id,
+                    prompt=prompt,
+                    max_tokens=4096,
+                    temperature=temp,
+                    n=n_sampling,
+                    stop=stop_list,
+                )
             )
             # n_sampling == 1 -> 单条字符串
             if n_sampling == 1:
