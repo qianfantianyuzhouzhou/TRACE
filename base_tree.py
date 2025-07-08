@@ -300,10 +300,9 @@ def expand(tree:BaseTree,args):
                         "outputs":outputs,
                         "tree_id": tree.tree_id
                     }
-                    print(text,flush=True)
-                    
-                    raise ValueError()
-                node.create_child(action,args)
+                    print("no question : " + text,flush=True)
+                else:
+                    node.create_child(action,args)
         return
         # MESSAGE:本函数功能是为当前节点生成一系列接下来要解决的子问题。输入为节点和args，输出是模型生成的当前子问题。
 
