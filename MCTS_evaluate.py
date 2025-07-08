@@ -4,12 +4,12 @@ import os
 from transformers import AutoTokenizer
 from vllm import LLM, SamplingParams
 from datetime import datetime
-import multiprocessing
+from concurrent.futures import ProcessPoolExecutor, TimeoutError, as_completed
 from tqdm import tqdm
 import numpy as np
 import time
 import json
-
+import multiprocessing
 from parse import parse_question, parse_ground_truth,run_execute
 from data_loader import load_data
 from base_tree import LLM_REASONER_Tree, llm_reasoner_mcts, BaseTree
@@ -25,6 +25,7 @@ def parse_args():
     parser.add_argument("--data_name", default="math", type=str)
     parser.add_argument("--data_dir", default="", type=str)
     parser.add_argument("--output_dir", default="", type=str)
+    parser.add_argument("--max_retry", type=int, default=4)
 
     parser.add_argument("--debug",type=bool,default=True)
     
@@ -102,36 +103,58 @@ def main(llm, tokenizer, data_name, args):
         tree_list.append(LLM_REASONER_Tree(i,question,gt_ans,gt_cot,args))
 
     
-    reason_time_out = 2000
-    async_results = []
-    final_tree_list = []
-    num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
-    with multiprocessing.Pool(processes=num_processes) as pool:
-        for tree in tree_list:
-            async_results.append(pool.apply_async(llm_reasoner_mcts,args=(tree,args,)))
-        
-        with tqdm(total=len(tree_list),desc="Generate") as progress_bar:
-            for async_result in async_results:
-                try:
-                    result = async_result.get(timeout=reason_time_out)
-                    if len(final_tree_list) == 0:
-                        result_root = result.root
-                        visualize_tree_local(result_root)
-                    final_tree_list.append(result)
-                except multiprocessing.TimeoutError:
-                    print("⚠️  timeout; terminating pool …")
-                    pool.terminate()
-                    pool.join()
-                    raise RuntimeError("worker hung > {} s".format(reason_time_out))
-                # try:
-                #     result = async_result.get()
-                #     if len(final_tree_list) == 0:
-                #         visualize_tree_local(result)
-                #     final_tree_list.append(result)
-                # except Exception as e:
-                #     print("Error:",e)
-                progress_bar.update(1)
+    def run_reasoning(tree):
+        """包装 llm_reasoner_mcts 以便并行调用"""
+        return llm_reasoner_mcts(tree, args)
     
+    class TimeoutResult:
+        """占位：标记某棵树在某轮仍超时."""
+        def __init__(self, tree):
+            self.tree   = tree
+        def __repr__(self):
+            return f"<TimeoutResult tree_id={getattr(self.tree,'tree_id',None)}>"
+    
+    reason_time_out = 2000
+    final_tree_list = [None] * len(tree_list)
+    num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
+    remaining_tasks = list(enumerate(tree_list))
+
+    with ProcessPoolExecutor(max_workers=num_processes) as executor:
+        for round in range(1,args.max_retry + 1):
+            if not remaining_tasks:
+                break
+
+            futures = {executor.submit(run_reasoning,t): (idx,t) for idx, t in remaining_tasks}
+            remaining_tasks = []
+            with tqdm(total=len(futures),desc=f"Round {round}") as pbar:
+                for fut,(idx,tree) in futures.items():
+                    try:
+                        result = fut.result(timeout=reason_time_out)
+                        if all(r is None for r in final_tree_list):
+                            visualize_tree_local(result.root)
+                        final_tree_list[idx] = result
+
+                    except TimeoutError:
+                        print(f"⚠️  tree_id={tree.tree_id} 超出时间：{reason_time_out}")
+                        remaining_tasks.append((idx, tree))
+                        final_tree_list[idx] = TimeoutResult(tree)
+
+                    except Exception as e:              
+                        print(f"⚠️  tree_id={tree.tree_id} 异常：{e}")
+                        remaining_tasks.append((idx,tree))
+                        final_tree_list[idx] = TimeoutResult(tree)
+
+                    finally:
+                        pbar.update(1)
+            if remaining_tasks:
+                print(f"⚠️  Round {round} 结束，{len(remaining_tasks)} 任务将重试")
+
+
+    succ_cnt = sum(
+        1 for r in final_tree_list if (r is not None and not isinstance(r, TimeoutResult))
+    )
+    print(f"✅  成功完成 {succ_cnt} / {len(tree_list)} 棵树")
+
     scores =  []
     timeout_cnt = 0
     timeout_length = 3
