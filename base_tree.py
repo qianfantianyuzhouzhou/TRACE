@@ -300,7 +300,8 @@ def expand(tree:BaseTree,args):
                         "outputs":outputs,
                         "tree_id": tree.tree_id
                     }
-                    print(text)
+                    print(text,flush=True)
+                    
                     raise ValueError()
                 node.create_child(action,args)
         return
@@ -375,7 +376,7 @@ def expand(tree:BaseTree,args):
         node.confidence = confidence
         node.refine_state(text)
         if not text:
-            print(final_dict)
+            print(final_dict,flush=True)
             raise ValueError()
         node.answer = answer
         node.is_terminal = is_terminal(node,args)
