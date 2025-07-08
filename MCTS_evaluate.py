@@ -85,7 +85,9 @@ def setup(args):
         clean_llm_output_files(args=args)
     result_json = main(llm,tokenizer,args.data_name,args)
 
-
+def run_reasoning(tree):
+    """包装 llm_reasoner_mcts 以便并行调用"""
+    return llm_reasoner_mcts(tree, args)
 
 def main(llm, tokenizer, data_name, args):
     examples, out_file = prepare_data(data_name, args)
@@ -102,10 +104,7 @@ def main(llm, tokenizer, data_name, args):
         gt_cot, gt_ans = parse_ground_truth(example, data_name)
         tree_list.append(LLM_REASONER_Tree(i,question,gt_ans,gt_cot,args))
 
-    
-    def run_reasoning(tree):
-        """包装 llm_reasoner_mcts 以便并行调用"""
-        return llm_reasoner_mcts(tree, args)
+
     
     class TimeoutResult:
         """占位：标记某棵树在某轮仍超时."""
