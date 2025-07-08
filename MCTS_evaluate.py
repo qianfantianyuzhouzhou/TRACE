@@ -102,7 +102,7 @@ def main(llm, tokenizer, data_name, args):
         tree_list.append(LLM_REASONER_Tree(i,question,gt_ans,gt_cot,args))
 
     
-    reason_time_out = 1200
+    reason_time_out = 2000
     async_results = []
     final_tree_list = []
     num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
