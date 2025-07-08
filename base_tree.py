@@ -300,7 +300,8 @@ def expand(tree:BaseTree,args):
                         "outputs":outputs,
                         "tree_id": tree.tree_id
                     }
-                    print("no question : " + text,flush=True)
+                    print("no question : ",flush=True)
+                    print(text,flush=True)
                 else:
                     node.create_child(action,args)
         return
