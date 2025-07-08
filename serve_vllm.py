@@ -127,6 +127,7 @@ def completion_request(
                 return client.completions.create(**create_kwargs, timeout=timeout_sec)
             except (RateLimitError, APIConnectionError, APITimeoutError) as e:
                 if attempt == max_retry:
+                    print(create_kwargs,flush=True)
                     raise RuntimeError(
                         f"OpenAI request failed after {max_retry} attempts: {e}"
                     ) from e
