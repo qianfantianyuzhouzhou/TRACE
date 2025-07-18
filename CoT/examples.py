@@ -468,3 +468,48 @@ def get_examples():
 
     return examples
 
+EXAMPLES = get_examples()
+
+def load_prompt(data_name, num_shots):
+    if not num_shots:
+        return []
+    return EXAMPLES[data_name][:num_shots]
+
+def construct_prompt(example, data_name,question, args):
+    
+    demos = load_prompt(data_name, args.num_shots)
+    prompt_temp = PROMPT_TEMPLATES[args.prompt_type]
+    splitter = prompt_temp[2]
+    input_template, output_template, splitter = (
+        prompt_temp[0],
+        prompt_temp[1],
+        prompt_temp[2],
+    )
+
+    if args.prompt_type == "qwen25-math-cot":
+        demo_prompt = splitter.join([q + "\n" + a for q, a in demos])
+    else:
+        demo_prompt = splitter.join(
+            [
+                input_template.format(input=q) + output_template.format(output=a)
+                for q, a in demos
+            ]
+        )
+    context = input_template.format(input=question)
+    if len(demo_prompt) == 0:
+        full_prompt = context
+    else:
+        if args.prompt_type == "qwen25-math-cot":
+            full_prompt = demo_prompt + splitter + question
+            full_prompt = input_template.format(input=full_prompt)
+        else:
+            full_prompt = demo_prompt + splitter + context
+    
+    if args.prompt_type == "qwen3-math-cot":
+        if args.model_args["enable_thinking"]:
+            full_prompt = full_prompt + "<think>\n"
+            print(args.model_args["enable_thinking"])
+            print("Aaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+        else:
+            full_prompt = full_prompt + " /no_think\n"
+    return full_prompt.strip(" ")

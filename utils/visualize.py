@@ -1,6 +1,6 @@
 from pyvis.network import Network
 import networkx as nx
-from base_tree import TreeNode
+from MCTS.base_tree import TreeNode
 
 def visualize_tree_local(root: TreeNode, html_path="tree.html"):
     """

@@ -6,12 +6,13 @@ from datetime import datetime
 import multiprocessing
 import numpy as np
 
-from utils import set_seed, construct_prompt, add_remain_field,get_stop_words, load_jsonl, save_jsonl,str2bool
-from data_loader import load_data
-from parse import parse_question, parse_ground_truth,run_execute
-from trajectory import extract_program
-from grader import math_equal_process
-from python_executor import PythonExecutor
+from .examples import construct_prompt
+from utils import set_seed, add_remain_field,get_stop_words, load_jsonl, save_jsonl,str2bool
+from utils.data_loader import load_data
+from utils.parse import parse_question, parse_ground_truth,run_execute
+from utils.trajectory import extract_program
+from utils.grader import math_equal_process
+from utils.python_executor import PythonExecutor
 from tqdm import tqdm
 import time
 import json
@@ -311,8 +312,12 @@ def evaluate(data_name, prompt_type, args,samples:list=None,file_path:str=None,m
     print(result_json)
     return samples, result_json
 
-
-if __name__ == "__main__":
-    args = parse_args()
+def main(argv: list[str] | None = None) -> None:
+    """供外部调用的统一入口。"""
+    args = parse_args(argv)
     set_seed()
     setup(args)
+
+if __name__ == "__main__":
+    main()
+    

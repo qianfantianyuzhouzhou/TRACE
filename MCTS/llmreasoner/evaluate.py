@@ -10,12 +10,13 @@ import numpy as np
 import time
 import json
 import multiprocessing
-from parse import parse_question, parse_ground_truth,run_execute
-from data_loader import load_data
-from base_tree import LLM_REASONER_Tree, llm_reasoner_mcts, BaseTree
-from visualize import visualize_tree_local
-from grader import math_equal_process
-from serve_vllm import clean_llm_output_files
+from utils.parse import parse_question, parse_ground_truth,run_execute
+from utils.data_loader import load_data
+from ..base_tree import BaseTree
+from llmreasoner import LLM_REASONER_Tree, llm_reasoner_mcts
+from utils.visualize import visualize_tree_local
+from utils.grader import math_equal_process
+from utils.serve_vllm import clean_llm_output_files
 
 
 OUTPUT_DIR = "./output/"
@@ -85,7 +86,7 @@ def setup(args):
         clean_llm_output_files(args=args)
     result_json = main(llm,tokenizer,args.data_name,args)
 
-def run_reasoning(tree):
+def run_reasoning(tree, args):
     """包装 llm_reasoner_mcts 以便并行调用"""
     return llm_reasoner_mcts(tree, args)
 
@@ -123,7 +124,7 @@ def main(llm, tokenizer, data_name, args):
             if not remaining_tasks:
                 break
 
-            futures = {executor.submit(run_reasoning,t): (idx,t) for idx, t in remaining_tasks}
+            futures = {executor.submit(run_reasoning,t,args): (idx,t) for idx, t in remaining_tasks}
             remaining_tasks = []
             with tqdm(total=len(futures),desc=f"Round {round}") as pbar:
                 for fut,(idx,tree) in futures.items():
@@ -219,8 +220,10 @@ def main(llm, tokenizer, data_name, args):
         json.dump(result_json, f, indent=4)
     return result_json
 
-    
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> None:
     args = parse_args()
     set_seed()
     setup(args)
+
+if __name__ == "__main__":
+    main()
