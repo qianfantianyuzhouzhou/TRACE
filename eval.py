@@ -1,6 +1,8 @@
 # math_inference/eval.py
 from __future__ import annotations
 import argparse, importlib, sys
+# import CoT.evaluate
+# import MCTS.llmreasoner.evaluate
 # ------- 1) 先只解析 eval_type -------
 head_parser = argparse.ArgumentParser(add_help=False)
 head_parser.add_argument(
@@ -11,8 +13,8 @@ head_parser.add_argument(
 head_args, remaining_argv = head_parser.parse_known_args()
 
 MODULE_MAP = {
-    "cot":  "evaluate", 
-    "llm-reasoner": "llmreasoner_evaluate", 
+    "cot":  "CoT.evaluate", 
+    "llm-reasoner": "MCTS.llmreasoner.evaluate", 
 }
 mod = importlib.import_module(MODULE_MAP[head_args.eval_type])
 mod.main(remaining_argv)
