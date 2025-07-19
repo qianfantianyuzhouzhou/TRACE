@@ -94,6 +94,8 @@ PROMPT_TEMPLATES = {
 }
 def get_examples():
     examples = {}
+    examples["aime"] = []
+    examples["olympiad"] = []
     examples["gsm8k"] = [
         (
             "There are 15 trees in the grove. Grove workers will plant trees in the grove today. After they are done, there will be 21 trees. How many trees did the grove workers plant today?",
