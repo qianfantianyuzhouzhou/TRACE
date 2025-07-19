@@ -1,5 +1,5 @@
 from .strip_string import strip_string,extract_answer
-from trajectory import extract_program_output,extract_program
+from .trajectory import extract_program_output,extract_program
 
 def parse_question(example, data_name):
     if data_name == "math":
