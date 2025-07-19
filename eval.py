@@ -6,7 +6,8 @@ import argparse, importlib, sys
 # ------- 1) 先只解析 eval_type -------
 head_parser = argparse.ArgumentParser(add_help=False)
 head_parser.add_argument(
-    "eval_type",
+    "--eval_type",
+    required=True,
     choices=["cot", "llm-reasoner"],
     help="选择评测方式:cot=普通推理,llm-reasoner=搜索推理",
 )
