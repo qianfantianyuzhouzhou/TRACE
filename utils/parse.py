@@ -3,17 +3,24 @@ from trajectory import extract_program_output,extract_program
 
 def parse_question(example, data_name):
     if data_name == "math":
-        for key in ["question", "problem", "Question", "input"]:
+        for key in ["question", "problem", "Question", "input", "Problem"]:
             if key in example:
                 question = example[key]
                 break
-    
+    elif data_name in ["aime24", "aime25"]:
+        for key in ["question", "problem", "Question", "Problem"]:
+            if key in example:
+                question = example[key]
+                break
     return question
 
 def parse_ground_truth(example, data_name):
     if data_name in ["math"]:
         gt_cot = example["solution"]
         gt_answer = example["answer"]
+    elif data_name in ["aime24", "aime25"]:
+        gt_cot = example["Solution"]
+        gt_answer = example["Answer"]        
     return gt_cot,gt_answer
 
 STRIP_EXCEPTIONS = ["carp_en", "minerva_math"]

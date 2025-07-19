@@ -94,7 +94,8 @@ PROMPT_TEMPLATES = {
 }
 def get_examples():
     examples = {}
-    examples["aime"] = []
+    examples["aime24"] = []
+    examples["aime25"] = []
     examples["olympiad"] = []
     examples["gsm8k"] = [
         (

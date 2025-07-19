@@ -7,7 +7,7 @@ import multiprocessing
 import numpy as np
 
 from .examples import construct_prompt
-from utils import set_seed, add_remain_field,get_stop_words, load_jsonl, save_jsonl,str2bool
+from utils.utils import set_seed, add_remain_field,get_stop_words, load_jsonl, save_jsonl,str2bool
 from utils.data_loader import load_data
 from utils.parse import parse_question, parse_ground_truth,run_execute
 from utils.trajectory import extract_program
