@@ -18,4 +18,4 @@ MODULE_MAP = {
     "llm-reasoner": "MCTS.llmreasoner.evaluate", 
 }
 mod = importlib.import_module(MODULE_MAP[head_args.eval_type])
-mod.main(remaining_argv)
+mod.run_and_evaluate(remaining_argv)

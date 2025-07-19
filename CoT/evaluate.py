@@ -312,12 +312,12 @@ def evaluate(data_name, prompt_type, args,samples:list=None,file_path:str=None,m
     print(result_json)
     return samples, result_json
 
-def main(argv: list[str] | None = None) -> None:
+def run_and_evaluate(argv: list[str] | None = None) -> None:
     """供外部调用的统一入口。"""
     args = parse_args(argv)
     set_seed()
     setup(args)
 
 if __name__ == "__main__":
-    main()
+    run_and_evaluate()
     

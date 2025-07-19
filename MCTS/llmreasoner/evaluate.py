@@ -219,10 +219,10 @@ def main(llm, tokenizer, data_name, args):
         json.dump(result_json, f, indent=4)
     return result_json
 
-def main(argv: list[str] | None = None) -> None:
+def run_and_evaluate(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     set_seed()
     setup(args)
 
 if __name__ == "__main__":
-    main()
+    run_and_evaluate()
