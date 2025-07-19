@@ -20,7 +20,7 @@ from utils.serve_vllm import clean_llm_output_files
 
 
 OUTPUT_DIR = "./output/"
-def parse_args():
+def parse_args(argv: list[str] | None = None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--model_name_or_path", default="/home/lijiakun25/models/", type=str)
     parser.add_argument("--data_name", default="math", type=str)
@@ -54,7 +54,7 @@ def parse_args():
     parser.add_argument("--n_actions",type=int, default=3)
     parser.add_argument("--reward_alpha",type=float,default=0.5) # 节点一致性和自信度奖励平衡系数
     parser.add_argument("--simulate_strategy",type=str,choices=["max", "sample","random"],default="sample") # 采样节点的方式
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     return args
 
 def prepare_data(data_name, args):
@@ -68,7 +68,6 @@ def prepare_data(data_name, args):
 
     #断点机制可加
     return examples, out_file
-
 def setup(args):
     if not args.use_api:
         available_gpus = os.environ["CUDA_VISIBLE_DEVICES"].split(",")
@@ -221,7 +220,7 @@ def main(llm, tokenizer, data_name, args):
     return result_json
 
 def main(argv: list[str] | None = None) -> None:
-    args = parse_args()
+    args = parse_args(argv)
     set_seed()
     setup(args)
 

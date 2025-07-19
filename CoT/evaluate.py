@@ -18,7 +18,7 @@ import time
 import json
 
 OUTPUT_DIR = "./output/"
-def parse_args():
+def parse_args(argv: list[str] | None = None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--model_name_or_path", default="/home/lijiakun25/models/", type=str)
     parser.add_argument("--data_name", default="math", type=str)
@@ -36,7 +36,7 @@ def parse_args():
 
     parser.add_argument("--model_enable_thinking", type=str2bool, default=True)
     
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     model_args = {
         "enable_thinking": args.model_enable_thinking,
     }
