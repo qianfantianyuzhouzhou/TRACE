@@ -1,1 +1,1 @@
-from evaluate import main
+from .evaluate import main
