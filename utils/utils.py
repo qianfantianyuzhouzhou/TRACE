@@ -28,6 +28,8 @@ def add_remain_field(sample,example):
             "filed",
             "theorem",
             "answer",
+            "Solution",
+            "Answer",
         ]:
             if key in example:
                 sample[key] = example[key]
