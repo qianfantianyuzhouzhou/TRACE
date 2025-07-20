@@ -85,11 +85,14 @@ def math_equal(
     # print("Judge:", prediction, reference)
     if prediction is None or reference is None:
         return False
-    if str(prediction.strip().lower()) == str(reference.strip().lower()):
+    pred_str = str(prediction).strip()
+    ref_str  = str(reference).strip()
+
+    if pred_str.lower() == ref_str.lower():
         return True
     if (
         reference in ["A", "B", "C", "D", "E"]
-        and choice_answer_clean(prediction) == reference
+        and choice_answer_clean(pred_str) == reference
     ):
         return True
 
