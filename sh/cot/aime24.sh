@@ -25,4 +25,4 @@ python3 -u eval.py \
     --dtype float32 \
     --save_output_number 15 \
     --max_tokens_per_call 16384 \
-    --model_enable_thinking true \
+    --model_enable_thinking false \
