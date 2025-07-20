@@ -20,7 +20,7 @@ python3 -u eval.py \
     --prompt_type ${PROMPT_TYPE} \
     --num_shots 0\
     --temperature 0.6 \
-    --n_sampling 0 \
+    --n_sampling 1 \
     --top_p 1 \
     --dtype float32 \
     --save_output_number 15 \
