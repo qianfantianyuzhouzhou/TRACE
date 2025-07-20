@@ -23,6 +23,6 @@ python3 -u eval.py \
     --n_sampling 1 \
     --top_p 1 \
     --dtype float32 \
-    --save_output_number 15 \
+    --save_output_number 30 \
     --max_tokens_per_call 16384 \
     --model_enable_thinking false \
