@@ -296,7 +296,7 @@ def evaluate(data_name, prompt_type, args,samples:list=None,file_path:str=None,m
         "num_samples": len(samples),
         "num_scores": len(scores),
         "timeout_samples": timeout_cnt,
-        "empty_samples": len([s for s in samples if not s['pred'][-1]]),
+        "empty_samples": len([s for s in samples if not (s['pred'] and s['pred'][-1])]),
         "acc": mean_score
     }
     if "type" in samples[0]:
