@@ -18,9 +18,12 @@ def parse_ground_truth(example, data_name):
     if data_name in ["math"]:
         gt_cot = example["solution"]
         gt_answer = example["answer"]
-    elif data_name in ["aime24", "aime25"]:
+    elif data_name in ["aime24"]:
         gt_cot = example["Solution"]
-        gt_answer = example["Answer"]        
+        gt_answer = example["Answer"]       
+    elif data_name in ["aime25"]:
+        gt_cot = ""
+        gt_answer = example["answer"]         
     return gt_cot,gt_answer
 
 STRIP_EXCEPTIONS = ["carp_en", "minerva_math"]
