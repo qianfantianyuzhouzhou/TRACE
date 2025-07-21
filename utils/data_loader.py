@@ -19,7 +19,7 @@ def load_data(data_name,data_path):
         elif data_name == "aime24":
             examples = datasets.load_dataset("parquet", data_files={"test": AIME24_DATASET_DIR})["test"]
         elif data_name == "aime25":
-            examples = datasets.load_dataset("parquet", data_files={"test": AIME25_DATASET_DIR})["test"]
+            examples = datasets.load_dataset("json", data_files={"test": AIME25_DATASET_DIR})["test"]
         else:
             raise NotImplementedError(data_name)
     return examples
