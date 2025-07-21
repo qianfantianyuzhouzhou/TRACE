@@ -10,7 +10,7 @@ export VLLM_USE_TRITON_FLASH_ATTN=0
 
 # English open datasets
 # DATA_NAME="gsm8k,math,svamp,asdiv,mawps,carp_en,tabmwp,minerva_math,gaokao2023en,olympiadbench,college_math"
-DATA_NAME="aime24"
+DATA_NAME="aime25"
 TOKENIZERS_PARALLELISM=false \
 python3 -u eval.py \
     --eval_type cot \
