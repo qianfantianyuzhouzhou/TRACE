@@ -2,7 +2,7 @@ set -ex
 
 PROMPT_TYPE="cot"
 MODEL_NAME_OR_PATH="/home/lijiakun25/models/Qwen3-8b"
-DATA_DIR="/home/lijiakun25/models/datasets/math500/test.jsonl"
+DATA_DIR="/home/lijiakun25/models/datasets/math500/test_debug.jsonl"
 
 export CUDA_VISIBLE_DEVICES="0"
 
