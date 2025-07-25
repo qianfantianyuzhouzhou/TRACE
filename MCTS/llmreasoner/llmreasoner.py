@@ -1,11 +1,11 @@
 # MESSAGE: 接下来的内容都是定制化的，
 
-from examples import get_llm_reasoner_examples
+from .examples import get_llm_reasoner_examples
 import math
 import random
 from utils.serve_vllm import completion_request
 from utils.grader import math_equal
-from utils import print_time_exceed_warning
+from utils.utils import print_time_exceed_warning
 from typing import Literal,Callable
 import numpy as np
 import time

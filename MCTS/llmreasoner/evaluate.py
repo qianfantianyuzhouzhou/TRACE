@@ -1,4 +1,4 @@
-from utils import set_seed
+from utils.utils import set_seed
 import argparse
 import os
 from transformers import AutoTokenizer

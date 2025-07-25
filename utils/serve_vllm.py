@@ -184,6 +184,8 @@ def completion_request(
                 texts_out.append(
                     [c.text.strip() for c in resp.choices]
                 )
+            
+            usage = resp.usage.completion_tokens
     
     if args.debug:
         num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
@@ -208,7 +210,13 @@ def completion_request(
     return {
         "texts": texts_out,
         "logits": logits_out,
+        "usage":  usage,
     }  # all of texts are list[list[str]], logits are list[dict]
+
+
+def get_token_usage(tokenizer,input,args):
+    return len(tokenizer.encode(input))
+
 
 if __name__ == "__main__":
     client_demo()
