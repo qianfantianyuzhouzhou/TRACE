@@ -10,7 +10,7 @@ import os
 from transformers import AutoTokenizer
 
 from .conmcts import CON_MCTS_Tree,con_mcts
-from utils.utils import set_seed
+from utils.utils import set_seed,str2bool
 import argparse
 from utils.grader import math_equal_process
 from utils.serve_vllm import clean_llm_output_files
@@ -34,11 +34,15 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--mcts_depth_limit", default=6, type=int)
     parser.add_argument("--max_func_call", type=int, default=50)
 
+    parser.add_argument("--model_enable_thinking", type=str2bool, default=True)
+    parser.add_argument("--prompt_type",  default="cot",type=str)
+
     # serve_vllm parameters
     parser.add_argument("--n_sampling", default=3, type=int)
     parser.add_argument("--debug",type=bool,default=True)
     parser.add_argument("--use_api",type=bool, default=True)
     parser.add_argument("--num_of_models",type=int,default=2)
+    parser.add_argument("--dtype", default="bf16", type=str)
 
     # aggregation parameters
     parser.add_argument("--output_strategy",type=str,choices=["follow_max",],default="follow_max")

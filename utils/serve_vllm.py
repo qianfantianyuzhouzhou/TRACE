@@ -170,7 +170,7 @@ def completion_request(
                 dict(
                     model=model_id,
                     prompt=prompt,
-                    max_tokens=4096,
+                    max_tokens=8192,
                     temperature=temp,
                     n=n_sampling,
                     stop=stop_list,
