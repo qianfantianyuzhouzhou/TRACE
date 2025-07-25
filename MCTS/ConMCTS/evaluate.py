@@ -9,7 +9,7 @@ import multiprocessing
 import os
 from transformers import AutoTokenizer
 
-from conmcts import CON_MCTS_Tree,con_mcts
+from .conmcts import CON_MCTS_Tree,con_mcts
 from utils.utils import set_seed
 import argparse
 from utils.grader import math_equal_process
