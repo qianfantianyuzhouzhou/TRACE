@@ -39,7 +39,7 @@ def client_demo():
         {"role": "user",   "content": "用一句话解释 continuous batching 的原理"},
     ]
     resp = client.chat.completions.create(
-        model="/home/lijiakun25/models/Qwen3-8b",
+        model="/home/lijiakun25/models/Qwen2.5-3b-Instruct",
         messages=messages,
         temperature=0.2,
         stream=False,        # TRUE 可改成流式返回
