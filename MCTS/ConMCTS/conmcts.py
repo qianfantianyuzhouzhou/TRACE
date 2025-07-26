@@ -156,7 +156,7 @@ def con_mcts(tree:BaseTree, args):
 
     num_iterations = args.num_iterations
     for _ in range(num_iterations):
-        for _ in range(tree.tree_status):
+        for _ in range(len(tree.tree_status)):
             get_next_step(tree,args)
         #TODO:这个地方是需要加入早停机制的，最终的动态推理大部分依靠的是早停机制。
     output_strategy = args.output_strategy
