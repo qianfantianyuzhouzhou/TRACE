@@ -1,15 +1,29 @@
-CUDA_VISIBLE_DEVICES=0,1 \
+CUDA_VISIBLE_DEVICES=0 \
+python -m vllm.entrypoints.openai.api_server \
+  --model /home/lijiakun25/models/Qwen3-8b \
+  --tensor-parallel-size 1 \
+  --host 0.0.0.0 \
+  --port 8000 \
+  --dtype half \
+  --max-model-len 8192 \
+  --max-num-batched-tokens 8192 \
+  --trust-remote-code \
+  --disable-custom-all-reduce \
+  --enforce-eager \
+  --enable-chunked-prefill=False
+
+CUDA_VISIBLE_DEVICES=2,3 \
 python -m vllm.entrypoints.openai.api_server \
   --model /home/lijiakun25/models/Qwen3-8b \
   --tensor-parallel-size 2 \
   --host 0.0.0.0 \
   --port 8000 \
-  --max-num-batched-tokens 32768 \
-  --trust-remote-code \
   --dtype half \
-  --disable-custom-all-reduce
-
-
+  --max-num-batched-tokens 49152 \
+  --trust-remote-code \
+  --disable-custom-all-reduce \
+  --enforce-eager \
+  --enable-chunked-prefill=False
 
 CUDA_VISIBLE_DEVICES=2,3 \
 python -m vllm.entrypoints.openai.api_server \
@@ -19,7 +33,7 @@ python -m vllm.entrypoints.openai.api_server \
   --port 8001 \
   --max-num-batched-tokens 32768 \
   --trust-remote-code \
-  --dtype half \
+  --dtype float32 \
   --disable-custom-all-reduce
 
 

@@ -250,7 +250,7 @@ def expand(tree:CON_MCTS_Tree,args):
         n_sampling = args.n_sampling
 
         model_input = input_prompt + rethinking_token
-        outputs = completion_request(question=model_input,args=args,tree_id=tree.tree_id,stop_tokens=stop_tokens,n_sampling=n_sampling)
+        outputs = completion_request(question=model_input,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,stop_tokens=stop_tokens,n_sampling=n_sampling)
         outputs_len = outputs["usage"]
         actions = [rethinking_token + output for output in outputs["texts"]]
         # 这里或许可以加一个如果extract不到答案重复生成的内容
