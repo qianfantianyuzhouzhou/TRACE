@@ -37,7 +37,7 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--model_enable_thinking", type=str2bool, default=True)
     parser.add_argument("--prompt_type",  default="cot",type=str)
     parser.add_argument("--num_shots",  default=3,type=int)
-    
+
     # serve_vllm parameters
     parser.add_argument("--n_sampling", default=3, type=int)
     parser.add_argument("--debug",type=bool,default=True)
@@ -51,7 +51,7 @@ def parse_args(argv: list[str] | None = None):
     # select hyperparameter
     parser.add_argument("--uct_type",type=str,choices=["inf", "sqrt_parent"],default="inf")
     parser.add_argument("--uct_inf", type=float, default=1.0)
-    parser.add_argument("--explore_constant", type=float, default=0.7)
+    parser.add_argument("--explore_constant", type=float, default=1)
 
     args = parser.parse_args(argv)
     return args
