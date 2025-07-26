@@ -19,4 +19,5 @@ python3 -u eval.py \
     --num_shots 0\
     --n_sampling 3 \
     --dtype float32 \
+    --num_of_models 2 \
     --model_enable_thinking true \
