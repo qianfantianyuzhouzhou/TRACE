@@ -1,6 +1,6 @@
 CUDA_VISIBLE_DEVICES=0 \
 python -m vllm.entrypoints.openai.api_server \
-  --model /home/lijiakun25/models/Qwen2.5-3b-Instruct \
+  --model /home/lijiakun25/models/Qwen3-8b \
   --tensor-parallel-size 1 \
   --host 0.0.0.0 \
   --port 8000 \
@@ -13,7 +13,7 @@ python -m vllm.entrypoints.openai.api_server \
 
 CUDA_VISIBLE_DEVICES=1 \
 python -m vllm.entrypoints.openai.api_server \
-  --model /home/lijiakun25/models/Qwen2.5-3b-Instruct \
+  --model /home/lijiakun25/models/Qwen3-8b \
   --tensor-parallel-size 1 \
   --host 0.0.0.0 \
   --port 8001 \
@@ -25,7 +25,7 @@ python -m vllm.entrypoints.openai.api_server \
 
 CUDA_VISIBLE_DEVICES=2 \
 python -m vllm.entrypoints.openai.api_server \
-  --model /home/lijiakun25/models/Qwen2.5-3b-Instruct \
+  --model /home/lijiakun25/models/Qwen3-8b \
   --tensor-parallel-size 1 \
   --host 0.0.0.0 \
   --port 8002 \
@@ -37,7 +37,7 @@ python -m vllm.entrypoints.openai.api_server \
 
 CUDA_VISIBLE_DEVICES=3 \
 python -m vllm.entrypoints.openai.api_server \
-  --model /home/lijiakun25/models/Qwen2.5-3b-Instruct \
+  --model /home/lijiakun25/models/Qwen3-8b \
   --tensor-parallel-size 1 \
   --host 0.0.0.0 \
   --port 8003 \

@@ -126,24 +126,30 @@ def main(llm, tokenizer, data_name, args):
             remaining_tasks = []
             with tqdm(total=len(futures),desc=f"Round {round}") as pbar:
                 for fut,(idx,tree) in futures.items():
-                    try:
+                    if args.debug:
                         result = fut.result(timeout=reason_time_out)
                         if all(r is None for r in final_tree_list):
                             visualize_con_mcts_tree_local(result.root)
                         final_tree_list[idx] = result
+                    else:
+                        try:
+                            result = fut.result(timeout=reason_time_out)
+                            if all(r is None for r in final_tree_list):
+                                visualize_con_mcts_tree_local(result.root)
+                            final_tree_list[idx] = result
 
-                    except TimeoutError:
-                        print(f"⚠️  tree_id={tree.tree_id} 超出时间：{reason_time_out}")
-                        remaining_tasks.append((idx, tree))
-                        final_tree_list[idx] = TimeoutResult(tree)
+                        except TimeoutError:
+                            print(f"⚠️  tree_id={tree.tree_id} 超出时间：{reason_time_out}")
+                            remaining_tasks.append((idx, tree))
+                            final_tree_list[idx] = TimeoutResult(tree)
 
-                    except Exception as e:              
-                        print(f"⚠️  tree_id={tree.tree_id} 异常：{e}")
-                        remaining_tasks.append((idx,tree))
-                        final_tree_list[idx] = TimeoutResult(tree)
+                        except Exception as e:              
+                            print(f"⚠️  tree_id={tree.tree_id} 异常：{e}")
+                            remaining_tasks.append((idx,tree))
+                            final_tree_list[idx] = TimeoutResult(tree)
 
-                    finally:
-                        pbar.update(1)
+                        finally:
+                            pbar.update(1)
             if remaining_tasks:
                 print(f"⚠️  Round {round} 结束，{len(remaining_tasks)} 任务将重试")
 
