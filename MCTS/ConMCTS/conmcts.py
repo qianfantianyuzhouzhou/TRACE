@@ -74,7 +74,7 @@ class CON_MCTS_Tree(BaseTree):
         prompt = construct_prompt(args.data_name,question,args)
         self.root.state = prompt
 
-        self.new_child_list: list[CON_MCTS_TreeNode] = []
+        self.new_child_list= []
 
         self.tokenizer = AutoTokenizer.from_pretrained(args.model_name_or_path)
 
