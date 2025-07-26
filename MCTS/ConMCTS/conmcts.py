@@ -244,7 +244,7 @@ def expand(tree:CON_MCTS_Tree,args):
         return input_prompt
     
     def get_action(node:CON_MCTS_TreeNode,args):
-        input_prompt = get_prompt()
+        input_prompt = get_prompt(node)
         rethinking_token = get_rethinking_token(args)
         stop_tokens = get_stop_tokens(args)
         n_sampling = args.n_sampling
