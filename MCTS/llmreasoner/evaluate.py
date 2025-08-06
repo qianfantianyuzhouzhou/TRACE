@@ -14,7 +14,7 @@ from utils.parse import parse_question, parse_ground_truth,run_execute
 from utils.data_loader import load_data
 from ..base_tree import BaseTree
 from llmreasoner import LLM_REASONER_Tree, llm_reasoner_mcts
-from utils.visualize import visualize_tree_local
+from utils.visualize import visualize_tree
 from utils.grader import math_equal_process
 from utils.serve_vllm import clean_llm_output_files
 
@@ -130,7 +130,7 @@ def main(llm, tokenizer, data_name, args):
                     try:
                         result = fut.result(timeout=reason_time_out)
                         if all(r is None for r in final_tree_list):
-                            visualize_tree_local(result.root)
+                            visualize_tree(result.root,args=args)
                         final_tree_list[idx] = result
 
                     except TimeoutError:

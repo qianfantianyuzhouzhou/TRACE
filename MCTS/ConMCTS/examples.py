@@ -512,7 +512,7 @@ def construct_prompt(data_name,question, args):
     
     if args.prompt_type == "qwen3-math-cot":
         if args.model_args["enable_thinking"]:
-            full_prompt = full_prompt + "<think>\n"
+            full_prompt = full_prompt + "<think>\n" #TODO:这个地方有没有问题？
             print(args.model_args["enable_thinking"])
             print("Aaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
         else:
@@ -526,3 +526,17 @@ def get_stop_tokens(args):
     # TODO:需要实现stop_tokens
     stop_list = ["\n\nBut wait","\n\nWait","</think>","\n\nBut let"]
     return stop_list
+
+
+def get_rechecking_pattern():
+    return r'^Yes,\s*the first completed answer is:\s*(\{.*\})\s*$'
+
+def get_rechecking_prompt(args):
+    rechecking_list = []
+    rechecking_prompt = "Given a math question an "
+    #TODO:需要做一些prompt试一试
+    #MESSAGE:stop_token算不算入最终action?
+    
+    # the return sentence should be like: "PROMPT + Examples + {Question} + {ACTION}"
+    # PROMPT must declair that the answer format should be "Yes, the first completed answer is: {json}" or "No,the reasoning step is not ended."
+    # We can call_with_retry until the format is suitable.

@@ -2,6 +2,21 @@ from pyvis.network import Network
 import networkx as nx
 from MCTS.base_tree import TreeNode
 
+
+def visualize_tree(root: TreeNode,args,html_path="tree.html"):
+    from MCTS.ConMCTS.conmcts import con_mcts
+    from MCTS.llmreasoner.llmreasoner import llm_reasoner_mcts
+    if isinstance(root,con_mcts):
+        visualize_con_mcts_tree_local(root,html_path)
+    elif isinstance(root, llm_reasoner_mcts):
+        visualize_tree_local(root,html_path)
+    else:
+        print("Unable to define the of the tree.",flush=True)
+        if args.debug:
+            print("DEBUG",flush=True)
+            raise TypeError()
+
+
 def visualize_con_mcts_tree_local(root: TreeNode, html_path="tree.html"):
     """
     将 TreeNode 构成的树保存为交互式 HTML 文件（适用于无图形界面服务器）

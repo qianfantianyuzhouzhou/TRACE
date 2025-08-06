@@ -1,10 +1,12 @@
 import math
 import random
 import time
+import re
+import json
 from transformers import AutoTokenizer
 
 from ..base_tree import BaseTree, TreeNode
-from .examples import construct_prompt,get_rethinking_token,get_stop_tokens
+from .examples import construct_prompt,get_rethinking_token,get_stop_tokens,get_rechecking_prompt,get_rechecking_pattern
 
 from utils.utils import print_time_exceed_warning
 from utils.strip_string import extract_answer
@@ -100,7 +102,7 @@ class CON_MCTS_TreeNode(TreeNode):
     def get_q(self) -> float:
         # 可能用到：MESSAGE:信息熵,想好了可能会用到信息熵的想法做
         """
-        返回节点的“混乱度”Q∈[0,1]：
+        返回节点的“混乱度”Q∈[0,1]:
         - 0  : 全部子答案一致（无混乱）
         - 1  : 子答案分布最均匀（最大混乱）
         """
@@ -131,6 +133,7 @@ class CON_MCTS_TreeNode(TreeNode):
         child = CON_MCTS_TreeNode(self,action,args)
         if action not in self.children.keys():
             self.children[action] = child
+            self.add_child_value(child.answer)
 
 
 def con_mcts(tree:BaseTree, args):
@@ -269,8 +272,86 @@ def expand(tree:CON_MCTS_Tree,args):
                 child.state = input_prompt
                 child.token_use = get_token_usage(tree.tokenizer,action,args)
                 tree.new_child_list.append(child)
+    
     expand_node = tree.curnode
     get_action(expand_node,args)
+
+def recheck_action(tree:CON_MCTS_Tree,node:CON_MCTS_TreeNode,action,args):
+    # return is (int,str|None), the first element means whether the action is completed.
+    # 0 is not completed.
+    # -1 is request timeout.
+    # 1 is completed and the second element is the action.
+    def check_format():
+        # TODO:the usage of this function is to check whether the response is formated.
+        # use regularization
+        #         """
+        # 判定 LLM 输出是否符合下列两种格式之一：
+        # 1. 以  "Yes, the first completed answer is: {json}"  开头（{json} 必须能被 json.loads 正确解析）
+        # 2. 以  "No,"  开头（大小写敏感，后续内容不限）
+        # 若满足其一，返回 True；否则返回 False
+        # """
+        if not text:
+            return False
+        text = text.strip()
+        # —— 情况 1: Yes + JSON ——
+        yes_pat = re.compile(
+            get_rechecking_pattern(),
+            re.S  # 让 "." 匹配换行
+        )
+        m = yes_pat.match(text)
+        if m:
+            json_part = m.group(1)
+            try:
+                json.loads(json_part)  # 验证 JSON 是否有效
+                return True
+            except json.JSONDecodeError:
+                return False
+        # —— 情况 2: No, … ——
+        no_pat = re.compile(r'^No,\s*.*$', re.S)
+        if no_pat.match(text):
+            return True
+        return False
+    
+    def extract_format(extract_action):
+        text = text.strip()
+
+        # —— 格式 1: "Yes, the first completed answer is: {json}"
+        yes_pat = re.compile(
+            r'^Yes,\s*the first completed answer is:\s*(\{.*\})\s*$', 
+            re.S  # 让 "." 匹配换行
+        )
+        m = yes_pat.match(text)
+        if m:
+            json_part = m.group(1)
+            try:
+                data = json.loads(json_part)
+                return 1, data            # 匹配成功 + 返回 JSON
+            except json.JSONDecodeError:
+                # JSON 解析失败 → 视为格式不合法
+                return -1, None
+
+        # —— 格式 2: "No, ..."
+        if text.startswith("No,"):
+            return 0, None                 # 匹配成功，但无 JSON
+
+        # —— 全部不匹配
+        return -1, None
+
+    rechecking_prompt = get_rechecking_prompt(args)
+    input_prompt = rechecking_prompt.format(question=tree.question,action=action)
+    outputs = completion_request(question=input_prompt,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,n_sampling=1)
+    output = outputs["text"][0]
+    cnt = 3
+    while not check_format(output):
+        cnt -= 1
+        if cnt == 0:
+            break
+        outputs = completion_request(question=input_prompt,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,n_sampling=1)
+        output = outputs["text"][0]
+    if cnt == 0:
+        return -1,None
+    else:
+        return extract_format(output) 
 
 
 
