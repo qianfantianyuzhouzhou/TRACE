@@ -4,8 +4,6 @@ PROMPT_TYPE="cot"
 MODEL_NAME_OR_PATH="/home/lijiakun25/models/Qwen3-8b"
 DATA_DIR="/home/lijiakun25/models/datasets/math500/test_debug.jsonl"
 
-export CUDA_VISIBLE_DEVICES="0"
-
 # English open datasets
 # DATA_NAME="gsm8k,math,svamp,asdiv,mawps,carp_en,tabmwp,minerva_math,gaokao2023en,olympiadbench,college_math"
 DATA_NAME="math"

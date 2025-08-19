@@ -254,15 +254,15 @@ def expand(tree:CON_MCTS_Tree,args):
 
         model_input = input_prompt + rethinking_token
         outputs = completion_request(question=model_input,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,stop_tokens=stop_tokens,n_sampling=n_sampling)
-        actions = [rethinking_token + output for output in outputs["texts"]]
+        actions = [rethinking_token + output for output in outputs["texts"][0]]
         recheck_action_list = []
         # 这里或许可以加一个如果extract不到答案重复生成的内容
         for i,action in enumerate(actions):
             recheck_bool, recheck_act = recheck_action(tree,node,action,args)
             if recheck_bool == 0:
-                model_input = input_prompt + action + rethinking_token
+                model_input = input_prompt + action
                 outputs = completion_request(question=model_input,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,stop_tokens=stop_tokens,n_sampling=1)
-                new_action = action + rethinking_token + outputs["texts"][0]
+                new_action = action + outputs["texts"][0][0]
                 actions[i] = new_action
                 recheck_bool, recheck_act = recheck_action(tree,node,new_action,args)
             
