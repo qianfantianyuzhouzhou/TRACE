@@ -223,7 +223,7 @@ def select(tree:BaseTree, args):
         # print(f"tree_id:{tree.tree_id}, is_select_terminal:{is_select_terminal(tree.curnode)}, depth:{tree.curnode.depth}")
     
 def expand(tree:CON_MCTS_Tree,args):
-    def get_prompt(node:TreeNode):
+    def get_prompt(node:TreeNode, actions=None):
         input_prompt = ""
         states = []
         cur_node = node
@@ -254,25 +254,37 @@ def expand(tree:CON_MCTS_Tree,args):
 
         model_input = input_prompt + rethinking_token
         outputs = completion_request(question=model_input,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,stop_tokens=stop_tokens,n_sampling=n_sampling)
-        outputs_len = outputs["usage"]
         actions = [rethinking_token + output for output in outputs["texts"]]
+        recheck_action_list = []
         # 这里或许可以加一个如果extract不到答案重复生成的内容
-        for action in actions:
-            if not action:
-                text = {
-                        "input":input_prompt,
-                        "outputs":outputs,
-                        "tree_id": tree.tree_id
-                    }
-                print("no question : ",flush=True)
-                print(text,flush=True)
-            else:
+        for i,action in enumerate(actions):
+            recheck_bool, recheck_act = recheck_action(tree,node,action,args)
+            if recheck_bool == 0:
+                model_input = input_prompt + action + rethinking_token
+                outputs = completion_request(question=model_input,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,stop_tokens=stop_tokens,n_sampling=1)
+                new_action = action + rethinking_token + outputs["texts"][0]
+                actions[i] = new_action
+                recheck_bool, recheck_act = recheck_action(tree,node,new_action,args)
+            
+            recheck_action_list.append(recheck_bool,recheck_act)
+
+        for i,action in enumerate(actions):
+            recheck_bool, recheck_act = recheck_action_list[i]
+            if recheck_bool == 1:
+                node.create_child(recheck_act,args)
+                child = node.children[recheck_act]
+                child.state = input_prompt
+                child.token_use = get_token_usage(tree.tokenizer,recheck_act,args)
+                tree.new_child_list.append(child)
+            elif recheck_bool == -1:
                 node.create_child(action,args)
                 child = node.children[action]
                 child.state = input_prompt
                 child.token_use = get_token_usage(tree.tokenizer,action,args)
                 tree.new_child_list.append(child)
-    
+            else:
+                continue # TODO:如果recheck_bool == 0就不好处理了。
+        
     expand_node = tree.curnode
     get_action(expand_node,args)
 
