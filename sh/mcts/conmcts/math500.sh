@@ -18,4 +18,5 @@ python3 -u eval.py \
     --n_sampling 3 \
     --dtype float32 \
     --num_of_models 2 \
+    --max_func_call 2 \
     --model_enable_thinking true \
