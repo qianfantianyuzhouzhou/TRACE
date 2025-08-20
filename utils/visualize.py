@@ -4,11 +4,11 @@ from MCTS.base_tree import TreeNode
 
 
 def visualize_tree(root: TreeNode,args,html_path="tree.html"):
-    from MCTS.ConMCTS.conmcts import con_mcts
-    from MCTS.llmreasoner.llmreasoner import llm_reasoner_mcts
-    if isinstance(root,con_mcts):
+    from MCTS.ConMCTS.conmcts import CON_MCTS_TreeNode
+    from MCTS.llmreasoner.llmreasoner import LLM_REASONER_TreeNode
+    if isinstance(root,CON_MCTS_TreeNode):
         visualize_con_mcts_tree_local(root,html_path)
-    elif isinstance(root, llm_reasoner_mcts):
+    elif isinstance(root, LLM_REASONER_TreeNode):
         visualize_tree_local(root,html_path)
     else:
         print("Unable to define the of the tree.",flush=True)
