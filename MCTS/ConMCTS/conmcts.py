@@ -240,7 +240,7 @@ def expand(tree:CON_MCTS_Tree,args):
             if not s:   # None, 空容器, 0, False, 空张量(若定义了 bool) 等都会触发
                 print(states,flush=True)
                 print(f"[collect_states] Empty/falsy element at index {i}: {s!r}", flush=True)
-                raise ValueError(f"states[{i}] is empty.")
+                # raise ValueError(f"states[{i}] is empty.")
         
         for i,s in enumerate(states):
             input_prompt += s
