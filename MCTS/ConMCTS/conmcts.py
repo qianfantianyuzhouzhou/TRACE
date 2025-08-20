@@ -93,6 +93,7 @@ class CON_MCTS_TreeNode(TreeNode):
         """把子节点返回的 answer 记录到列表和计数字典中。"""
         if answer:
             self.child_answer_list.append(answer)
+            self.num_visits += 1
             for rep in self.child_answer_count.keys():
                 if math_equal(answer, rep):
                     self.child_answer_count[rep] += 1
@@ -390,7 +391,6 @@ def back_propagate(tree:CON_MCTS_Tree,args):
     for child in tree.new_child_list:
         curnode = child
         while curnode is not None:
-            curnode.num_visits += 1
             if curnode.parent is not None:
                 curnode.parent.add_child_value(child.answer)
             curnode = curnode.parent
