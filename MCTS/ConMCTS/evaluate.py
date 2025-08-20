@@ -34,7 +34,6 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--mcts_depth_limit", default=6, type=int)
     parser.add_argument("--max_func_call", type=int, default=50)
 
-    parser.add_argument("--model_enable_thinking", type=str2bool, default=True)
     parser.add_argument("--prompt_type",  default="cot",type=str)
     parser.add_argument("--num_shots",  default=3,type=int)
 
