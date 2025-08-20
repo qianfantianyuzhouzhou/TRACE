@@ -1,6 +1,6 @@
 set -ex
 
-PROMPT_TYPE="qwen3-math-cot"
+PROMPT_TYPE="cot"
 MODEL_NAME_OR_PATH="/home/lijiakun25/models/Qwen3-8b"
 DATA_DIR="/home/lijiakun25/models/datasets/math500/test_debug.jsonl"
 
@@ -14,7 +14,7 @@ python3 -u eval.py \
     --data_name ${DATA_NAME} \
     --data_dir ${DATA_DIR} \
     --prompt_type ${PROMPT_TYPE} \
-    --num_shots 0\
+    --num_shots 0 \
     --n_sampling 2 \
     --dtype float32 \
     --num_of_models 2 \
