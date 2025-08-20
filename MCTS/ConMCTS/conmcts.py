@@ -174,7 +174,7 @@ def con_mcts(tree:BaseTree, args):
 
 def get_next_step(tree:BaseTree, args):
     if tree.get_cur_state() == "select":
-        print("a\n")
+        print("a")
         select(tree,args)
     elif tree.get_cur_state() == "expand":
         expand(tree,args)
@@ -221,7 +221,7 @@ def select(tree:BaseTree, args):
     while not is_select_terminal(tree.curnode):
         tree.curnode = uct_select(tree.curnode, args)
         print_time_exceed_warning(cost_time=time.time() - tree.starttime,input=f"tree:{tree.tree_id}, state:select")
-        # print(f"tree_id:{tree.tree_id}, is_select_terminal:{is_select_terminal(tree.curnode)}, depth:{tree.curnode.depth}")
+        print(f"tree_id:{tree.tree_id}, is_select_terminal:{is_select_terminal(tree.curnode)}, depth:{tree.curnode.depth}")
     
 def expand(tree:CON_MCTS_Tree,args):
     def get_prompt(node:TreeNode, actions=None):
@@ -256,6 +256,7 @@ def expand(tree:CON_MCTS_Tree,args):
         model_input = input_prompt + rethinking_token
         outputs = completion_request(question=model_input,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,stop_tokens=stop_tokens,n_sampling=n_sampling)
         actions = [rethinking_token + output for output in outputs["texts"][0]]
+        print(actions[0])
         recheck_action_list = []
         # 这里或许可以加一个如果extract不到答案重复生成的内容
         
@@ -270,7 +271,7 @@ def expand(tree:CON_MCTS_Tree,args):
             
             recheck_action_list.append(recheck_bool,recheck_act)
 
-        for i,action in enumerate(actions):
+        for _,action in enumerate(actions):
             recheck_bool, recheck_act = recheck_action_list[i]
             if recheck_bool == 1:
                 node.create_child(recheck_act,args)
@@ -287,10 +288,11 @@ def expand(tree:CON_MCTS_Tree,args):
             elif recheck_bool == -2:
                 node.create_child(action,args)
                 child = node.children[action]
-                child.state = input_prompt
+                child.state = input_prompt 
                 child.token_use = get_token_usage(tree.tokenizer,action,args)
                 tree.new_child_list.append(child)
             else:
+                print("one action is not finished")
                 continue # TODO:如果recheck_bool == 0就不好处理了，就代表未完成一次回答。
         
     expand_node = tree.curnode
