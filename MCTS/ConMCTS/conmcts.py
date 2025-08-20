@@ -202,7 +202,7 @@ def select(tree:BaseTree, args):
         best_value = -math.inf
         best_node = []
         for child in curnode.children.values():
-            assert isinstance(child, CON_MCTS_Tree)
+            assert isinstance(child, CON_MCTS_TreeNode)
             if child.num_visits != len(child.cum_rewards):
                 raise AssertionError("num visit is not equal with len of cum_rewards")
             if child.num_visits > 0:
