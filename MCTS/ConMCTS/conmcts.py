@@ -174,7 +174,6 @@ def con_mcts(tree:BaseTree, args):
 
 def get_next_step(tree:BaseTree, args):
     if tree.get_cur_state() == "select":
-        print("a")
         select(tree,args)
     elif tree.get_cur_state() == "expand":
         expand(tree,args)
@@ -217,9 +216,10 @@ def select(tree:BaseTree, args):
     depth_limit = args.mcts_depth_limit
     curnode = tree.root
     while not is_select_terminal(curnode):
+        print("a")
         curnode = uct_select(curnode, args)
-        print_time_exceed_warning(cost_time=time.time() - tree.starttime,input=f"tree:{tree.tree_id}, state:select")
         print(f"tree_id:{tree.tree_id}, is_select_terminal:{is_select_terminal(curnode)}, depth:{curnode.depth}")
+        print_time_exceed_warning(cost_time=time.time() - tree.starttime,input=f"tree:{tree.tree_id}, state:select")
     tree.curnode = curnode
 
 def expand(tree:CON_MCTS_Tree,args):
