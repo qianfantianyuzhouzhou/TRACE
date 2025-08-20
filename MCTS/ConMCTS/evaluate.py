@@ -55,6 +55,13 @@ def parse_args(argv: list[str] | None = None):
     
     parser.add_argument("--recheck_action",type=str2bool, default=False)
 
+    # model parameter
+    parser.add_argument("--model_enable_thinking", type=str2bool, default=True)
+    args = parser.parse_args(argv)
+    model_args = {
+        "enable_thinking": args.model_enable_thinking,
+    }
+    args.model_args = model_args
     args = parser.parse_args(argv)
     return args
 
