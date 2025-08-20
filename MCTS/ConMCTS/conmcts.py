@@ -185,9 +185,6 @@ def get_next_step(tree:BaseTree, args):
     tree.step()
 
 def select(tree:BaseTree, args):
-    depth_limit = args.mcts_depth_limit
-    tree.curnode = tree.root
-    
     def is_select_terminal(curnode:TreeNode):
         if curnode.depth >= depth_limit:
             return True
@@ -203,8 +200,6 @@ def select(tree:BaseTree, args):
         best_node = []
         for child in curnode.children.values():
             assert isinstance(child, CON_MCTS_TreeNode)
-            if child.num_visits != len(child.cum_rewards):
-                raise AssertionError("num visit is not equal with len of cum_rewards")
             if child.num_visits > 0:
                 node_value = child.get_q() + args.explore_constant * math.sqrt(2 * math.log(max(curnode.num_visits, 1)) / child.num_visits)
             elif child.num_visits == 0 and args.uct_type == "inf":
@@ -219,11 +214,14 @@ def select(tree:BaseTree, args):
                 best_node.append(child)
         return random.choice(best_node)
     
-    while not is_select_terminal(tree.curnode):
-        tree.curnode = uct_select(tree.curnode, args)
+    depth_limit = args.mcts_depth_limit
+    curnode = tree.root
+    while not is_select_terminal(curnode):
+        curnode = uct_select(curnode, args)
         print_time_exceed_warning(cost_time=time.time() - tree.starttime,input=f"tree:{tree.tree_id}, state:select")
-        print(f"tree_id:{tree.tree_id}, is_select_terminal:{is_select_terminal(tree.curnode)}, depth:{tree.curnode.depth}")
-    
+        print(f"tree_id:{tree.tree_id}, is_select_terminal:{is_select_terminal(curnode)}, depth:{curnode.depth}")
+    tree.curnode = curnode
+
 def expand(tree:CON_MCTS_Tree,args):
     def get_prompt(node:TreeNode, actions=None):
         input_prompt = ""
