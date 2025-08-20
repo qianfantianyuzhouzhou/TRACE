@@ -1,4 +1,5 @@
 from utils.strip_string import extract_answer
+import time
 class TreeNode:
     def __init__(self, parent,action,args):
         self.state = ""
@@ -42,7 +43,7 @@ class BaseTree:
         self.root:TreeNode = root
         self.final_node = None
 
-        self.starttime = None
+        self.starttime = time.time()
 
     def get_cur_state(self):
         return self.tree_status[self.tree_status_index % len(self.tree_status)]
