@@ -137,7 +137,7 @@ def main(llm, tokenizer, data_name, args):
                     if args.debug:
                         result = fut.result(timeout=reason_time_out)
                         if all(r is None for r in final_tree_list):
-                            visualize_tree(result.root)
+                            visualize_tree(result.root,args)
                         final_tree_list[idx] = result
                     else:
                         try:
