@@ -98,8 +98,8 @@ class CON_MCTS_TreeNode(TreeNode):
                 if math_equal(answer, rep):
                     self.child_answer_count[rep] += 1
                     break
-                else:
-                    self.child_answer_count[answer] = 1
+            else:
+                self.child_answer_count[answer] = 1
 
     def get_q(self) -> float:
         # 可能用到：MESSAGE:信息熵,想好了可能会用到信息熵的想法做
@@ -149,8 +149,8 @@ def con_mcts(tree:BaseTree, args):
                     if math_equal(ans, rep):
                         root.child_answer_count[rep] += 1
                         break
-                    else:
-                        root.child_answer_count[ans] = 1
+                else:
+                    root.child_answer_count[ans] = 1
         if not root.child_answer_count:
             return None
         best_answer = max(
