@@ -134,7 +134,7 @@ class CON_MCTS_TreeNode(TreeNode):
         if action not in self.children.keys():
             self.children[action] = child
             self.add_child_value(child.answer)
-            print(f"new child, depth is {child.depth}, action is {child.action}\n")
+            print(f"new child, depth is {child.depth}, answer is {child.answer}\n")
 
 
 def con_mcts(tree:BaseTree, args):
