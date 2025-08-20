@@ -195,6 +195,7 @@ def select(tree:BaseTree, args):
             return True
         elif len(curnode.children.values()) == 0:
             return True
+        print("bbbbbbbbbbbbbbbbbbbbb")
         return False
     
     def uct_select(curnode:TreeNode, args):
@@ -395,6 +396,6 @@ def back_propagate(tree:CON_MCTS_Tree,args):
                 curnode.parent.add_child_value(child.answer)
             curnode = curnode.parent
     tree.new_child_list = []
-            
+
 
 
