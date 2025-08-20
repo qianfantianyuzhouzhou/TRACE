@@ -173,7 +173,7 @@ def con_mcts(tree:BaseTree, args):
 
 def get_next_step(tree:BaseTree, args):
     if tree.get_cur_state() == "select":
-        # print("a\n")
+        print("a\n")
         select(tree,args)
     elif tree.get_cur_state() == "expand":
         expand(tree,args)
@@ -257,6 +257,7 @@ def expand(tree:CON_MCTS_Tree,args):
         actions = [rethinking_token + output for output in outputs["texts"][0]]
         recheck_action_list = []
         # 这里或许可以加一个如果extract不到答案重复生成的内容
+        
         for i,action in enumerate(actions):
             recheck_bool, recheck_act = recheck_action(tree,node,action,args)
             if recheck_bool == 0:
@@ -282,8 +283,14 @@ def expand(tree:CON_MCTS_Tree,args):
                 child.state = input_prompt
                 child.token_use = get_token_usage(tree.tokenizer,action,args)
                 tree.new_child_list.append(child)
+            elif recheck_bool == -2:
+                node.create_child(action,args)
+                child = node.children[action]
+                child.state = input_prompt
+                child.token_use = get_token_usage(tree.tokenizer,action,args)
+                tree.new_child_list.append(child)
             else:
-                continue # TODO:如果recheck_bool == 0就不好处理了。
+                continue # TODO:如果recheck_bool == 0就不好处理了，就代表未完成一次回答。
         
     expand_node = tree.curnode
     get_action(expand_node,args)
@@ -293,6 +300,7 @@ def recheck_action(tree:CON_MCTS_Tree,node:CON_MCTS_TreeNode,action,args):
     # 0 is not completed.
     # -1 is request timeout.
     # 1 is completed and the second element is the action.
+    # -2 only when args.recheck_action == False
     def check_format():
         # TODO:the usage of this function is to check whether the response is formated.
         # use regularization
@@ -348,7 +356,10 @@ def recheck_action(tree:CON_MCTS_Tree,node:CON_MCTS_TreeNode,action,args):
 
         # —— 全部不匹配
         return -1, None
+    
 
+    if args.recheck_action == False:
+        return -2,None
     rechecking_prompt = get_rechecking_prompt(args)
     input_prompt = rechecking_prompt.format(question=tree.question,action=action)
     outputs = completion_request(question=input_prompt,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,n_sampling=1)

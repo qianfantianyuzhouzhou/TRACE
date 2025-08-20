@@ -40,8 +40,8 @@ def parse_args(argv: list[str] | None = None):
 
     # serve_vllm parameters
     parser.add_argument("--n_sampling", default=3, type=int)
-    parser.add_argument("--debug",type=bool,default=True)
-    parser.add_argument("--use_api",type=bool, default=True)
+    parser.add_argument("--debug",type=str2bool,default=True)
+    parser.add_argument("--use_api",type=str2bool, default=True)
     parser.add_argument("--num_of_models",type=int,default=2)
     parser.add_argument("--dtype", default="bf16", type=str)
 
@@ -52,6 +52,8 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--uct_type",type=str,choices=["inf", "sqrt_parent"],default="inf")
     parser.add_argument("--uct_inf", type=float, default=1.0)
     parser.add_argument("--explore_constant", type=float, default=1)
+    
+    parser.add_argument("--recheck_action",type=str2bool, default=False)
 
     args = parser.parse_args(argv)
     return args
