@@ -271,8 +271,9 @@ def expand(tree:CON_MCTS_Tree,args):
             
             recheck_action_list.append((recheck_bool,recheck_act))
 
-        for _,action in enumerate(actions):
+        for i,action in enumerate(actions):
             recheck_bool, recheck_act = recheck_action_list[i]
+            print(f"the recheck bool is {recheck_bool}")
             if recheck_bool == 1:
                 node.create_child(recheck_act,args)
                 child = node.children[recheck_act]
@@ -288,7 +289,7 @@ def expand(tree:CON_MCTS_Tree,args):
             elif recheck_bool == -2:
                 node.create_child(action,args)
                 child = node.children[action]
-                child.state = input_prompt 
+                child.state = input_prompt
                 child.token_use = get_token_usage(tree.tokenizer,action,args)
                 tree.new_child_list.append(child)
             else:
