@@ -168,6 +168,8 @@ def con_mcts(tree:BaseTree, args):
     output_strategy = args.output_strategy
     if output_strategy == "max_reward":
         best_answer = follow_max(tree,args)
+    else:
+        best_answer = follow_max(tree,args)
     tree.final_answer = best_answer
     print(f"tree {tree.tree_id} is finished.")
     return tree
