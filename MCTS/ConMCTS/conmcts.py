@@ -269,7 +269,7 @@ def expand(tree:CON_MCTS_Tree,args):
                 actions[i] = new_action
                 recheck_bool, recheck_act = recheck_action(tree,node,new_action,args)
             
-            recheck_action_list.append(recheck_bool,recheck_act)
+            recheck_action_list.append((recheck_bool,recheck_act))
 
         for _,action in enumerate(actions):
             recheck_bool, recheck_act = recheck_action_list[i]
