@@ -61,7 +61,6 @@ def parse_args(argv: list[str] | None = None):
         "enable_thinking": args.model_enable_thinking,
     }
     args.model_args = model_args
-    args = parser.parse_args(argv)
     return args
 
 def prepare_data(data_name, args):
