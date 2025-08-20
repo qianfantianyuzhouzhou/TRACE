@@ -134,6 +134,7 @@ class CON_MCTS_TreeNode(TreeNode):
         if action not in self.children.keys():
             self.children[action] = child
             self.add_child_value(child.answer)
+            print(f"new child, depth is {child.depth}, action is {child.action}\n")
 
 
 def con_mcts(tree:BaseTree, args):
@@ -358,7 +359,7 @@ def recheck_action(tree:CON_MCTS_Tree,node:CON_MCTS_TreeNode,action,args):
         return -1, None
     
 
-    if args.recheck_action == False:
+    if not args.recheck_action:
         return -2,None
     rechecking_prompt = get_rechecking_prompt(args)
     input_prompt = rechecking_prompt.format(question=tree.question,action=action)
