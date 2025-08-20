@@ -83,7 +83,7 @@ class CON_MCTS_Tree(BaseTree):
 class CON_MCTS_TreeNode(TreeNode):
     def __init__(self, parent, action,args):
         super().__init__(parent, action,args)
-        self.answer = extract_answer(self.action) if self.action else ""
+        self.answer = extract_answer(self.action,args.data_name) if self.action else ""
         self.token_use = 0
         self.child_answer_list = []
         self.child_answer_count = {}
@@ -256,7 +256,7 @@ def expand(tree:CON_MCTS_Tree,args):
         model_input = input_prompt + rethinking_token
         outputs = completion_request(question=model_input,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,stop_tokens=stop_tokens,n_sampling=n_sampling)
         actions = [rethinking_token + output for output in outputs["texts"][0]]
-        print(actions[0])
+        print(f"the length of action is {len(actions[0])}")
         recheck_action_list = []
         # 这里或许可以加一个如果extract不到答案重复生成的内容
         

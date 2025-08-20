@@ -15,7 +15,7 @@ python3 -u eval.py \
     --data_dir ${DATA_DIR} \
     --prompt_type ${PROMPT_TYPE} \
     --num_shots 0\
-    --n_sampling 3 \
+    --n_sampling 2 \
     --dtype float32 \
     --num_of_models 2 \
     --max_func_call 2 \
