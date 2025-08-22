@@ -86,7 +86,7 @@ def completion_request(
     next_token: list[str] = ["Yes", "No"],
     need_get_next_token_prob: bool = False,
     temp: float = 0.6,
-    timeout_sec: float = 60,
+    timeout_sec: float = 300,
 ):
     if isinstance(question, str):
         questions = [question]
