@@ -83,6 +83,8 @@ if __name__ == "__main__":
     answers = []
     total = 0
     equal = 0
+    run_time = time.strftime("%Y%m%d-%H%M%S", time.localtime())
+
     for i,sample in enumerate(samples):
         origin_prompt = sample[1]
         new_action = ""
@@ -99,7 +101,7 @@ if __name__ == "__main__":
 
             num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
             file_index = i % num_processes
-            output_path = Path("llm_output") / f"{file_index}.jsonl"
+            output_path = Path("llm_output") / f"{file_index}_{run_time}.jsonl"
             output_path.parent.mkdir(parents=True, exist_ok=True)
 
             with open(output_path, "a", encoding="utf-8") as f:
@@ -123,4 +125,3 @@ if __name__ == "__main__":
     print(answers)
     print(f"total:{total}, equal:{equal}")
 
-        
