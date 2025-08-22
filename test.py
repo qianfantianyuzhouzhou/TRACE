@@ -26,11 +26,11 @@ import time
 import json
 
 REQUEST =  (
-        "<|im_start|>user\n{input}\nPlease show concise key steps (not full internal reasoning). After each complete method, put its conclusion in \\boxed{{...}} on its own line, then print <END_METHOD> on the next line. After all methods, print Final Answer: \\boxed{{...}}.<|im_end|>\n"
+        "<|im_start|>user\n{input}\nPlease show concise key steps (not full internal reasoning). After each omplete method, put its conclusion in \\boxed{{...}} on its own line, then print <END_METHOD> on the next line. After all methods, print Final Answer: \\boxed{{...}}. <|im_end|>\n"
         "<|im_start|>assistant\n",
         "{output}",
         "\n\n",
-    )
+    ) # 中间步骤没有end_method
 REQUEST2 = (
         '''<|im_start|>user
 {input}
@@ -46,7 +46,26 @@ In your final explanation (outside <think>):
 '''
         "<|im_start|>assistant\n",
         "{output}",
-        "\n\n",)
+        "\n\n",)  # 无法精简地计算，中间步骤没有end_method
+
+REQUEST3 = (
+        '''<|im_start|>user
+{input}
+In your <think> reasoning:
+- Show your reasoning process step by step.
+- Every time you reach a candidate result and write it in \\boxed{{...}}, immediately add <END_METHOD> on the next line, even if you continue reasoning later or verify again.
+
+In your final explanation (outside <\\think>):
+- Present one or more concise solution methods (not full internal reasoning).
+- At the end of each method, put its conclusion in \\boxed{{...}} on its own line, followed by <END_METHOD>.
+- Finally, after all methods, write the overall result in the format:
+Final Answer: \\boxed{{...}}
+'''
+        "<|im_start|>assistant\n",
+        "{output}",
+        "\n\n",)  # 无法精简地计算，中间步骤没有end_method
+
+
 def construct_prompt(question):
     
     prompt_temp = REQUEST2
