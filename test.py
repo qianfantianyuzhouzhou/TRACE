@@ -80,7 +80,7 @@ REQUEST4 =  (
     )
 
 REQUEST5 =  (
-        '''<|im_start|>user\n{input}\nIn your internal thinking process, Please show concise key steps (not full internal reasoning) and perform verification steps (e.g., discriminant check, domain validation, edge case analysis). After each verification, write <END_METHOD> on a new line. <|im_end|>'''
+        '''<|im_start|>user\n{input}\nIn your internal thinking process, Please show concise key steps (not full internal reasoning) and perform verification steps (e.g., discriminant check, domain validation, edge case analysis). After each verification, write <END_METHOD> on a new line.The final answer should be like: Final Answer: \\boxed{{-14}} <|im_end|>'''
         "<|im_start|>assistant\n",
         "{output}",
         "\n\n",
