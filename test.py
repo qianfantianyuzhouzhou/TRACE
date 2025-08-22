@@ -31,11 +31,11 @@ REQUEST0 =  (
         "<|im_start|>assistant\n",
         "{output}",
         "\n\n",
-    ) 
+    )
 
 REQUEST =  (
         '''<|im_start|>user\n{input}\nPlease show concise key steps (not full internal reasoning). After each omplete method, print <END_METHOD> on the next line even if you continue reasoning later or verify again. After all methods, print Final Answer: \\boxed{{...}}. the format should be like: 
-        Find the product of all real values of $r$ for which $\\frac{{1}}{{2x}}=\\frac{{r-x}}{{7}}$ has exactly one real solution. <think> ... So \( \\sqrt{{14}} \\times (-\sqrt{{14}}) = -14 \). <END_METHOD>Wait, let me make sure there's no other case where the equation might have exactly one solution....Thus, the product is \( (\\sqrt{{14}})(-\\sqrt{{14}}) = -14 \).<END_METHOD>I think that's it. Let me just verify with an example....So the product is -14.<END_METHOD></think> ...... n has exactly one real solution is: \\boxed{{-14}} <END_METHOD> Final Answer: \\boxed{{-14}}<|im_end|>'''
+        Find the product of all real values of $r$ for which $\\frac{{1}}{{2x}}=\\frac{{r-x}}{{7}}$ has exactly one real solution. <think> ... So ( \\sqrt{{14}} \\times (-\sqrt{{14}}) = -14 ). <END_METHOD>Wait, let me make sure there's no other case where the equation might have exactly one solution....Thus, the product is ( (\\sqrt{{14}})(-\\sqrt{{14}}) = -14 ).<END_METHOD>I think that's it. Let me just verify with an example....So the product is -14.<END_METHOD></think> ...... n has exactly one real solution is: \\boxed{{-14}} <END_METHOD> Final Answer: \\boxed{{-14}}<|im_end|>'''
         "<|im_start|>assistant\n",
         "{output}",
         "\n\n",
@@ -73,11 +73,15 @@ Final Answer: \\boxed{{...}}
         "<|im_start|>assistant\n",
         "{output}",
         "\n\n",)  # 无法精简地计算，中间步骤没有end_method
-
+REQUEST4 =  (
+        '''<|im_start|>user\n{input}\nPlease show concise key steps (not full internal reasoning). After each omplete method, you must print <END_METHOD> on the next line before you verify again. After all methods, print Final Answer: \\boxed{{...}}.'''        "<|im_start|>assistant\n",
+        "{output}",
+        "\n\n",
+    )
 
 def construct_prompt(question):
     
-    prompt_temp = REQUEST0
+    prompt_temp = REQUEST4
     splitter = prompt_temp[2]
     input_template, output_template, splitter = (
         prompt_temp[0],
