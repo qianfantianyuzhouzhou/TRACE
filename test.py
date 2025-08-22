@@ -79,9 +79,15 @@ REQUEST4 =  (
         "\n\n",
     )
 
+REQUEST5 =  (
+        '''<|im_start|>user\n{input}\nIn your internal thinking process, perform multiple verification steps (e.g., discriminant check, domain validation, edge case analysis). After each verification, write <END_METHOD> on a new line. Do not include any other text in the thinking section. Then output the final answer as \\boxed{{-14}}.<|im_end|>'''
+        "<|im_start|>assistant\n",
+        "{output}",
+        "\n\n",
+    ) # 中间步骤没有end_method
 def construct_prompt(question):
     
-    prompt_temp = REQUEST4
+    prompt_temp = REQUEST5
     splitter = prompt_temp[2]
     input_template, output_template, splitter = (
         prompt_temp[0],
