@@ -76,7 +76,7 @@ if __name__ == "__main__":
             outputs = completion_request(question=prompt,args=args,tree_id=i,model_id=model_name,stop_tokens=stop_tokens,n_sampling=1)
             new_action = outputs["texts"][0][0]
             prompt = prompt + new_action + "<END_METHOD>"
-            new_ans = extract_answer(new_action)
+            new_ans = extract_answer(new_action,data_name=data_name)
             is_equal = math_equal(new_ans,sample[2])
             answer_list.append(new_ans)
 
