@@ -31,6 +31,22 @@ REQUEST =  (
         "{output}",
         "\n\n",
     )
+REQUEST2 = (
+        '''<|im_start|>user
+{input}
+In your <think> reasoning:
+- Every time you reach a result and write it in \\boxed{{...}}, immediately add <END_METHOD> on the next line, even if you continue reasoning later.
+
+In your final explanation (outside <think>):
+- For each method, also end with \\boxed{{...}} followed by <END_METHOD>.
+- At the very end, write: Final Answer: \\boxed{{...}}
+
+<|im_end|>
+<|im_start|>assistant
+'''
+        "<|im_start|>assistant\n",
+        "{output}",
+        "\n\n",)
 def construct_prompt(question):
     
     prompt_temp = REQUEST
@@ -75,7 +91,7 @@ if __name__ == "__main__":
         while("Final Answer" not in new_action):
             outputs = completion_request(question=prompt,args=args,tree_id=i,model_id=model_name,stop_tokens=stop_tokens,n_sampling=1)
             new_action = outputs["texts"][0][0]
-            prompt = prompt + new_action + "<END_METHOD>"
+            new_prompt = prompt + new_action + "<END_METHOD>"
             new_ans = extract_answer(new_action,data_name=data_name)
             is_equal = math_equal(new_ans,sample[2])
             answer_list.append(new_ans)
@@ -102,6 +118,7 @@ if __name__ == "__main__":
             if is_equal:
                  equal += 1
             total += 1
+            prompt = new_prompt
         answers.append(answer_list)
     print(answers)
     print(f"total:{total}, equal:{equal}")

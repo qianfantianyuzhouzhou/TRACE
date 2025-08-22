@@ -120,7 +120,7 @@ def completion_request(
         base_url=base_url,
     )
 
-    def _call_with_retry(create_kwargs: dict, max_retry: int = 3):
+    def _call_with_retry(create_kwargs: dict, max_retry: int = 5):
         """对 client.completions.create 进行至多 3 次重试，超时即再试。"""
         for attempt in range(1, max_retry + 1):
             try:
