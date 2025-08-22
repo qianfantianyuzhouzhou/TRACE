@@ -26,7 +26,7 @@ import time
 import json
 
 REQUEST =  (
-        "<|im_start|>user\n{input}\nPlease show concise key steps (not full internal reasoning). After each complete method, put its conclusion in \\boxed{...} on its own line, then print <END_METHOD> on the next line. After all methods, print Final Answer: \\boxed{...}.<|im_end|>\n"
+        "<|im_start|>user\n{input}\nPlease show concise key steps (not full internal reasoning). After each complete method, put its conclusion in \\boxed{{...}} on its own line, then print <END_METHOD> on the next line. After all methods, print Final Answer: \\boxed{{...}}.<|im_end|>\n"
         "<|im_start|>assistant\n",
         "{output}",
         "\n\n",
