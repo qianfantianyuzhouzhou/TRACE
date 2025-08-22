@@ -15,7 +15,7 @@ from sympy import isprime
 import math
 import datasets
 from utils.serve_vllm import completion_request
-import tqdm
+from tqdm import tqdm
 from utils.parse import parse_ground_truth,parse_question
 from utils.strip_string import extract_answer
 from utils.grader import math_equal
