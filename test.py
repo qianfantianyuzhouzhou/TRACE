@@ -140,6 +140,7 @@ if __name__ == "__main__":
             if is_equal:
                  equal += 1
             total += 1
+            print(f"question {i}, step {len(answer_list)} has finished.")
             prompt = new_prompt
         answers.append(answer_list)
     print(answers)
