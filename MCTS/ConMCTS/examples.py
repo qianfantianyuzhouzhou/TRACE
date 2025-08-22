@@ -480,7 +480,7 @@ def load_prompt(data_name, num_shots):
         return []
     return EXAMPLES[data_name][:num_shots]
 
-def construct_prompt(data_name,question, args):
+def construct_prompt(data_name, question, args):
     
     demos = load_prompt(data_name, args.num_shots)
     prompt_temp = PROMPT_TEMPLATES[args.prompt_type]

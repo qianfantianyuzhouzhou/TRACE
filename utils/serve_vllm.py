@@ -187,7 +187,7 @@ def completion_request(
             
             usage = resp.usage.completion_tokens
     
-    if args.debug:
+    if args.debug and tree_id != -1:
         num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
         file_index = tree_id % num_processes
         output_path = Path("llm_output") / f"{file_index}.jsonl"

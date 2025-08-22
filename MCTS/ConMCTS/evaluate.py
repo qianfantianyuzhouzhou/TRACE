@@ -116,7 +116,7 @@ def main(llm, tokenizer, data_name, args):
     class TimeoutResult:
         """占位：标记某棵树在某轮仍超时."""
         def __init__(self, tree):
-            self.tree   = tree
+            self.tree = tree
         def __repr__(self):
             return f"<TimeoutResult tree_id={getattr(self.tree,'tree_id',None)}>"
     

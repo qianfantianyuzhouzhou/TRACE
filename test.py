@@ -13,14 +13,97 @@
 
 from sympy import isprime
 import math
+import datasets
+from utils.serve_vllm import completion_request
+import tqdm
+from utils.parse import parse_ground_truth,parse_question
+from utils.strip_string import extract_answer
+from utils.grader import math_equal
+import argparse
+import multiprocessing
+from pathlib import Path
+import time
+import json
 
-def is_composite_bigint(n: int) -> bool:
-    return n > 1 and not isprime(n)
+REQUEST =  (
+        "<|im_start|>user\n{input}\nPlease show concise key steps (not full internal reasoning). After each complete method, put its conclusion in \\boxed{...} on its own line, then print <END_METHOD> on the next line. After all methods, print Final Answer: \\boxed{...}.<|im_end|>\n"
+        "<|im_start|>assistant\n",
+        "{output}",
+        "\n\n",
+    )
+def construct_prompt(question):
+    
+    prompt_temp = REQUEST
+    splitter = prompt_temp[2]
+    input_template, output_template, splitter = (
+        prompt_temp[0],
+        prompt_temp[1],
+        prompt_temp[2],
+    )
+    context = input_template.format(input=question)
+    full_prompt = context
+    full_prompt = full_prompt + "<think>\n"
+    return full_prompt.strip(" ")
 
 if __name__ == "__main__":
-    a = 93348
-    for i in range(a):
-        if a % i == 0:
-            print("True")
-    print("False")
-    
+    examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/models/datasets/math500/test_debug.jsonl"})["test"]
+    model_name = "/home/lijiakun25/models/Qwen3-8b"
+    data_name = "math"
+    stop_tokens = ["<END_METHOD>"]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--num_of_models", type=int, default=1)
+    parser.add_argument("--max_func_call", type=int, default=1)
+    parser.add_argument("--debug", type=bool, default=False)
+    args = parser.parse_args()
+
+
+
+    samples = []
+    for i,example in enumerate(tqdm(examples,total=len(examples),disable=False)):
+        question = parse_question(example,data_name)
+        gt_cot, gt_ans = parse_ground_truth(example, data_name)
+        prompt = construct_prompt(question=question)
+        samples.append((question,prompt,gt_ans,gt_cot))
+    answers = []
+    total = 0
+    equal = 0
+    for i,sample in enumerate(samples):
+        origin_prompt = sample[1]
+        new_action = ""
+        prompt = origin_prompt + new_action
+        answer_list = []
+        while("Final Answer" not in new_action):
+            outputs = completion_request(question=prompt,args=args,tree_id=i,model_id=model_name,stop_tokens=stop_tokens,n_sampling=1)
+            new_action = outputs["texts"][0][0]
+            prompt = prompt + new_action + "<END_METHOD>"
+            new_ans = extract_answer(new_action)
+            is_equal = math_equal(new_ans,sample[2])
+            answer_list.append(new_ans)
+
+
+            num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
+            file_index = i % num_processes
+            output_path = Path("llm_output") / f"{file_index}.jsonl"
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+
+            with open(output_path, "a", encoding="utf-8") as f:
+                    log_entry = {
+                        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+                        "tree_id": i,
+                        "prompt": prompt,
+                        "gt_ans": sample[2],
+                        "output": new_action,
+                        "answer": new_ans,
+                        "is_equal": is_equal,
+                        "model_id": model_name,
+                        "pre_step_answer": answer_list
+                    }
+                    f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
+            if is_equal:
+                 equal += 1
+            total += 1
+        answers.append(answer_list)
+    print(answers)
+    print(f"total:{total}, equal:{equal}")
+
+        
