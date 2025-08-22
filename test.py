@@ -49,7 +49,7 @@ In your final explanation (outside <think>):
         "\n\n",)
 def construct_prompt(question):
     
-    prompt_temp = REQUEST
+    prompt_temp = REQUEST2
     splitter = prompt_temp[2]
     input_template, output_template, splitter = (
         prompt_temp[0],
