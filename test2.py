@@ -27,7 +27,7 @@ import json
 
 
 REQUEST = (
-        "<|im_start|>user\n{input}\nPlease reason step by step, and put your final answer within \\boxed{}.<|im_end|>\n"
+        "<|im_start|>user\n{input}\nPlease reason step by step, and put your final answer within \\boxed{{}}.<|im_end|>\n"
         "<|im_start|>assistant\n",
         "{output}",
         "\n\n",
