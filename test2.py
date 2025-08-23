@@ -26,12 +26,12 @@ import time
 import json
 
 
-REQUEST =  (
-        "<|im_start|>user\n{input}\nPlease reason step by step, and put your final answer within \\boxed{{}}.<|im_end|>\n"
+REQUEST = (
+        "<|im_start|>user\n{input}\nPlease reason step by step, and put your final answer within \\boxed{}.<|im_end|>\n"
         "<|im_start|>assistant\n",
         "{output}",
         "\n\n",
-    ),
+    )
 
 #TODO:可能看成了一个整体才不好改的，明天尝试整体分割或者问Qwen 它认为butwait是什么？
 def construct_prompt(question):
