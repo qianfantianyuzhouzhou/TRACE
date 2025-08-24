@@ -108,7 +108,7 @@ if __name__ == "__main__":
                                          need_get_next_token_prob=True,stop_tokens="}",next_token=None,max_tokens=50,n_sampling=1)
             
             temp_action = outputs["texts"][0][0]
-            new_prompt = prompt + new_action
+            new_prompt = prompt + new_action + "\n\n"
             new_ans = extract_answer(temp_action,data_name=data_name)
             confidence = certainty_from_choice(outputs["logits"][0],vocab_size)
             is_equal = math_equal(new_ans,sample[2])
