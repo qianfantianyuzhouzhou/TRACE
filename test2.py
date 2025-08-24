@@ -96,11 +96,11 @@ if __name__ == "__main__":
 
     for i,sample in enumerate(samples):
         origin_prompt = sample[1]
-        new_action = ""
-        prompt = origin_prompt + new_action
+        new_action = "[start]"
+        prompt = origin_prompt
         answer_list = []
         confidence_list = []
-        while("Final Answer" not in new_action):
+        while(new_action != ""):
             outputs = completion_request(question=prompt,args=args,tree_id=i,model_id=model_name,stop_tokens=stop_tokens,n_sampling=1)
             new_action = outputs["texts"][0][0]
             temp_prompt = prompt + new_action + "*** We can get the question's Final Answer: \\boxed"
