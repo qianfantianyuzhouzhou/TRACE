@@ -63,7 +63,7 @@ def certainty_from_choice(top_probs, vocab_size:int):
         # if vocab_size and vocab_size > k and r > 0:
         #     p_tail = r / (vocab_size - k)
         #     H += (vocab_size - k) * (-p_tail * math.log(p_tail))
-        H_norm.append(H / math.log(k))
+        H_norm.append(H / math.log(max(2,k)))
     C = 1.0 - (sum(H_norm) / len(H_norm))
     return C
 
@@ -103,11 +103,11 @@ if __name__ == "__main__":
         while("Final Answer" not in new_action):
             outputs = completion_request(question=prompt,args=args,tree_id=i,model_id=model_name,stop_tokens=stop_tokens,n_sampling=1)
             new_action = outputs["texts"][0][0]
-            temp_prompt = prompt + new_action + "***Final Answer: \\boxed{"
+            temp_prompt = prompt + new_action + "*** We can get the question's Final Answer: \\boxed"
             outputs = completion_request(question=temp_prompt,args=args,tree_id=i,model_id=model_name,
-                                         need_get_next_token_prob=True,stop_tokens="}",next_token=None,max_tokens=50,n_sampling=1)
+                                         need_get_next_token_prob=True,stop_tokens=["}"],next_token=None,max_tokens=50,n_sampling=1)
             
-            temp_action = outputs["texts"][0][0]
+            temp_action = outputs["texts"][0]
             new_prompt = prompt + new_action + "\n\n"
             new_ans = extract_answer(temp_action,data_name=data_name)
             confidence = certainty_from_choice(outputs["logits"][0],vocab_size)
@@ -137,9 +137,6 @@ if __name__ == "__main__":
                         "pre_step_confidence": confidence_list,
                     }
                     f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
-                    log_entry = {
-                         
-                    }
             if is_equal:
                  equal += 1
             total += 1
