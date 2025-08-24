@@ -82,8 +82,8 @@ def completion_request(
     model_id: str = MODEL_NAME,
     stop_tokens: Optional[Union[str, list]] = None,
     n_sampling: int=1,
-    get_next_token_logits: float=1,
-    next_token: list[str] = ["Yes", "No"],
+    next_token: list[str]|None = ["Yes", "No"],
+    max_tokens: int=8192,
     need_get_next_token_prob: bool = False,
     temp: float = 0.6,
     timeout_sec: float = 300,
@@ -138,31 +138,43 @@ def completion_request(
     
     texts_out: list | None = []           # 每个 prompt 一个条目
     logits_out: list | None = None
+    tokens_logits_out: list|None = None
     if need_get_next_token_prob:
         logits_out = []
-        texts_out = None
+        texts_out = []
+        tokens_logits_out = []
         for prompt in questions:
             resp = _call_with_retry(
                 dict(
                     model=model_id,
                     prompt=prompt,
-                    max_tokens=1,
+                    max_tokens=max_tokens,
                     temperature=0.0,      # 取模型分布，不做采样
-                    logprobs=5,            # 要多少 top-k
+                    logprobs=50,            # 要多少 top-k
                     echo=False,
                     stop=stop_list,
+                    n=1,
                 )
             )
             choice = resp.choices[0]
-            top_dict = choice.logprobs.top_logprobs[0]
-            if next_token:
-                filtered = {tok: float("%.6f" % (2.718281828**lp))
-                            for tok, lp in top_dict.items()
-                            if tok.strip() in next_token}
-            else:
-                filtered = {tok: float("%.6f" % (2.718281828**lp))
-                            for tok, lp in top_dict.items()}
-            logits_out.append(filtered)
+            tokens = choice.logprobs.tokens
+            top_dict = choice.logprobs.top_logprobs
+            token_logprobs = choice.logprobs.token_logprobs
+            logits_list = []
+            tokens_logits_list = []
+            for token, token_logprob, top in zip(tokens, token_logprobs, top_dict):
+                tokens_logits_list.append({token:float("%.6f" % (2.718281828**token_logprob))})
+                if next_token:
+                    filtered = {tok: float("%.6f" % (2.718281828**lp))
+                                for tok, lp in top.items()
+                                if tok.strip() in next_token}
+                else:
+                    filtered = {tok: float("%.6f" % (2.718281828**lp))
+                                for tok, lp in top.items()}
+                logits_list.append(filtered)
+            tokens_logits_out.append(tokens_logits_out)
+            logits_out.append(logits_list)
+            texts_out.append([choice.text.strip()])
         # print(logits_out)
     else:
         for prompt in questions:
@@ -170,7 +182,7 @@ def completion_request(
                 dict(
                     model=model_id,
                     prompt=prompt,
-                    max_tokens=8192,
+                    max_tokens=max_tokens,
                     temperature=temp,
                     n=n_sampling,
                     stop=stop_list,
@@ -210,8 +222,10 @@ def completion_request(
     return {
         "texts": texts_out,
         "logits": logits_out,
+        "tokens_logits": tokens_logits_out,
         "usage":  usage,
-    }  # all of texts are list[list[str]], logits are list[dict]
+        
+    }  # all of texts are list[list[str]], logits are list[list[dict]]
 
 
 def get_token_usage(tokenizer,input,args):

@@ -48,6 +48,24 @@ def construct_prompt(question):
     full_prompt = full_prompt + "<think>\n"
     return full_prompt.strip(" ")
 
+
+
+def certainty_from_choice(top_logprobs, vocab_size:int, K:int = 100):
+    H_norm = []
+    for top in top_logprobs: # top 是 {token: logp, ....}
+        probs = [math.exp(lp) for lp in top.values()]
+        s = sum(probs)
+        r = max(0.0, 1.0 - s)
+        k = len(probs)
+        H = -sum(p * math.log(p) for p in probs)
+        if vocab_size and vocab_size > k and r > 0:
+            p_tail = r / (vocab_size - k)
+            H += (vocab_size - k) * (-p_tail * math.log(p_tail))
+        H_norm.append(H / math.log(vocab_size))
+    C = 1.0 - (sum(H_norm) / len(H_norm))
+    return C
+
+
 if __name__ == "__main__":
     examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/models/datasets/math500/test_debug.jsonl"})["test"]
     model_name = "/home/lijiakun25/models/Qwen3-8b"
@@ -59,8 +77,6 @@ if __name__ == "__main__":
     parser.add_argument("--debug", type=bool, default=False)
     args = parser.parse_args()
 
-
-
     samples = []
     for i,example in enumerate(tqdm(examples,total=len(examples),disable=False)):
         question = parse_question(example,data_name)
@@ -68,6 +84,7 @@ if __name__ == "__main__":
         prompt = construct_prompt(question=question)
         samples.append((question,prompt,gt_ans,gt_cot))
     answers = []
+    confidences = []
     total = 0
     equal = 0
     run_time = time.strftime("%Y%m%d-%H%M%S", time.localtime())
@@ -77,17 +94,21 @@ if __name__ == "__main__":
         new_action = ""
         prompt = origin_prompt + new_action
         answer_list = []
+        confidence_list = []
         while("Final Answer" not in new_action):
             outputs = completion_request(question=prompt,args=args,tree_id=i,model_id=model_name,stop_tokens=stop_tokens,n_sampling=1)
             new_action = outputs["texts"][0][0]
-            prompt = prompt + new_action + "***Final Answer: \\boxed"
-            outputs = completion_request(question=prompt,args=args,tree_id=i,model_id=model_name,stop_tokens=stop_tokens,n_sampling=1)
-
-            new_action = outputs["texts"][0][0]
+            temp_prompt = prompt + new_action + "***Final Answer: \\boxed{"
+            outputs = completion_request(question=temp_prompt,args=args,tree_id=i,model_id=model_name,
+                                         need_get_next_token_prob=True,stop_tokens="}",next_token=None,max_tokens=50,n_sampling=1)
+            
+            temp_action = outputs["texts"][0][0]
             new_prompt = prompt + new_action
-            new_ans = extract_answer(new_action,data_name=data_name)
+            new_ans = extract_answer(temp_action,data_name=data_name)
+            confidence = certainty_from_choice(outputs["logits"][0])
             is_equal = math_equal(new_ans,sample[2])
             answer_list.append(new_ans)
+            confidence_list.append(confidence)
 
 
             num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
@@ -103,9 +124,11 @@ if __name__ == "__main__":
                         "gt_ans": sample[2],
                         "output": new_action,
                         "answer": new_ans,
+                        "confidence": confidence,
                         "is_equal": is_equal,
                         "model_id": model_name,
-                        "pre_step_answer": answer_list
+                        "pre_step_answer": answer_list,
+                        "pre_step_confidence": confidence_list,
                     }
                     f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
             if is_equal:
@@ -114,6 +137,8 @@ if __name__ == "__main__":
             print(f"question {i}, step {len(answer_list)} has finished.")
             prompt = new_prompt
         answers.append(answer_list)
+        confidences.append(confidence_list)
     print(answers)
+    print(confidences)
     print(f"total:{total}, equal:{equal}")
 
