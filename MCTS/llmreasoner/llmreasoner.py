@@ -383,10 +383,11 @@ def expand_evalutate(tree:BaseTree,expand_evaluate_type,args):
             prefix = examples["useful_prefix"].format(idx=num_shots + 1, sub_idx=len(states) + 1)
             input_prompts[child_id] = input_prompts[child_id] + prefix
         
-        outputs = completion_request(input_prompts,args=args,tree_id=tree.tree_id,get_next_token_logits=1,max_tokens=1,need_get_next_token_prob=True)["logits"][0]
+        outputs = completion_request(input_prompts,args=args,tree_id=tree.tree_id,max_tokens=1,need_get_next_token_prob=True)["logits"]
         reward_alpha = args.reward_alpha
         children_list = list(node.children.values())
         for output_id, output in enumerate(outputs):
+            output = output[0]
             fast_reward_node = children_list[output_id]
             assert isinstance(fast_reward_node,LLM_REASONER_TreeNode)
             prob_map = {tok.strip().lower(): p for tok, p in output.items()}
