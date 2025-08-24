@@ -12,6 +12,7 @@
 #     print(result2)
 
 from sympy import isprime
+from transformers import AutoTokenizer
 import math
 import datasets
 from utils.serve_vllm import completion_request
@@ -50,7 +51,7 @@ def construct_prompt(question):
 
 
 
-def certainty_from_choice(top_logprobs, vocab_size:int, K:int = 100):
+def certainty_from_choice(top_logprobs, vocab_size:int):
     H_norm = []
     for top in top_logprobs: # top 是 {token: logp, ....}
         probs = [math.exp(lp) for lp in top.values()]
@@ -69,6 +70,9 @@ def certainty_from_choice(top_logprobs, vocab_size:int, K:int = 100):
 if __name__ == "__main__":
     examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/models/datasets/math500/test_debug.jsonl"})["test"]
     model_name = "/home/lijiakun25/models/Qwen3-8b"
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    vocab_size = tokenizer.vocab_size
+    print(f"Vocab size of the tokenizer: {vocab_size}")
     data_name = "math"
     stop_tokens = ["\n\n"]
     parser = argparse.ArgumentParser()
@@ -105,7 +109,7 @@ if __name__ == "__main__":
             temp_action = outputs["texts"][0][0]
             new_prompt = prompt + new_action
             new_ans = extract_answer(temp_action,data_name=data_name)
-            confidence = certainty_from_choice(outputs["logits"][0])
+            confidence = certainty_from_choice(outputs["logits"][0],vocab_size)
             is_equal = math_equal(new_ans,sample[2])
             answer_list.append(new_ans)
             confidence_list.append(confidence)
