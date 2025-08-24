@@ -126,8 +126,9 @@ if __name__ == "__main__":
                         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
                         "tree_id": i,
                         "prompt": prompt,
-                        "gt_ans": sample[2],
                         "output": new_action,
+                        "gt_ans": sample[2],
+                        "ans_out": temp_action,
                         "answer": new_ans,
                         "confidence": confidence,
                         "is_equal": is_equal,
@@ -136,6 +137,9 @@ if __name__ == "__main__":
                         "pre_step_confidence": confidence_list,
                     }
                     f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
+                    log_entry = {
+                         
+                    }
             if is_equal:
                  equal += 1
             total += 1
