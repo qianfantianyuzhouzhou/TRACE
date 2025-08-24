@@ -28,7 +28,7 @@ import json
 
 
 REQUEST = (
-        "<|im_start|>user\n{input}\nPlease reason step by step, and put your final answer within \\boxed{{}}.<|im_end|>\n"
+        "<|im_start|>user\n{input}\nPlease reason step by step, and put your final answer within Final Answer: \\boxed{{}}.<|im_end|>\n"
         "<|im_start|>assistant\n",
         "{output}",
         "\n\n",
@@ -55,6 +55,7 @@ def certainty_from_choice(top_logprobs, vocab_size:int):
     H_norm = []
     for top in top_logprobs: # top 是 {token: logp, ....}
         probs = [math.exp(lp) for lp in top.values()]
+        print(probs)
         s = sum(probs)
         r = max(0.0, 1.0 - s)
         k = len(probs)
