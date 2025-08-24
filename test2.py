@@ -55,11 +55,11 @@ def certainty_from_choice(top_probs, vocab_size:int):
     H_norm = []
     for top in top_probs: # top 是 {token: logp, ....}
         token_probs = list(top.values())
-        print(token_probs)
-        s = sum(token_probs)
+        kept = [p for p in token_probs if p >= 1e-5]
+        s = sum(kept)
         r = max(0.0, 1.0 - s)
-        k = len(token_probs)
-        H = -sum(p * math.log(p) for p in token_probs)
+        k = len(kept)
+        H = -sum(p * math.log(p) for p in kept)
         if vocab_size and vocab_size > k and r > 0:
             p_tail = r / (vocab_size - k)
             H += (vocab_size - k) * (-p_tail * math.log(p_tail))
