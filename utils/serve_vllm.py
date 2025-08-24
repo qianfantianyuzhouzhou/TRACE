@@ -175,6 +175,7 @@ def completion_request(
             tokens_logits_out.append(tokens_logits_out)
             logits_out.append(logits_list)
             texts_out.append([choice.text.strip()])
+            usage = resp.usage.completion_tokens
         # print(logits_out)
     else:
         for prompt in questions:
