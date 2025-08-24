@@ -55,7 +55,7 @@ def certainty_from_choice(top_probs, vocab_size:int):
     H_norm = []
     for top in top_probs: # top 是 {token: logp, ....}
         token_probs = list(top.values())
-
+        print(token_probs)
         s = sum(token_probs)
         r = max(0.0, 1.0 - s)
         k = len(token_probs)
