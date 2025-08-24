@@ -51,15 +51,15 @@ def construct_prompt(question):
 
 
 
-def certainty_from_choice(top_logprobs, vocab_size:int):
+def certainty_from_choice(top_probs, vocab_size:int):
     H_norm = []
-    for top in top_logprobs: # top 是 {token: logp, ....}
-        probs = [math.exp(lp) for lp in top.values()]
-        print(probs)
-        s = sum(probs)
+    for top in top_probs: # top 是 {token: logp, ....}
+        token_probs = list(top.values())
+
+        s = sum(token_probs)
         r = max(0.0, 1.0 - s)
-        k = len(probs)
-        H = -sum(p * math.log(p) for p in probs)
+        k = len(token_probs)
+        H = -sum(p * math.log(p) for p in token_probs)
         if vocab_size and vocab_size > k and r > 0:
             p_tail = r / (vocab_size - k)
             H += (vocab_size - k) * (-p_tail * math.log(p_tail))
