@@ -106,15 +106,18 @@ if __name__ == "__main__":
             outputs = completion_request(question=prompt,args=args,tree_id=i,model_id=model_name,stop_tokens=stop_tokens,n_sampling=1)
             new_action = outputs["texts"][0][0]
             
-            test_text_input = test_text + new_action+ "Can we now get the final answer? Please print Yes or No: "
+            test_text_input = test_text + new_action + "Can we now get the final answer? Please print Yes or No: "
             outputs = completion_request(question=test_text_input,args=args,tree_id=i,model_id=model_name,
-                                         need_get_next_token_prob=True,next_token=["Yes","No","yes","no"],max_tokens=1,n_sampling=1)
+                                         need_get_next_token_prob=True,next_token=["Yes","No","yes","no"],max_tokens=3,n_sampling=1)
             print(test_text_input + "\n\n\n")
-
-            output = outputs["logits"][0][0]
-            prob_map = {tok.strip().lower(): p for tok, p in output.items()}
-            yes_prob = prob_map.get("Yes", 0.0) + prob_map.get("yes", 0.0)
-            no_prob  = prob_map.get("No", 0.0) + prob_map.get("no", 0.0)
+            yes_prob = 0
+            no_prob = 0
+            max_n = 0
+            while(max_n < 3 and yes_prob == 0 and no_prob == 0):
+                output = outputs["logits"][0][max_n]
+                prob_map = {tok.strip().lower(): p for tok, p in output.items()}
+                yes_prob = prob_map.get("Yes", 0.0) + prob_map.get("yes", 0.0)
+                no_prob  = prob_map.get("No", 0.0) + prob_map.get("no", 0.0)
             print(f"yes prob = {yes_prob},no_prob = {no_prob}")
             if yes_prob > no_prob:
                 temp_prompt = prompt + new_action + "*** We can get the question's Final Answer: \\boxed"
