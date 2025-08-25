@@ -109,7 +109,8 @@ if __name__ == "__main__":
             test_text_input = test_text + new_action + "\n\n" + "Can we now get the final answer? Please print Yes or No: "
             outputs = completion_request(question=test_text_input,args=args,tree_id=i,model_id=model_name,
                                          need_get_next_token_prob=True,next_token=["Yes","No","yes","no"],max_tokens=1,n_sampling=1)
-            
+            print(test_text_input + "\n\n\n")
+
             output = outputs["logits"][0][0]
             prob_map = {tok.strip().lower(): p for tok, p in output.items()}
             yes_prob = prob_map.get("Yes", 0.0) + prob_map.get("yes", 0.0)
