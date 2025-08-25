@@ -101,13 +101,13 @@ if __name__ == "__main__":
         prompt = origin_prompt
         answer_list = []
         confidence_list = []
-        test_list = origin_prompt
+        test_text = origin_prompt
         while True:
             outputs = completion_request(question=prompt,args=args,tree_id=i,model_id=model_name,stop_tokens=stop_tokens,n_sampling=1)
             new_action = outputs["texts"][0][0]
 
             temp_prompt = prompt + new_action + "Can we now get the final answer? Please print Yes or No: "
-            outputs = completion_request(question=temp_prompt,args=args,tree_id=i,model_id=model_name,
+            outputs = completion_request(question=test_text,args=args,tree_id=i,model_id=model_name,
                                          need_get_next_token_prob=True,next_token=["Yes","No","yes","no"],max_tokens=1,n_sampling=1)
             output = outputs["logits"][0][0]
             prob_map = {tok.strip().lower(): p for tok, p in output.items()}
@@ -153,11 +153,11 @@ if __name__ == "__main__":
                 total += 1
                 print(f"question {i}, step {len(answer_list)} has finished.")
                 prompt = new_prompt
-                test_list = origin_prompt
+                test_text = origin_prompt
             else:
                 new_prompt = prompt + new_action + "\n\n"
                 prompt = new_prompt
-                test_list += new_action + "\n\n"
+                test_text += new_action + "\n\n"
             match = re.search(r"</think>(.*?)Final Answer", match_text, re.DOTALL)
             if match:
                 print(f"end question {i}")
