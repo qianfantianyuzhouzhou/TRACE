@@ -25,7 +25,7 @@ import multiprocessing
 from pathlib import Path
 import time
 import json
-
+import re
 
 REQUEST = (
         "<|im_start|>user\n{input}\nPlease reason step by step, and put your final answer within Final Answer: \\boxed{{}}.<|im_end|>\n"
@@ -93,6 +93,7 @@ if __name__ == "__main__":
     total = 0
     equal = 0
     run_time = time.strftime("%Y%m%d-%H%M%S", time.localtime())
+    match_text = "....</think>.....Final Answer....."
 
     for i,sample in enumerate(samples):
         origin_prompt = sample[1]
@@ -100,7 +101,8 @@ if __name__ == "__main__":
         prompt = origin_prompt
         answer_list = []
         confidence_list = []
-        while(new_action != ""):
+        test_list = origin_prompt
+        while True:
             outputs = completion_request(question=prompt,args=args,tree_id=i,model_id=model_name,stop_tokens=stop_tokens,n_sampling=1)
             new_action = outputs["texts"][0][0]
 
@@ -151,9 +153,15 @@ if __name__ == "__main__":
                 total += 1
                 print(f"question {i}, step {len(answer_list)} has finished.")
                 prompt = new_prompt
+                test_list = origin_prompt
             else:
                 new_prompt = prompt + new_action + "\n\n"
                 prompt = new_prompt
+                test_list += new_action + "\n\n"
+            match = re.search(r"</think>(.*?)Final Answer", match_text, re.DOTALL)
+            if match:
+                print(f"end question {i}")
+                break
         answers.append(answer_list)
         confidences.append(confidence_list)
     print(answers)
