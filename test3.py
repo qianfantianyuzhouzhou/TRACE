@@ -113,7 +113,7 @@ if __name__ == "__main__":
             prob_map = {tok.strip().lower(): p for tok, p in output.items()}
             yes_prob = prob_map.get("Yes", 0.0) + prob_map.get("yes", 0.0)
             no_prob  = prob_map.get("No", 0.0) + prob_map.get("no", 0.0)
-            print(f"yes prob: {yes_prob},no_prob = {no_prob}")
+            print(f"yes prob = {yes_prob},no_prob = {no_prob}")
             if yes_prob > no_prob:
                 temp_prompt = prompt + new_action + "*** We can get the question's Final Answer: \\boxed"
                 outputs = completion_request(question=temp_prompt,args=args,tree_id=i,model_id=model_name,
@@ -158,7 +158,7 @@ if __name__ == "__main__":
                 new_prompt = prompt + new_action + "\n\n"
                 prompt = new_prompt
                 test_text += new_action + "\n\n"
-            match = re.search(r"</think>(.*?)Final Answer", match_text, re.DOTALL)
+            match = re.search(r"</think>(.*?)Final Answer", prompt, re.DOTALL)
             if match:
                 print(f"end question {i}")
                 break
