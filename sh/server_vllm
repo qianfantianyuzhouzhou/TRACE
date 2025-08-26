@@ -71,3 +71,29 @@ python -m vllm.entrypoints.openai.api_server \
   --trust-remote-code \
   --dtype half \
   --disable-custom-all-reduce
+
+
+
+# 1. question.....(wait)solution1.....(let me think ...)solution2.....(but,therefore...)solution3....(thousands of tokens)
+# 2. model split --> jsonl {}（拆分） format model_split if not match:
+# 3. 
+
+
+# plan...
+# input return {ans} step?
+# <think>.....<\\think>
+
+# complex probelm
+# quesiton subquestion 
+
+# question ..... solution1(yes) aaaaa
+# question aaaaaa cccc.(yes or no)dddd
+# quesiton ddddd
+
+
+# 划分准确，划分step比较少
+
+# 划分太多，而且不准确
+# root(output --> 1 solution, )
+
+# early_stop + split
