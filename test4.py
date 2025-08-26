@@ -282,7 +282,8 @@ def _run_with_kwargs(kwargs):
     return completion_request(**kwargs)
 
 if __name__ == "__main__":
-    examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/models/datasets/math500/test_debug.jsonl"})["test"]
+    examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/models/datasets/math500/train.jsonl"})["test"]
+    examples = examples[:100]
     model_name = "/home/lijiakun25/models/Qwen3-8b"
     api_model_name = "qwen-plus"
     data_name = "math"
@@ -331,7 +332,7 @@ if __name__ == "__main__":
     ]
     
     outputs = []
-    with ThreadPoolExecutor(max_workers=args.max_generate_workers * args.max_func_call) as executor:
+    with ThreadPoolExecutor(max_workers=args.max_generate_workers * args.num_of_models) as executor:
         for res in executor.map(
             _run_with_kwargs,
             task_params #n_sampling 固定为 1

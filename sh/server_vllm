@@ -97,3 +97,9 @@ python -m vllm.entrypoints.openai.api_server \
 # root(output --> 1 solution, )
 
 # early_stop + split
+
+sudo pip install trl
+sudo pip install peft
+sudo pip install swandlab
+swandlab login
+8DNKlSI7WbQljStxJcihJ
