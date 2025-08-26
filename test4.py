@@ -323,6 +323,7 @@ if __name__ == "__main__":
             tree_id=i,
             model_id=model_name,
             n_sampling=1,
+            timeout_sec=3600,
             # 其余参数不写就走默认值；需要时在这里加
             # use_chat=False, stop_tokens=None, next_token=["Yes","No"], ...
         )
