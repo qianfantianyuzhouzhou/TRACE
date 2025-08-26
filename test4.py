@@ -101,10 +101,17 @@ class OpenAIAPIModels():
         td = tqdm(total=len(messages_list), desc='API Chat')
         with ThreadPoolExecutor(max_workers=self.max_workers * len(self.client_list)) as executor:
             for res in executor.map(self._call_chat_api, index_list, messages_list, repeat(sampling_args)):
-                outputs.append(res['output'])
-                input_tokens.append(res['input_tokens'])
-                output_tokens.append(res['output_tokens'])
-                td.update(1)
+                try:
+                    outputs.append(res['output'])
+                    input_tokens.append(res['input_tokens'])
+                    output_tokens.append(res['output_tokens'])
+                except Exception as e:
+                    print(f"[Error] Skipping: {e}")
+                    outputs.append("")
+                    input_tokens.append(0)
+                    output_tokens.append(0)
+                finally:
+                    td.update(1)
         td.close()
 
         return {
