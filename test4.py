@@ -354,7 +354,6 @@ if __name__ == "__main__":
     split_outputs = request_model.generate_chat(split_requests,sampling_args=dict(
         max_tokens=16384,
         temperature=0.0,      # 取模型分布，不做采样
-        echo=False,
         n=1,
         ))
     
