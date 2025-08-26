@@ -8,7 +8,6 @@ from sympy import isprime
 import math
 import datasets
 from utils.serve_vllm import completion_request
-from tqdm import tqdm
 from utils.parse import parse_ground_truth,parse_question
 from utils.strip_string import extract_answer
 from utils.grader import math_equal
@@ -331,7 +330,7 @@ if __name__ == "__main__":
     ]
     
     outputs = []
-    with ThreadPoolExecutor(max_workers=args.max_generate_workers * len(args.max_func_call)) as executor:
+    with ThreadPoolExecutor(max_workers=args.max_generate_workers * args.max_func_call) as executor:
         for res in executor.map(
             _run_with_kwargs,
             task_params #n_sampling 固定为 1
@@ -346,8 +345,7 @@ if __name__ == "__main__":
 
     split_requests = [] 
     for i,sample in enumerate(samples):
-        split_text = SPLIT_INPUT
-        split_text.format(question=sample[0],solution=sample[4])
+        split_text = SPLIT_INPUT.format(question=sample[0],solution=sample[4])
         split_input = SPLIT_PROMPT + split_text
         split_request = [{"role": "user", "content": split_input}]
         split_requests.append(split_request)
@@ -369,7 +367,7 @@ if __name__ == "__main__":
                 log_entry = {
                     "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
                     "question_id": i,
-                    "prompt": prompt,
+                    "prompt": sample[1],
                     "gt_ans": sample[2],
                     "output": sample[4],
                     "model_id": model_name,
@@ -378,5 +376,4 @@ if __name__ == "__main__":
                     "input_token_use": split_outputs["input_tokens"][i] ,
                 }
                 f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
-    print(f"total:{total}, equal:{equal}")
 
