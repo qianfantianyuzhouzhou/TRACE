@@ -283,7 +283,7 @@ def _run_with_kwargs(kwargs):
 
 if __name__ == "__main__":
     examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/models/datasets/math500/train.jsonl"})["test"]
-    examples = examples[:100]
+    examples = examples.select(range(100))
     model_name = "/home/lijiakun25/models/Qwen3-8b"
     api_model_name = "qwen-plus"
     data_name = "math"
