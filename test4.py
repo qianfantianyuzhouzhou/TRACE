@@ -372,16 +372,16 @@ if __name__ == "__main__":
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
         with open(output_path, "a", encoding="utf-8") as f:
-                log_entry = {
-                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
-                    "question_id": i,
-                    "prompt": sample[1],
-                    "gt_ans": sample[2],
-                    "output": sample[4],
-                    "model_id": model_name,
-                    "split_output": split_outputs["outputs"][i],
-                    "output_token_use": split_outputs["output_tokens"][i] ,
-                    "input_token_use": split_outputs["input_tokens"][i] ,
-                }
-                f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
+            log_entry = {
+                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+                "question_id": i,
+                "prompt": sample[1],
+                "gt_ans": sample[2],
+                "output": sample[4],
+                "model_id": model_name,
+                "split_output": split_outputs["outputs"][i],
+                "output_token_use": split_outputs["output_tokens"][i] ,
+                "input_token_use": split_outputs["input_tokens"][i] ,
+            }
+            f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
 
