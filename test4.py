@@ -16,7 +16,8 @@ import multiprocessing
 from pathlib import Path
 import time
 import json
-from test_tool.test_tool import SPLIT_PROMPT,SPLIT_INPUT
+from test_tool.test_tool import SPLIT_PROMPT_100_to_200,SPLIT_INPUT
+from test_tool.test_extraction import data_processing
 
 class OpenAIAPIModels():
     def __init__(
@@ -269,7 +270,7 @@ REQUEST = (
     )
 
 
-#TODO:可能看成了一个整体才不好改的，明天尝试整体分割或者问Qwen 它认为butwait是什么？        
+#TODO:可能看成了一个整体才不好改的，明天尝试整体分割或者问Qwen 它认为butwait是什么？
 def construct_prompt(question):
     
     prompt_temp = REQUEST
@@ -290,7 +291,7 @@ def _run_with_kwargs(kwargs):
 
 if __name__ == "__main__":
     examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/models/datasets/math500/train.jsonl"})["test"]
-    examples = examples.select(range(100))
+    examples = examples.select(range(100,200))
     model_name = "/home/lijiakun25/models/Qwen3-8b"
     api_model_name = "qwen-plus"
     data_name = "math"
@@ -355,7 +356,7 @@ if __name__ == "__main__":
     split_requests = [] 
     for i,sample in enumerate(samples):
         split_text = SPLIT_INPUT.format(question=sample[0],solution=sample[4])
-        split_input = SPLIT_PROMPT + split_text
+        split_input = SPLIT_PROMPT_100_to_200 + split_text
         split_request = [{"role": "user", "content": split_input}]
         split_requests.append(split_request)
     
@@ -365,6 +366,7 @@ if __name__ == "__main__":
         n=1,
         ))
     
+    output_path = ""
     for i,sample in enumerate(samples):
         num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
         file_index = i % num_processes
@@ -384,4 +386,5 @@ if __name__ == "__main__":
                 "input_token_use": split_outputs["input_tokens"][i] ,
             }
             f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
-
+    
+    data_processing(output_path)
