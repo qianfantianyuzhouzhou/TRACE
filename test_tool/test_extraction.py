@@ -36,7 +36,7 @@ def data_processing(train_dataset_path):
             log_entry["split_output"] = parsed_output
             if parsed_output:
                 ans = ""
-                for step in parsed_output:
+                for step in parsed_output["content"]:
                     ans += step
                 distance = Levenshtein.distance(ans, log_entry["output"])
                 similarity = 1 - distance / max(len(ans), len(log_entry["output"]))  # 转成 0~1 相似度
