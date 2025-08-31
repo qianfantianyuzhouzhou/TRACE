@@ -7,11 +7,13 @@ from transformers import AutoTokenizer
 
 from ..base_tree import BaseTree, TreeNode
 from .examples import construct_prompt,get_rethinking_token,get_stop_tokens,get_rechecking_prompt,get_rechecking_pattern
+from .examples import SPLIT_INPUT,SPLIT_PROMPT
 
 from utils.utils import print_time_exceed_warning
 from utils.strip_string import extract_answer
-from utils.serve_vllm import completion_request,get_token_usage
+from utils.serve_vllm import completion_request,get_token_usage,chat_completion_request
 from utils.grader import math_equal
+from .utils import extract_json_objects
 
 # class TreeNode:
 #     def __init__(self, parent,action,args):
@@ -89,7 +91,7 @@ class CON_MCTS_TreeNode(TreeNode):
         self.child_answer_count = {}
 
     
-    def add_child_value(self, answer):
+    def add_child_value(self, answer): 
         """把子节点返回的 answer 记录到列表和计数字典中。"""
         if answer:
             self.child_answer_list.append(answer)
@@ -227,7 +229,7 @@ def select(tree:BaseTree, args):
     tree.curnode = curnode
 
 def expand(tree:CON_MCTS_Tree,args):
-    def get_prompt(node:TreeNode, actions=None):
+    def get_generation_prompt(node:TreeNode):
         input_prompt = ""
         states = []
         cur_node = node
@@ -237,31 +239,27 @@ def expand(tree:CON_MCTS_Tree,args):
             else:
                 states.append(cur_node.action)
             cur_node = cur_node.parent
-        
         states.reverse()
-
         for i, s in enumerate(states):
             if not s:   # None, 空容器, 0, False, 空张量(若定义了 bool) 等都会触发
                 print(states,flush=True)
                 print(f"[collect_states] Empty/falsy element at index {i}: {s!r}", flush=True)
                 # raise ValueError(f"states[{i}] is empty.")
-        
         for i,s in enumerate(states):
             input_prompt += s
         return input_prompt
     
     def get_action(node:CON_MCTS_TreeNode,args):
-        input_prompt = get_prompt(node)
-        rethinking_token = get_rethinking_token(args)
-        stop_tokens = get_stop_tokens(args)
+        input_prompt = get_generation_prompt(node)
         n_sampling = args.n_sampling
 
-        model_input = input_prompt + rethinking_token
-        outputs = completion_request(question=model_input,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,stop_tokens=stop_tokens,n_sampling=n_sampling)
-        actions = [rethinking_token + output for output in outputs["texts"][0]]
+        model_input = input_prompt
+        outputs = completion_request(question=model_input,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,n_sampling=n_sampling)
+        actions = outputs["texts"][0]
         print(f"the length of action is {len(actions[0])}")
+        return actions
+    
         recheck_action_list = []
-        # 这里或许可以加一个如果extract不到答案重复生成的内容
         
         for i,action in enumerate(actions):
             recheck_bool, recheck_act = recheck_action(tree,node,action,args)
@@ -298,16 +296,51 @@ def expand(tree:CON_MCTS_Tree,args):
             else:
                 print("one action is not finished")
                 continue # TODO:如果recheck_bool == 0就不好处理了，就代表未完成一次回答。
+    def split_action(expand_node,actions,args):
+        states = []
+        cur_node = expand_node
+        while cur_node.parent is not None:
+            states.append(cur_node.action)
+            cur_node = cur_node.parent
+        states.reverse()
+        step_dict = []
+        for i, s in enumerate(states):
+            if not s:   # None, 空容器, 0, False, 空张量(若定义了 bool) 等都会触发
+                raise ValueError(f"states[{i}] is empty.")
+            else:
+                step_dict.append({"step": i+1, "content":s})
+        
+        expand_node_states = ""
+        expand_node_split_step = ""
+        for state in states:
+            expand_node_states += state
+        for step in step_dict:
+            expand_node_split_step += json.dumps(step, ensure_ascii=False) + '\n'
+        
+        results = []
+        for action in actions:
+            split_text = SPLIT_INPUT.format(question=tree.question,solution=expand_node_states+action)
+            split_input = SPLIT_PROMPT + split_text
+            split_request = [{"role": "user", "content": split_input},
+                             {"role": "assistant", "content": expand_node_split_step}]
+            split_output = chat_completion_request(question=split_request,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,n_sampling=1)
+            result = extract_json_objects(split_output)
+            results.append(result)
+        return results
+    
+    def recheck_action():
         
     expand_node = tree.curnode
-    get_action(expand_node,args)
+    actions = get_action(expand_node,args)
+    results = split_action(expand_node,actions,args)
+    
+
 
 def recheck_action(tree:CON_MCTS_Tree,node:CON_MCTS_TreeNode,action,args):
     # return is (int,str|None), the first element means whether the action is completed.
     # 0 is not completed.
     # -1 is request timeout.
     # 1 is completed and the second element is the action.
-    # -2 only when args.recheck_action == False
     def check_format():
         # TODO:the usage of this function is to check whether the response is formated.
         # use regularization

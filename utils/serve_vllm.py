@@ -8,6 +8,7 @@ import time
 import multiprocessing
 import json
 from pathlib import Path
+import math
 
 MODEL_NAME: str           = "/home/lijiakun25/models/Qwen2.5-3b-Instruct"  # HF 仓库名或本地路径
 TENSOR_PARALLEL: int      = 2        # 用几张 GPU；1=单卡
@@ -72,6 +73,229 @@ def _serialize_entry(prompt: str,
         "texts": result.get("texts"),
         "logits": result.get("logits"),
     }
+
+def chat_completion_request(
+    question: Union[str, list],
+    args,
+    tree_id: int,
+    model_id: str = MODEL_NAME,
+    stop_tokens: Optional[Union[str, list]] = None,
+    n_sampling: int = 1,
+    next_token: list[str] | None = ["Yes", "No"],
+    max_tokens: int = 8192,
+    need_get_next_token_prob: bool = False,
+    temp: float = 0.6,
+    timeout_sec: float = 300,
+):
+    """
+    Chat 版的请求函数：
+    - 自动识别 question 是字符串、字符串列表，还是 chat messages 列表
+    - 与 completion_request 的返回结构保持一致
+    """
+    # ---- 1) 归一化 questions -> list[ messages:list[dict] ] ----
+    if isinstance(question, str):
+        questions = [[{"role": "user", "content": question}]]
+    elif isinstance(question, list):
+        if len(question) > 0 and isinstance(question[0], dict) and "role" in question[0]:
+            # 已经是单条 chat messages
+            questions = [question]
+        else:
+            # 视为多条字符串，每条变成一组 messages
+            questions = [[{"role": "user", "content": q}] for q in question]
+    else:
+        raise TypeError("`question` must be str or list[str|messages].")
+
+    # 温度与多采样逻辑保持一致
+    if n_sampling > 1:
+        temp = max(temp, 0.9)
+
+    # stop 列表
+    if stop_tokens is None:
+        stop_list: list[str] | None = None
+    elif isinstance(stop_tokens, str):
+        stop_list = [stop_tokens]
+    else:
+        stop_list = list(stop_tokens)
+
+    # 多模型本地路由与客户端
+    num_of_models = args.num_of_models
+    ports = [BASE_PORT + i for i in range(num_of_models)]
+    urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
+    base_url = random.choice(urls)
+    client = OpenAI(api_key="EMPTY", base_url=base_url)
+
+    def _call_with_retry(create_kwargs: dict, max_retry: int = 5):
+        for attempt in range(1, max_retry + 1):
+            try:
+                return client.chat.completions.create(**create_kwargs, timeout=timeout_sec)
+            except (RateLimitError, APIConnectionError, APITimeoutError) as e:
+                if attempt == max_retry:
+                    print(create_kwargs, flush=True)
+                    raise RuntimeError(
+                        f"OpenAI chat request failed after {max_retry} attempts: {e}"
+                    ) from e
+                time.sleep(1.5 * attempt)
+            except Exception:
+                raise
+
+    texts_out: list | None = []
+    logits_out: list | None = None
+    tokens_logits_out: list | None = None
+    usage = None
+
+    # ---- 2) 需要 next-token 概率的分支 ----
+    if need_get_next_token_prob:
+        # 说明：
+        # 1) 并非所有兼容实现都在 chat 端点支持 logprobs/top_logprobs
+        # 2) 这里先尝试 chat 的 logprobs；失败再降级到 completions（把 messages 拼接）
+        logits_out = []
+        tokens_logits_out = []
+        texts_out = []
+
+        for messages in questions:
+            # 优先尝试 chat 端点的 logprobs（若你的后端支持）
+            try:
+                resp = _call_with_retry(
+                    dict(
+                        model=model_id,
+                        messages=messages,
+                        max_tokens=1,          # 只要下一个 token
+                        temperature=0.0,       # 拿分布
+                        n=1,
+                        stop=stop_list,
+                        logprobs=True,         # 关键：需要后端支持
+                        top_logprobs=max(20, 1)
+                    )
+                )
+                choice = resp.choices[0]
+                # 某些实现为 choice.logprobs.content[0].top_logprobs
+                # 也可能是 choice.logprobs.top_logprobs (取决于后端)
+                next_text = choice.message.content or ""
+                texts_out.append([next_text.strip()])
+
+                # 尝试多种字段命名以兼容
+                token_logits_list = []
+                logits_list = []
+                top_container = None
+                if hasattr(choice, "logprobs") and choice.logprobs:
+                    lp = choice.logprobs
+                    # 结构1：lp.content 是 list[ { token, logprob, top_logprobs } ]
+                    if hasattr(lp, "content") and lp.content:
+                        top_container = lp.content[0].top_logprobs
+                    # 结构2：直接在 lp.top_logprobs
+                    elif hasattr(lp, "top_logprobs"):
+                        top_container = lp.top_logprobs
+
+                if top_container is None:
+                    # 没拿到 top 分布，给个空结果
+                    tokens_logits_out.append([])
+                    logits_out.append([])
+                else:
+                    # 过滤 next_token（若给定）
+                    filtered = {}
+                    for item in top_container:
+                        tok = item.get("token", "")
+                        prob = math.e ** float(item.get("logprob", float("-inf")))
+                        if next_token is None or tok.strip() in next_token:
+                            filtered[tok] = float("%.6f" % prob)
+                        # 记录 token->prob 的完整明细（可选）
+                        token_logits_list.append({tok: float("%.6f" % prob)})
+
+                    tokens_logits_out.append(token_logits_list)
+                    logits_out.append([filtered])
+
+                usage = getattr(resp, "usage", None) and resp.usage.completion_tokens
+
+            except Exception:
+                # 降级：把 messages 串成一个 prompt，用 completions 拿 logprobs
+                # 注意：这会丢失严格的 role 结构，但可作为兜底手段
+                joined = []
+                for m in messages:
+                    role = m.get("role", "user")
+                    content = m.get("content", "")
+                    joined.append(f"{role.upper()}: {content}")
+                prompt = "\n".join(joined) + "\nASSISTANT:"
+
+                # 直接复用你现有 completions 端点的逻辑
+                resp = client.completions.create(
+                    model=model_id,
+                    prompt=prompt,
+                    max_tokens=1,
+                    temperature=0.0,
+                    logprobs=max(20, 1),
+                    echo=False,
+                    stop=stop_list,
+                    n=1,
+                    timeout=timeout_sec,
+                )
+                choice = resp.choices[0]
+                next_text = choice.text or ""
+                texts_out.append([next_text.strip()])
+
+                # completions 的 logprobs 结构与你原函数一致
+                top = choice.logprobs.top_logprobs[0] if choice.logprobs and choice.logprobs.top_logprobs else {}
+                token_logits_list = []
+                filtered = {}
+                for tok, lp in top.items():
+                    prob = math.e ** float(lp)
+                    token_logits_list.append({tok: float("%.6f" % prob)})
+                    if next_token is None or tok.strip() in next_token:
+                        filtered[tok] = float("%.6f" % prob)
+                tokens_logits_out.append(token_logits_list)
+                logits_out.append([filtered])
+                usage = resp.usage.completion_tokens
+
+    # ---- 3) 常规生成分支 ----
+    else:
+        for messages in questions:
+            resp = _call_with_retry(
+                dict(
+                    model=model_id,
+                    messages=messages,
+                    max_tokens=max_tokens,
+                    temperature=temp,
+                    n=n_sampling,
+                    stop=stop_list,
+                )
+            )
+            if n_sampling == 1:
+                texts_out.append([resp.choices[0].message.content.strip()])
+            else:
+                texts_out.append([c.message.content.strip() for c in resp.choices])
+            usage = getattr(resp, "usage", None) and resp.usage.completion_tokens
+
+    # ---- 4) 调试输出（与原函数保持一致）----
+    if args.debug and tree_id != -1:
+        num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
+        file_index = tree_id % num_processes
+        output_path = Path("llm_output") / f"{file_index}.jsonl"
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+
+        # 为了与原函数兼容，这里把“输入”也记录为 question 原值
+        # 如果需要更精确，也可记录 messages
+        prompts_for_log = [question] if isinstance(question, str) else question
+        outputs = texts_out if texts_out is not None else [{}] * len(prompts_for_log)
+        logit_outputs = logits_out if logits_out is not None else [{}] * len(prompts_for_log)
+
+        with open(output_path, "a", encoding="utf-8") as f:
+            for prompt, output, logit in zip(prompts_for_log, outputs, logit_outputs):
+                log_entry = {
+                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+                    "tree_id": tree_id,
+                    "prompt": prompt,
+                    "output": output,
+                    "logits": logit,
+                    "model_id": model_id
+                }
+                f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
+
+    return {
+        "texts": texts_out,          # list[list[str]]
+        "logits": logits_out,        # list[list[dict]] or None
+        "tokens_logits": tokens_logits_out,  # list[list[dict]] or None
+        "usage": usage,
+    }
+
 
 # question 可能是 list[str], str分别处理。 list[dict], list[list[dict]]交给completion_chat_request处理
 def completion_request(
