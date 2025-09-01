@@ -167,14 +167,14 @@ if __name__ == "__main__":
             outputs = chat_completion_request(question=ask_request,args=args,tree_id=i,model_id=model_name,
                                          need_get_next_token_prob=True,next_token=None,max_tokens=5,n_sampling=1) # ["Yes","No","yes","no"]
             # print(ask_request,"\n\n\n")
-            print(outputs["logits"])
-            print(outputs["texts"][0])
+            # print(outputs["logits"])
+            # print(outputs["texts"][0])
             yes_prob = 0
             no_prob = 0
             max_n = 0
-            while(max_n < 5 and yes_prob < 0.01 and no_prob < 0.01):
+            while(max_n < 5 and yes_prob + no_prob < 0.1):
                 output = outputs["logits"][0][max_n]
-                prob_map = {tok.strip(): p for tok, p in output.items()}
+                prob_map = {tok: p for tok, p in output.items()}
                 yes_prob = prob_map.get("yes", 0.0) + prob_map.get("Yes", 0.0)
                 no_prob  = prob_map.get("no", 0.0) + prob_map.get("No", 0.0)
                 max_n += 1
