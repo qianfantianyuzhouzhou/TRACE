@@ -168,7 +168,7 @@ if __name__ == "__main__":
                                          need_get_next_token_prob=True,next_token=None,max_tokens=5,n_sampling=1) # ["Yes","No","yes","no"]
             # print(ask_request,"\n\n\n")
             print(outputs["logits"])
-            print(output["texts"][0])
+            print(outputs["texts"][0])
             yes_prob = 0
             no_prob = 0
             max_n = 0
