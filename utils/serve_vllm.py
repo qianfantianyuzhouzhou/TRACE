@@ -169,42 +169,25 @@ def chat_completion_request(
             )
             choice = resp.choices[0]
             # 某些实现为 choice.logprobs.content[0].top_logprobs
-            # 也可能是 choice.logprobs.top_logprobs (取决于后端)
-            next_text = choice.message.content or ""
-            texts_out.append([next_text.strip()])
-
-            # 尝试多种字段命名以兼容
-            token_logits_list = []
+            tokens = choice.logprobs.tokens
+            top_dict = choice.logprobs.top_logprobs
+            token_logprobs = choice.logprobs.token_logprobs
             logits_list = []
-            top_container = None
-            if hasattr(choice, "logprobs") and choice.logprobs:
-                lp = choice.logprobs
-                # 结构1：lp.content 是 list[ { token, logprob, top_logprobs } ]
-                if hasattr(lp, "content") and lp.content:
-                    top_container = lp.content[0].top_logprobs
-                # 结构2：直接在 lp.top_logprobs
-                elif hasattr(lp, "top_logprobs"):
-                    top_container = lp.top_logprobs
-
-            if top_container is None:
-                # 没拿到 top 分布，给个空结果
-                tokens_logits_out.append([])
-                logits_out.append([])
-            else:
-                # 过滤 next_token（若给定）
-                filtered = {}
-                for item in top_container:
-                    tok = item.get("token", "")
-                    prob = math.e ** float(item.get("logprob", float("-inf")))
-                    if next_token is None or tok.strip() in next_token:
-                        filtered[tok] = float("%.6f" % prob)
-                    # 记录 token->prob 的完整明细（可选）
-                    token_logits_list.append({tok: float("%.6f" % prob)})
-
-                tokens_logits_out.append(token_logits_list)
-                logits_out.append([filtered])
-
-            usage = getattr(resp, "usage", None) and resp.usage.completion_tokens
+            tokens_logits_list = []
+            for token, token_logprob, top in zip(tokens, token_logprobs, top_dict):
+                tokens_logits_list.append({token:float("%.6f" % (2.718281828**token_logprob))})
+                if next_token:
+                    filtered = {tok: float("%.6f" % (2.718281828**lp))
+                                for tok, lp in top.items()
+                                if tok.strip() in next_token}
+                else:
+                    filtered = {tok: float("%.6f" % (2.718281828**lp))
+                                for tok, lp in top.items()}
+                logits_list.append(filtered)
+            tokens_logits_out.append(tokens_logits_out)
+            logits_out.append(logits_list)
+            texts_out.append([choice.content.strip()])
+            usage = resp.usage.completion_tokens
 
     #         except Exception:
     #             # 降级：把 messages 串成一个 prompt，用 completions 拿 logprobs
