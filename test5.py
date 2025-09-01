@@ -142,7 +142,8 @@ if __name__ == "__main__":
             split_output_str = log_entry["split_output"]
             parsed_output = extract_json_objects(split_output_str)
             log_entry["split_output"] = parsed_output
-    for i,(example, _) in enumerate(tqdm(zip(examples, log_entrys)),total=min(len(examples),len(log_entrys)),disable=False):
+
+    for i,(example, _) in enumerate(tqdm(zip(examples, log_entrys),total=min(len(examples),len(log_entrys)),disable=False)):
         question = parse_question(example,data_name)
         gt_cot, gt_ans = parse_ground_truth(example, data_name)
         log_entrys[i]["gt_ans"] = gt_ans
