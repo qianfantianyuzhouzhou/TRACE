@@ -162,7 +162,7 @@ if __name__ == "__main__":
         for j,step in enumerate(log_entry["split_output"]):
             new_action = step["content"]
 
-            test_text_input = test_text + new_action + "Can we now get the final answer? Answer with exactly one token: \"Yes\" or \"No\". Do not add any other text."
+            test_text_input = test_text + new_action + "Can we now get the final answer? Answer with exactly one token: \"Yes\" or \"No\". Do not add any other text.\n/no_think"
             ask_request = [{"role": "user", "content": test_text_input}]
             outputs = chat_completion_request(question=ask_request,args=args,tree_id=i,model_id=model_name,
                                          need_get_next_token_prob=True,next_token=None,max_tokens=3,n_sampling=1) # ["Yes","No","yes","no"]
