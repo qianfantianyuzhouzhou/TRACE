@@ -159,7 +159,7 @@ def chat_completion_request(
                     dict(
                         model=model_id,
                         messages=messages,
-                        max_tokens=1,          # 只要下一个 token
+                        max_tokens=max_tokens,          # 只要下一个 token
                         temperature=0.0,       # 拿分布
                         n=1,
                         stop=stop_list,
