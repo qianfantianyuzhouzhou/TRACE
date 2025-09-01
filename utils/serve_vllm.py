@@ -169,24 +169,64 @@ def chat_completion_request(
             )
             choice = resp.choices[0]
             # 某些实现为 choice.logprobs.content[0].top_logprobs
-            tokens = choice.logprobs.tokens
-            top_dict = choice.logprobs.top_logprobs
-            token_logprobs = choice.logprobs.token_logprobs
+            lp = choice.logprobs
+
+    # 统一抽取三个并行列表：tokens, token_logprobs, top_dict（每个位置一个 top 字典）
+            tokens = []
+            token_logprobs = []
+            top_dict = []
+
+            if lp and getattr(lp, "content", None):
+                # ✅ chat.completions 正常结构
+                for c in lp.content:  # c: ContentLogprob
+                    tokens.append(c.token)
+                    token_logprobs.append(c.logprob)
+                    # c.top_logprobs: List[TopLogprob] -> 转成 {token: logprob}
+                    if isinstance(c.top_logprobs, list):
+                        td = {}
+                        for t in c.top_logprobs:
+                            tok = getattr(t, "token", None)
+                            logp = getattr(t, "logprob", None)
+                            if tok is None or logp is None:
+                                continue
+                            td[tok] = logp
+                        top_dict.append(td)
+                    else:
+                        # 兼容某些实现可能直接给 dict
+                        top_dict.append(c.top_logprobs or {})
+
+            elif lp and getattr(lp, "top_logprobs", None):
+                # ⚠️ 兼容旧式：只有 top_logprobs: List[Dict[str, logprob]]
+                top_dict = lp.top_logprobs or []
+                # 没有 tokens / token_logprobs 明确值时，用占位（不影响你后面只用 top 的逻辑）
+                tokens = [""] * len(top_dict)
+                token_logprobs = [0.0] * len(top_dict)
+
             logits_list = []
             tokens_logits_list = []
             for token, token_logprob, top in zip(tokens, token_logprobs, top_dict):
-                tokens_logits_list.append({token:float("%.6f" % (2.718281828**token_logprob))})
+                # 你原样保持：把 logprob 转成 prob
+                tokens_logits_list.append({token: float("%.6f" % (2.718281828 ** float(token_logprob)))})
                 if next_token:
-                    filtered = {tok: float("%.6f" % (2.718281828**lp))
-                                for tok, lp in top.items()
-                                if tok.strip() in next_token}
+                    filtered = {
+                        tok: float("%.6f" % (2.718281828 ** float(lp)))
+                        for tok, lp in top.items()
+                        if tok.strip() in next_token or tok.strip().lower() in [t.lower() for t in next_token]
+                    }
                 else:
-                    filtered = {tok: float("%.6f" % (2.718281828**lp))
-                                for tok, lp in top.items()}
+                    filtered = {
+                        tok: float("%.6f" % (2.718281828 ** float(lp)))
+                        for tok, lp in top.items()
+                    }
                 logits_list.append(filtered)
-            tokens_logits_out.append(tokens_logits_out)
+
+            # 这行原来写成了 append 自己本身（bug），这里顺手修一下（最小必要变更）
+            tokens_logits_out.append(tokens_logits_list)
             logits_out.append(logits_list)
-            texts_out.append([choice.content.strip()])
+
+            # chat 路径取文本应为 choice.message.content（最小修正）
+            texts_out.append([choice.message.content.strip()])
+
             usage = resp.usage.completion_tokens
 
     #         except Exception:
