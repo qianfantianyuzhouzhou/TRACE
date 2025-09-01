@@ -220,7 +220,7 @@ def chat_completion_request(
                 resp = client.completions.create(
                     model=model_id,
                     prompt=prompt,
-                    max_tokens=1,
+                    max_tokens=max_tokens,
                     temperature=0.0,
                     logprobs=max(20, 1),
                     echo=False,
