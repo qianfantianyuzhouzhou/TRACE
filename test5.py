@@ -42,9 +42,7 @@ def extract_json_objects(text):
 
         result = []
         for i, content in enumerate(matches):
-            # 手动构造 JSON 对象字符串，先清洗控制字符
-            safe_content = content.replace('\n', '\\n').replace('\r', '\\r')
-            json_str = f'{{"step": {i + 1}, "content": "{safe_content}"}}'
+            json_str = json.dumps({"step": i + 1, "content": content})
             try:
                 obj = json.loads(json_str)
                 result.append(obj)
@@ -57,8 +55,8 @@ def data_processing(train_dataset_path):
     with open(train_dataset_path, "r", encoding="utf-8") as f:
         for line in f:
             try:
-                log_entry = json.loads(line)
-                log_entrys.append(log_entry)
+                row = json.loads(line)
+                log_entrys.append(row)
             except json.JSONDecodeError as e:
                 print(f"读取错误：{e}")
     for log_entry in log_entrys:
@@ -79,20 +77,20 @@ def data_processing(train_dataset_path):
                 ans += step
                 ans += "<END_METHOD>"
 
-#TODO:可能看成了一个整体才不好改的，明天尝试整体分割或者问Qwen,它认为butwait是什么？
-def construct_prompt(question):
+# #TODO:可能看成了一个整体才不好改的，明天尝试整体分割或者问Qwen,它认为butwait是什么？
+# def construct_prompt(question):
     
-    prompt_temp = REQUEST
-    splitter = prompt_temp[2]
-    input_template, output_template, splitter = (
-        prompt_temp[0],
-        prompt_temp[1],
-        prompt_temp[2],
-    )
-    context = input_template.format(input=question)
-    full_prompt = context
-    full_prompt = full_prompt + "<think>\n"
-    return full_prompt.strip(" ")
+#     prompt_temp = REQUEST
+#     splitter = prompt_temp[2]
+#     input_template, output_template, splitter = (
+#         prompt_temp[0],
+#         prompt_temp[1],
+#         prompt_temp[2],
+#     )
+#     context = input_template.format(input=question)
+#     full_prompt = context
+#     full_prompt = full_prompt + "<think>\n"
+#     return full_prompt.strip(" ")
 
 
 
@@ -144,7 +142,7 @@ if __name__ == "__main__":
             split_output_str = log_entry["split_output"]
             parsed_output = extract_json_objects(split_output_str)
             log_entry["split_output"] = parsed_output
-    for i,example in enumerate(tqdm(examples,total=min(len(examples),len(log_entrys)),disable=False)):
+    for i,(example, _) in enumerate(tqdm(zip(examples, log_entrys)),total=min(len(examples),len(log_entrys)),disable=False):
         question = parse_question(example,data_name)
         gt_cot, gt_ans = parse_ground_truth(example, data_name)
         log_entrys[i]["gt_ans"] = gt_ans
@@ -153,27 +151,30 @@ if __name__ == "__main__":
     run_time = time.strftime("%Y%m%d-%H%M%S", time.localtime())
     # match_text = "....</think>.....Final Answer....."
 
+    equal = 0
+    total = 0
     for i,log_entry in enumerate(log_entrys):
         origin_prompt = log_entry["question"] + "\nSolution:\n"
         answer_list = []
         confidence_list = []
+        test_text = origin_prompt
         for j,step in enumerate(log_entry["split_output"]):
-            test_text = origin_prompt
             new_action = step["content"]
 
             test_text_input = test_text + new_action + "Can we now get the final answer? Please print Yes or No: "
             ask_request = [{"role": "user", "content": test_text_input}]
-            outputs = chat_completion_request(question=test_text_input,args=args,tree_id=i,model_id=model_name,
+            outputs = chat_completion_request(question=ask_request,args=args,tree_id=i,model_id=model_name,
                                          need_get_next_token_prob=True,next_token=["Yes","No","yes","no"],max_tokens=3,n_sampling=1)
-            print(test_text_input + "\n\n\n")
+            print(ask_request,"\n\n\n")
             yes_prob = 0
             no_prob = 0
             max_n = 0
             while(max_n < 3 and yes_prob == 0 and no_prob == 0):
                 output = outputs["logits"][0][max_n]
                 prob_map = {tok.strip().lower(): p for tok, p in output.items()}
-                yes_prob = prob_map.get("Yes", 0.0) + prob_map.get("yes", 0.0)
-                no_prob  = prob_map.get("No", 0.0) + prob_map.get("no", 0.0)
+                yes_prob = prob_map.get("yes", 0.0)
+                no_prob  = prob_map.get("no", 0.0)
+                max_n += 1
             print(f"yes prob = {yes_prob},no_prob = {no_prob}")
             if yes_prob > no_prob:
                 temp_prompt = test_text + new_action + "*** We can get the question's Final Answer: \\boxed"
@@ -194,7 +195,7 @@ if __name__ == "__main__":
                 output_path.parent.mkdir(parents=True, exist_ok=True)
 
                 with open(output_path, "a", encoding="utf-8") as f:
-                        log_entry = {
+                    row = {
                             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
                             "tree_id": i,
                             "cur_node": test_text,
@@ -208,7 +209,7 @@ if __name__ == "__main__":
                             "pre_step_answer": answer_list,
                             "pre_step_confidence": confidence_list,
                         }
-                        f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
+                    f.write(json.dumps(row, ensure_ascii=False) + "\n")
                 if is_equal:
                     equal += 1
                 total += 1

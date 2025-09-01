@@ -118,6 +118,7 @@ if __name__ == "__main__":
                 prob_map = {tok.strip().lower(): p for tok, p in output.items()}
                 yes_prob = prob_map.get("Yes", 0.0) + prob_map.get("yes", 0.0)
                 no_prob  = prob_map.get("No", 0.0) + prob_map.get("no", 0.0)
+                max_n += 1
             print(f"yes prob = {yes_prob},no_prob = {no_prob}")
             if yes_prob > no_prob:
                 temp_prompt = prompt + new_action + "*** We can get the question's Final Answer: \\boxed"
