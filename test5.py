@@ -112,8 +112,8 @@ def certainty_from_choice(top_probs, vocab_size:int):
 
 
 if __name__ == "__main__":
-    examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/models/datasets/math500/test_debug.jsonl"})["test"]
-    train_dataset_path = "/home/lijiakun25/math-inference/llm_output/0_20250826-213522.jsonl"
+    examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/models/datasets/math500/train.jsonl"})["test"]
+    train_dataset_path = "/home/lijiakun25/math-inference/llm_output/0_to_99_split.jsonl"
     
     model_name = "/home/lijiakun25/models/Qwen3-8b"
     tokenizer = AutoTokenizer.from_pretrained(model_name)
