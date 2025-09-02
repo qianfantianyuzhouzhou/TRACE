@@ -27,11 +27,13 @@ def batched_stream_completion_cut_before_match(
     try:
         for chunk in response:
             if 'choices' in chunk:
-                token = chunk['choices'][0]['text']
+                token = chunk.choices[0].text
                 token_buffer.append(token)
                 full_output += token
+                print(f"[TOKEN]: {token}", end="", flush=True)
 
                 if len(token_buffer) >= check_every_n_tokens:
+                    print("\n[DEBUG] Checking for matches...")
                     # 检查 seqs 是否在 full_output 中
                     for seq in seqs:
                         search_start = 0
