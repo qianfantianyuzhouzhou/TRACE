@@ -24,6 +24,10 @@ def batched_stream_completion_cut_before_match(
         stream=True
     )
 
+    max_seq_len = max((len(s) for s in seqs if s), default=1)
+    last_scan_from = 0
+    seen_matches = set()  # {(seq, idx)}
+
     try:
         for chunk in response:
             token = chunk.choices[0].text
@@ -34,22 +38,28 @@ def batched_stream_completion_cut_before_match(
             if len(token_buffer) >= check_every_n_tokens:
                 print("\n[DEBUG] Checking for matches...")
                 # 检查 seqs 是否在 full_output 中
+                start = max(last_scan_from - (max_seq_len - 1), 0)
+                slice_text = full_output[start:]
                 for seq in seqs:
-                    search_start = 0
+                    search_pos = 0
                     while True:
-                        idx = full_output.find(seq, search_start)
-                        if idx == -1:
+                        idx_rel = slice_text.find(seq, search_pos)
+                        if idx_rel == -1:
                             break
-                        match_positions.append((seq, idx))
-                        search_start = idx + len(seq)
 
+                        idx_abs = start + idx_rel
+                        if (seq, idx_abs) not in seen_matches:
+                            match_positions.append((seq, idx_abs))
+                            seen_matches.add((seq, idx_abs))
+                        search_pos = idx_rel + len(seq)
+                
+                last_scan_from = len(full_output)
+                
                 if len(match_positions) >= match_limit:
                     # 保留内容到第 n-1 次匹配词的结束位置
                     seq_to_cut, match_index = match_positions[match_limit - 1]
                     final_output = full_output[:match_index]  # 截断在最后一个匹配词前
                     return final_output, [s for s, _ in match_positions[:match_limit]]
-
-
 
                 token_buffer = []  # 清空 buffer，继续流式收集
     except Exception as e:
