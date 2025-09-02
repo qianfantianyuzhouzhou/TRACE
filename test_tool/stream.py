@@ -26,31 +26,30 @@ def batched_stream_completion_cut_before_match(
 
     try:
         for chunk in response:
-            if 'choices' in chunk:
-                token = chunk.choices[0].text
-                token_buffer.append(token)
-                full_output += token
-                print(f"[TOKEN]: {token}", end="", flush=True)
+            token = chunk.choices[0].text
+            token_buffer.append(token)
+            full_output += token
+            print(f"[TOKEN]: {token}", end="", flush=True)
 
-                if len(token_buffer) >= check_every_n_tokens:
-                    print("\n[DEBUG] Checking for matches...")
-                    # 检查 seqs 是否在 full_output 中
-                    for seq in seqs:
-                        search_start = 0
-                        while True:
-                            idx = full_output.find(seq, search_start)
-                            if idx == -1:
-                                break
-                            match_positions.append((seq, idx))
-                            search_start = idx + len(seq)
+            if len(token_buffer) >= check_every_n_tokens:
+                print("\n[DEBUG] Checking for matches...")
+                # 检查 seqs 是否在 full_output 中
+                for seq in seqs:
+                    search_start = 0
+                    while True:
+                        idx = full_output.find(seq, search_start)
+                        if idx == -1:
+                            break
+                        match_positions.append((seq, idx))
+                        search_start = idx + len(seq)
 
-                    if len(match_positions) >= match_limit:
-                        # 找到第 n 个匹配的位置，返回之前的内容（不含匹配词）
-                        _, match_index = match_positions[match_limit - 1]
-                        final_output = full_output[:match_index]
-                        return final_output, [s for s, _ in match_positions[:match_limit]]
+                if len(match_positions) >= match_limit:
+                    # 找到第 n 个匹配的位置，返回之前的内容（不含匹配词）
+                    _, match_index = match_positions[match_limit - 1]
+                    final_output = full_output[:match_index]
+                    return final_output, [s for s, _ in match_positions[:match_limit]]
 
-                    token_buffer = []  # 清空 buffer，继续流式收集
+                token_buffer = []  # 清空 buffer，继续流式收集
     except Exception as e:
         print("Error during stream:", e)
 
