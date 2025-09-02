@@ -44,10 +44,12 @@ def batched_stream_completion_cut_before_match(
                         search_start = idx + len(seq)
 
                 if len(match_positions) >= match_limit:
-                    # 找到第 n 个匹配的位置，返回之前的内容（不含匹配词）
-                    _, match_index = match_positions[match_limit - 1]
-                    final_output = full_output[:match_index]
+                    # 保留内容到第 n-1 次匹配词的结束位置
+                    seq_to_cut, match_index = match_positions[match_limit - 1]
+                    final_output = full_output[:match_index]  # 截断在最后一个匹配词前
                     return final_output, [s for s, _ in match_positions[:match_limit]]
+
+
 
                 token_buffer = []  # 清空 buffer，继续流式收集
     except Exception as e:
