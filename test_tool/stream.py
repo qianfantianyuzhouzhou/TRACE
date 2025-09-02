@@ -1,4 +1,4 @@
-import openai
+from openai import OpenAI
 
 def batched_stream_completion_cut_before_match(
     seqs: list[str],
@@ -8,14 +8,15 @@ def batched_stream_completion_cut_before_match(
     prompt: str = "Write about the future of artificial intelligence.",
     check_every_n_tokens: int = 5
 ):
-    openai.api_base = base_url
-    openai.api_key = "EMPTY"
-
+    
     full_output = ""
     token_buffer = []
     match_positions = []
-
-    response = openai.Completion.create(
+    client = OpenAI(
+    base_url="http://localhost:8000/v1",  # 你自己的 local API 地址
+    api_key="your-key"
+)
+    response = client.completions.create(
         model=model,
         prompt=prompt,
         temperature=0.7,
