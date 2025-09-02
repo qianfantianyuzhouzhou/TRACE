@@ -3,7 +3,7 @@ import openai
 def batched_stream_completion_cut_before_match(
     seqs: list[str],
     match_limit: int = 3,
-    model: str = "text-davinci-003",
+    model: str = "/home/lijiakun25/models/Qwen3-8b",
     base_url: str = "http://localhost:8000/v1",
     prompt: str = "Write about the future of artificial intelligence.",
     check_every_n_tokens: int = 5
