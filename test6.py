@@ -419,7 +419,7 @@ if __name__ == "__main__":
         generate_list = []
         split_list = []
         while True:
-            output,stop_matches = batched_stream_completion_cut_before_match(seqs=stop_seqs,args=args,match_limit=3,prompt=sample[1],n_sampling=1,temperature=0.6,max_tokens=8192)
+            output,stop_matches = batched_stream_completion_cut_before_match(seqs=stop_seqs,args=args,match_limit=3,prompt=sample[1],n=1,temperature=0.6,max_tokens=8192)
             if stop_matches and stop_matches[-1] == "</think>":
                 output += stop_matches[-1]
             generate_list.append(output)
