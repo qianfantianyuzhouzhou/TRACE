@@ -452,7 +452,7 @@ if __name__ == "__main__":
                     "question_id": i,
                     "prompt": sample[1],
                     "gt_ans": sample[2],
-                    "output": split_generated_output,
+                    "output": split_input,
                     "model_id": args.model_name_or_path,
                     "split_output": split_output,
                     "split_list": "\n".join(json.dumps(item, ensure_ascii=False) for item in split_list),
