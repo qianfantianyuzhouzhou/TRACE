@@ -430,8 +430,8 @@ if __name__ == "__main__":
 
             split_text = SPLIT_INPUT.format(question=sample[0],solution=split_generated_output)
             split_request = SPLIT_PROMPT_SPLITED.format(splition=split_finished)
-            split_input = [{"role": "user", "content": split_text},
-                           {"role": "assistant", "content": split_request}]
+            split_input = [[{"role": "user", "content": split_text},
+                           {"role": "assistant", "content": split_request}]]
 
             split_outputs = chat_completion_request(split_input, tree_id=i,max_tokens=16384, temp=0.0, n_sampling=1, args=args)
             split_output = split_outputs["texts"][0]

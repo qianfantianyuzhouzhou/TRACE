@@ -321,8 +321,8 @@ def expand(tree:CON_MCTS_Tree,args):
         for action in actions:
             split_text = SPLIT_INPUT.format(question=tree.question,solution=expand_node_states+action)
             split_input = SPLIT_PROMPT + split_text
-            split_request = [{"role": "user", "content": split_input},
-                             {"role": "assistant", "content": expand_node_split_step}]
+            split_request = [[{"role": "user", "content": split_input},
+                             {"role": "assistant", "content": expand_node_split_step}]]
             split_output = chat_completion_request(question=split_request,args=args,tree_id=tree.tree_id,model_id=args.model_name_or_path,n_sampling=1)
             result = extract_json_objects(split_output)
             results.append(result)
