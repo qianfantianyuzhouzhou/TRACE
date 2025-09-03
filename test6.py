@@ -8,7 +8,7 @@ from itertools import repeat
 from sympy import isprime
 import math
 import datasets
-from utils.serve_vllm import completion_request
+from utils.serve_vllm import completion_request,chat_completion_request
 from utils.parse import parse_ground_truth,parse_question
 from utils.strip_string import extract_answer
 from utils.grader import math_equal
@@ -17,7 +17,7 @@ import multiprocessing
 from pathlib import Path
 import time
 import json
-from test_tool.test_tool import SPLIT_PROMPT_100_to_200,SPLIT_INPUT
+from test_tool.test_tool import SPLIT_PROMPT_100_to_200,SPLIT_INPUT,SPLIT_PROMPT_SPLITED
 from test_tool.test_extraction import data_processing
 import random
 import re
@@ -264,6 +264,73 @@ class OpenAIAPIModels():
             generation_args=generation_args
         )
 
+def batched_stream_completion_cut_before_match(
+    seqs: list[str],
+    args,
+    match_limit: int,
+    prompt: str,
+    check_every_n_tokens: int = 10,
+    **kwargs
+):
+    model = args.model_name_or_path
+    num_of_models = args.num_of_models
+    ports = [8000 + i for i in range(num_of_models)]
+    urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
+    base_url = random.choice(urls)
+    client = OpenAI(api_key="EMPTY", base_url=base_url)
+
+    full_output = ""
+    token_buffer = []
+    match_positions = []
+    response = client.completions.create(
+        model=model,
+        prompt=prompt,
+        stream=True,
+        **kwargs
+    )
+
+    max_seq_len = max((len(s) for s in seqs if s), default=1)
+    last_scan_from = 0
+    seen_matches = set()  # {(seq, idx)}
+
+    try:
+        for chunk in response:
+            token = chunk.choices[0].text
+            token_buffer.append(token)
+            full_output += token
+            print(f"[TOKEN]: {token}", end="", flush=True)
+
+            if len(token_buffer) >= check_every_n_tokens:
+                print("\n[DEBUG] Checking for matches...")
+                # 检查 seqs 是否在 full_output 中
+                start = max(last_scan_from - (max_seq_len - 1), 0)
+                slice_text = full_output[start:]
+                for seq in seqs:
+                    search_pos = 0
+                    while True:
+                        idx_rel = slice_text.find(seq, search_pos)
+                        if idx_rel == -1:
+                            break
+
+                        idx_abs = start + idx_rel
+                        if (seq, idx_abs) not in seen_matches:
+                            match_positions.append((seq, idx_abs))
+                            seen_matches.add((seq, idx_abs))
+                        search_pos = idx_rel + len(seq)
+                
+                last_scan_from = len(full_output)
+                
+                if len(match_positions) >= match_limit:
+                    # 保留内容到第 n-1 次匹配词的结束位置
+                    seq_to_cut, match_index = match_positions[match_limit - 1]
+                    final_output = full_output[:match_index]  # 截断在最后一个匹配词前
+                    return final_output, [s for s, _ in match_positions[:match_limit]]
+
+                token_buffer = []  # 清空 buffer，继续流式收集
+    except Exception as e:
+        print("Error during stream:", e)
+
+    return full_output, [s for s, _ in match_positions]
 
 
 
@@ -274,8 +341,19 @@ REQUEST = (
         "\n\n",
     )
 
+# if __name__ == "__main__":
+#     seqs = ["AI", "\n\n"]
+#     output, matched = batched_stream_completion_cut_before_match(
+#         seqs=seqs,
+#         match_limit=2,
+#         check_every_n_tokens=8
+#     )
 
-#TODO:可能看成了一个整体才不好改的，明天尝试整体分割或者问Qwen 它认为butwait是什么？
+#     print("\n--- Final Output ---\n", output)
+#     print("--- Matched ---\n", matched)
+
+
+
 def construct_prompt(question):
     prompt_temp = REQUEST
     splitter = prompt_temp[2]
@@ -289,13 +367,27 @@ def construct_prompt(question):
     full_prompt = full_prompt + "<think>\n"
     return full_prompt.strip(" ")
 
+def extract_json_objects(text):
+        # 匹配 {"step": 数字, "content": "..."}，允许换行内容（非贪婪匹配）
+        pattern = r'\{"step":\s*\d+,\s*"content":\s*"(.*?)"\}'
+        matches = re.findall(pattern, text, flags=re.DOTALL)
+
+        result = []
+        for i, content in enumerate(matches):
+            json_str = json.dumps({"step": i + 1, "content": content})
+            try:
+                obj = json.loads(json_str)
+                result.append(obj)
+            except json.JSONDecodeError as e:
+                print(f"解析失败: {e}，内容为：{json_str[:50]}...")
+        return result
+
 def _run_with_kwargs(kwargs):
     # 注意：必须是顶层可导入函数，若改用进程池要可 picklable
     return completion_request(**kwargs)
 
 if __name__ == "__main__":
     examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/models/datasets/math500/test_debug.jsonl"})["test"]
-    model_name = "/home/lijiakun25/models/Qwen3-8b"
     api_model_name = "qwen-plus"
     data_name = "math"
     parser = argparse.ArgumentParser()
@@ -303,6 +395,7 @@ if __name__ == "__main__":
     parser.add_argument("--max_func_call", type=int, default=1)
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
+    parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     args = parser.parse_args()
 
 
@@ -317,60 +410,91 @@ if __name__ == "__main__":
     equal = 0
     run_time = time.strftime("%Y%m%d-%H%M%S", time.localtime())
 
-    [
-        dict(
-            question=sample[1],
-            args=args,
-            tree_id=i,
-            model_id=model_name,
-            n_sampling=1,
-            timeout_sec=3600,
-            # 其余参数不写就走默认值；需要时在这里加
-            # use_chat=False, stop_tokens=None, next_token=["Yes","No"], ...
-        )
-        for i, sample in enumerate(samples)
-    ]
+    stop_seqs = ["Wait","But","Let me think","<\\think>"]
+
+    num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
     
     outputs = []
     for i,sample in enumerate(samples):
-        stream_until_n_seqs_completion()
+        generate_list = []
+        split_list = []
+        while True:
+            output,stop_matches = batched_stream_completion_cut_before_match(seqs=stop_seqs,args=args,match_limit=3,prompt=sample[1],n_sampling=1,temperature=0.6,max_tokens=8192)
+            if stop_matches[-1] == "<\\think>":
+                output += stop_matches[-1]
+            generate_list.append(output)
+            
+            split_finished = "\n".join(json.dumps(item, ensure_ascii=False) for item in split_list)
+            split_generated_output = "".join(item for item in generate_list)
 
-    assert len(samples) == len(outputs)
+            split_text = SPLIT_INPUT.format(question=sample[0],solution=split_generated_output)
+            split_request = SPLIT_PROMPT_SPLITED.format(splition= split_finished)
+            split_input = [{"role": "user", "content": split_text},
+                           {"role": "assistant", "content": split_request}]
 
-    samples = [samples[i] + (outputs[i],) for i in range(len(samples))]
+            split_outputs = chat_completion_request(split_input, max_tokens=16384, temp=0.0, n_sampling=1, args=args)
+            split_output = split_outputs["outputs"][i]
+            
+            split_result = extract_json_objects(split_output)
+            if len(stop_matches) >= 3:
+                split_result = split_result[:-1]
+            split_list.extend(split_result)
 
-    split_requests = [] 
-    for i,sample in enumerate(samples):
-        split_text = SPLIT_INPUT.format(question=sample[0],solution=sample[4])
-        split_input = SPLIT_PROMPT_100_to_200 + split_text
-        split_request = [{"role": "user", "content": split_input}]
-        split_requests.append(split_request)
+
+            file_index = i % num_processes
+            output_path = Path("llm_output") / f"{file_index}_{run_time}.jsonl"
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+
+            with open(output_path, "a", encoding="utf-8") as f:
+                log_entry = {
+                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+                    "question_id": i,
+                    "prompt": sample[1],
+                    "gt_ans": sample[2],
+                    "output": split_generated_output,
+                    "model_id": args.model_name_or_path,
+                    "split_output": split_output,
+                    "split_list": "\n".join(json.dumps(item, ensure_ascii=False) for item in split_list),
+                }
+                f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
+
+            if len(stop_matches) < 3:
+                break
+
+    # samples = [samples[i] + (outputs[i],) for i in range(len(samples))]
+    # assert len(samples) == len(outputs)
+
+    # split_requests = []
+    # for i,sample in enumerate(samples):
+    #     split_input = SPLIT_PROMPT_100_to_200 + split_text
+    #     split_request = [{"role": "user", "content": split_input}]
+    #     split_requests.append(split_request)
     
-    split_outputs = request_model.generate_chat(split_requests,sampling_args=dict(
-        max_tokens=16384,
-        temperature=0.0,      # 取模型分布，不做采样
-        n=1,
-        ))
+    # split_outputs = request_model.generate_chat(split_requests,sampling_args=dict(
+    #     max_tokens=16384,
+    #     temperature=0.0,      # 取模型分布，不做采样
+    #     n=1,
+    #     ))
     
-    output_path = ""
-    for i,sample in enumerate(samples):
-        num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
-        file_index = i % num_processes
-        output_path = Path("llm_output") / f"{file_index}_{run_time}.jsonl"
-        output_path.parent.mkdir(parents=True, exist_ok=True)
+    # output_path = ""
+    # for i,sample in enumerate(samples):
+    #     num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
+    #     file_index = i % num_processes
+    #     output_path = Path("llm_output") / f"{file_index}_{run_time}.jsonl"
+    #     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        with open(output_path, "a", encoding="utf-8") as f:
-            log_entry = {
-                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
-                "question_id": i,
-                "prompt": sample[1],
-                "gt_ans": sample[2],
-                "output": sample[4],
-                "model_id": model_name,
-                "split_output": split_outputs["outputs"][i],
-                "output_token_use": split_outputs["output_tokens"][i] ,
-                "input_token_use": split_outputs["input_tokens"][i] ,
-            }
-            f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
+    #     with open(output_path, "a", encoding="utf-8") as f:
+    #         log_entry = {
+    #             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+    #             "question_id": i,
+    #             "prompt": sample[1],
+    #             "gt_ans": sample[2],
+    #             "output": sample[4],
+    #             "model_id": model_name,
+    #             "split_output": split_outputs["outputs"][i],
+    #             "output_token_use": split_outputs["output_tokens"][i] ,
+    #             "input_token_use": split_outputs["input_tokens"][i] ,
+    #         }
+    #         f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
     
-    data_processing(output_path)
+    # data_processing(output_path)

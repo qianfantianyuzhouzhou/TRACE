@@ -333,7 +333,7 @@ def expand(tree:CON_MCTS_Tree,args):
     expand_node = tree.curnode
     actions = get_action(expand_node,args)
     results = split_action(expand_node,actions,args)
-    
+           
 
 
 def recheck_action(tree:CON_MCTS_Tree,node:CON_MCTS_TreeNode,action,args):

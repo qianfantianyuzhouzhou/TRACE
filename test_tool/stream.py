@@ -1,27 +1,29 @@
 from openai import OpenAI
-
+import random
 def batched_stream_completion_cut_before_match(
     seqs: list[str],
-    match_limit: int = 3,
-    model: str = "/home/lijiakun25/models/Qwen3-8b",
+    args,
+    match_limit,
     base_url: str = "http://localhost:8000/v1",
     prompt: str = "Write about the future of artificial intelligence.",
-    check_every_n_tokens: int = 5
+    check_every_n_tokens: int = 5,
+    **kwargs
 ):
-    
+    model = args.model_name_or_path
+    num_of_models = args.num_of_models
+    ports = [8000 + i for i in range(num_of_models)]
+    urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
+    base_url = random.choice(urls)
+    client = OpenAI(api_key="EMPTY", base_url=base_url)
+
     full_output = ""
     token_buffer = []
     match_positions = []
-    client = OpenAI(
-    base_url="http://localhost:8000/v1",  # 你自己的 local API 地址
-    api_key="your-key"
-)
     response = client.completions.create(
         model=model,
         prompt=prompt,
-        temperature=0.7,
-        max_tokens=1000,
-        stream=True
+        stream=True,
+        **kwargs
     )
 
     max_seq_len = max((len(s) for s in seqs if s), default=1)
