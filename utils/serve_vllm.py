@@ -95,15 +95,6 @@ def chat_completion_request(
     model_id = args.model_name_or_path
     if isinstance(question, str):
         questions = [[{"role": "user", "content": question}]]
-    elif isinstance(question, list):
-        if len(question) > 0 and isinstance(question[0], dict) and "role" in question[0]:
-            # 已经是单条 chat messages
-            questions = [question]
-        else:
-            # 视为多条字符串，每条变成一组 messages
-            questions = [[{"role": "user", "content": q}] for q in question]
-    else:
-        raise TypeError("`question` must be str or list[str|messages].")
 
     # 温度与多采样逻辑保持一致
     if n_sampling > 1:
