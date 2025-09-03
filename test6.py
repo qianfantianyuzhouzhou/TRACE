@@ -434,7 +434,7 @@ if __name__ == "__main__":
                            {"role": "assistant", "content": split_request}]]
 
             split_outputs = chat_completion_request(split_input, tree_id=i,max_tokens=16384, temp=0.0, n_sampling=1, args=args)
-            split_output = split_outputs["texts"][0]
+            split_output = split_outputs["texts"][0][0]
             
             split_result = extract_json_objects(split_output)
             if len(stop_matches) >= 3:
