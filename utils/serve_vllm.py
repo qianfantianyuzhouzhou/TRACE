@@ -78,7 +78,6 @@ def chat_completion_request(
     question: Union[str, list],
     args,
     tree_id: int,
-    model_id: str = MODEL_NAME,
     stop_tokens: Optional[Union[str, list]] = None,
     n_sampling: int = 1,
     next_token: list[str] | None = ["Yes", "No"],
@@ -93,6 +92,7 @@ def chat_completion_request(
     - 与 completion_request 的返回结构保持一致
     """
     # ---- 1) 归一化 questions -> list[ messages:list[dict] ] ----
+    model_id = args.model_name_or_path
     if isinstance(question, str):
         questions = [[{"role": "user", "content": question}]]
     elif isinstance(question, list):
