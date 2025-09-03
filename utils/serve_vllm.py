@@ -95,7 +95,8 @@ def chat_completion_request(
     model_id = args.model_name_or_path
     if isinstance(question, str):
         questions = [[{"role": "user", "content": question}]]
-
+    else:
+        questions = question
     # 温度与多采样逻辑保持一致
     if n_sampling > 1:
         temp = max(temp, 0.9)
