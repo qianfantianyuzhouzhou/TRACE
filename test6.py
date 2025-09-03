@@ -418,6 +418,7 @@ if __name__ == "__main__":
     for i,sample in enumerate(samples):
         generate_list = []
         split_list = []
+        cnt = 0
         while True:
             output,stop_matches = batched_stream_completion_cut_before_match(seqs=stop_seqs,args=args,match_limit=3,prompt=sample[1],n=1,temperature=0.6,max_tokens=8192)
             if stop_matches and stop_matches[-1] == "</think>":
@@ -432,7 +433,7 @@ if __name__ == "__main__":
             split_input = [{"role": "user", "content": split_text},
                            {"role": "assistant", "content": split_request}]
 
-            split_outputs = chat_completion_request(split_input, max_tokens=16384, temp=0.0, n_sampling=1, args=args)
+            split_outputs = chat_completion_request(split_input, tree_id=i,max_tokens=16384, temp=0.0, n_sampling=1, args=args)
             split_output = split_outputs["outputs"][0]
             
             split_result = extract_json_objects(split_output)
@@ -457,10 +458,12 @@ if __name__ == "__main__":
                     "split_list": "\n".join(json.dumps(item, ensure_ascii=False) for item in split_list),
                 }
                 f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
-
+            cnt += 1
+            print(f"question {i} has finished step {cnt}.")
             if len(stop_matches) < 3:
                 break
-
+        print(f"Question {i} has finished")
+        
     # samples = [samples[i] + (outputs[i],) for i in range(len(samples))]
     # assert len(samples) == len(outputs)
 
