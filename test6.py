@@ -17,7 +17,7 @@ import multiprocessing
 from pathlib import Path
 import time
 import json
-from test_tool.test_tool import SPLIT_PROMPT_100_to_200,SPLIT_INPUT,SPLIT_PROMPT_SPLITED
+from test_tool.test_tool import SPLIT_PROMPT,SPLIT_INPUT,SPLIT_PROMPT_SPLITED
 from test_tool.test_extraction import data_processing
 import random
 import re
@@ -428,7 +428,7 @@ if __name__ == "__main__":
             split_finished = "\n".join(json.dumps(item, ensure_ascii=False) for item in split_list)
             split_generated_output = "".join(item for item in generate_list)
 
-            split_text = SPLIT_INPUT.format(question=sample[0],solution=split_generated_output)
+            split_text = SPLIT_PROMPT + SPLIT_INPUT.format(question=sample[0],solution=split_generated_output)
             split_request = SPLIT_PROMPT_SPLITED.format(splition=split_finished)
             split_input = [[{"role": "user", "content": split_text},
                            {"role": "assistant", "content": split_request}]]
