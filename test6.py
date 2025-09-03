@@ -321,7 +321,7 @@ def batched_stream_completion_cut_before_match(
                 last_scan_from = len(full_output)
                 
                 if len(match_positions) >= match_limit:
-                    # 保留内容到第 n-1 次匹配词的结束位置
+                    # 保留内容到第 n-1 次匹配词的开始位置
                     seq_to_cut, match_index = match_positions[match_limit - 1]
                     final_output = full_output[:match_index]  # 截断在最后一个匹配词前
                     return final_output, [s for s, _ in match_positions[:match_limit]]
@@ -410,7 +410,7 @@ if __name__ == "__main__":
     equal = 0
     run_time = time.strftime("%Y%m%d-%H%M%S", time.localtime())
 
-    stop_seqs = ["Wait","But","Let me think","<\\think>"]
+    stop_seqs = ["Wait","But","Let me think","</think>"]
 
     num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
     
@@ -420,7 +420,7 @@ if __name__ == "__main__":
         split_list = []
         while True:
             output,stop_matches = batched_stream_completion_cut_before_match(seqs=stop_seqs,args=args,match_limit=3,prompt=sample[1],n_sampling=1,temperature=0.6,max_tokens=8192)
-            if stop_matches[-1] == "<\\think>":
+            if stop_matches and stop_matches[-1] == "</think>":
                 output += stop_matches[-1]
             generate_list.append(output)
             
@@ -433,7 +433,7 @@ if __name__ == "__main__":
                            {"role": "assistant", "content": split_request}]
 
             split_outputs = chat_completion_request(split_input, max_tokens=16384, temp=0.0, n_sampling=1, args=args)
-            split_output = split_outputs["outputs"][i]
+            split_output = split_outputs["outputs"][0]
             
             split_result = extract_json_objects(split_output)
             if len(stop_matches) >= 3:
