@@ -20,6 +20,7 @@ import json
 from test_tool.test_tool import SPLIT_PROMPT,SPLIT_INPUT,SPLIT_PROMPT_SPLITED
 from test_tool.test_extraction import data_processing
 import random
+import Levenshtein
 import re
 
 class OpenAIAPIModels():
@@ -382,6 +383,13 @@ def extract_json_objects(text):
                 print(f"解析失败: {e}，内容为：{json_str[:50]}...")
         return result
 
+
+def test_similarity(a,b):
+    distance = Levenshtein.distance(a, b)
+    similarity = 1 - distance / max(len(a), len(b))  # 转成 0~1 相似度
+    print(f"相似度：{similarity:.2f}")
+
+
 def _run_with_kwargs(kwargs):
     # 注意：必须是顶层可导入函数，若改用进程池要可 picklable
     return completion_request(**kwargs)
@@ -441,6 +449,9 @@ if __name__ == "__main__":
             if len(stop_matches) >= 3:
                 split_result = split_result[:-1]
             split_list.extend(split_result)
+            
+            test_splition_similarity = "".join(item["content"] for item in split_list)
+            similarity = test_similarity(test_splition_similarity,split_generated_output)
 
 
             file_index = i % num_processes
@@ -457,6 +468,7 @@ if __name__ == "__main__":
                     "model_id": args.model_name_or_path,
                     "split_output": split_output,
                     "split_list": "\n".join(json.dumps(item, ensure_ascii=False) for item in split_list),
+                    "similarity": similarity
                 }
                 f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
             cnt += 1

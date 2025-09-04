@@ -62,5 +62,5 @@ Now substitute $ q(4) = 12 - b $ into $ p(x) $:\n\n$$\np(q(4)) = p(12 - b) = 2(1
 
 SPLIT_INPUT = "\nNow process the following new input:\nQuestion: {question}\nSolution: {solution}\n/no_think"
 
-SPLIT_PROMPT_SPLITED = "<think></think>\n{splition}"
+SPLIT_PROMPT_SPLITED = "{splition}/no_think"
 # 由来，进展，未来可做的点。
