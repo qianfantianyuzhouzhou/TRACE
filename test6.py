@@ -396,7 +396,7 @@ def _run_with_kwargs(kwargs):
 
 if __name__ == "__main__":
     examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/models/datasets/math500/test_debug.jsonl"})["test"]
-    examples = examples.select(range(100))
+    # examples = examples.select(range(100))
     api_model_name = "qwen-plus"
     data_name = "math"
     parser = argparse.ArgumentParser()
