@@ -369,12 +369,12 @@ def construct_prompt(question):
 
 def extract_json_objects(text):
         # 匹配 {"step": 数字, "content": "..."}，允许换行内容（非贪婪匹配）
-        pattern = r'\{"step":\s*\d+,\s*"content":\s*"(.*?)"\}'
+        pattern = r'\{"step":\s*(\d+),\s*"content":\s*"(.*?)"\}'
         matches = re.findall(pattern, text, flags=re.DOTALL)
 
         result = []
-        for i, content in enumerate(matches):
-            json_str = json.dumps({"step": i + 1, "content": content})
+        for step, content in enumerate(matches):
+            json_str = json.dumps({"step": int(step), "content": content})
             try:
                 obj = json.loads(json_str)
                 result.append(obj)
@@ -453,7 +453,7 @@ if __name__ == "__main__":
                     "question_id": i,
                     "prompt": sample[1],
                     "gt_ans": sample[2],
-                    "output": split_input,
+                    "output": split_generated_output,
                     "model_id": args.model_name_or_path,
                     "split_output": split_output,
                     "split_list": "\n".join(json.dumps(item, ensure_ascii=False) for item in split_list),
