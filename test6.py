@@ -407,6 +407,7 @@ if __name__ == "__main__":
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     args = parser.parse_args()
 
+    match_limit = 6
 
     samples = []
     for i,example in enumerate(tqdm(examples,total=len(examples),disable=False)):
@@ -429,7 +430,7 @@ if __name__ == "__main__":
         split_list = []
         cnt = 0
         while True:
-            output,stop_matches = batched_stream_completion_cut_before_match(seqs=stop_seqs,args=args,match_limit=3,prompt=sample[1],n=1,temperature=0.6,max_tokens=8192)
+            output,stop_matches = batched_stream_completion_cut_before_match(seqs=stop_seqs,args=args,match_limit=match_limit,prompt=sample[1],n=1,temperature=0.6,max_tokens=8192)
             if stop_matches and stop_matches[-1] == "</think>":
                 output += stop_matches[-1]
             generate_list.append(output)
@@ -446,14 +447,17 @@ if __name__ == "__main__":
             split_output = split_outputs["texts"][0][0]
             
             split_result = extract_json_objects(split_output)
-            if len(stop_matches) >= 3:
-                split_result = split_result[:-1]
-            split_list.extend(split_result)
-            
-            for item in split_list:
+            if len(stop_matches) >= match_limit:
+                split_result_cut = split_result[:-1]
+
+            for item in split_list + split_result:
                 print(f"type: {type(item['content'])}, value: {item['content']}")
-            test_splition_similarity = "".join(item["content"] for item in split_list)
+            test_splition_similarity = "".join(item["content"] for item in split_list + split_result)
             similarity = test_similarity(test_splition_similarity,split_generated_output)
+
+            split_list.extend(split_result_cut)
+
+            
 
 
             file_index = i % num_processes
@@ -475,7 +479,7 @@ if __name__ == "__main__":
                 f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
             cnt += 1
             print(f"question {i} has finished step {cnt}.")
-            if len(stop_matches) < 3:
+            if len(stop_matches) < match_limit:
                 break
         print(f"Question {i} has finished")
 
