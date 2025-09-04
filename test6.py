@@ -374,7 +374,7 @@ def extract_json_objects(text):
         matches = re.findall(pattern, text, flags=re.DOTALL)
 
         result = []
-        for step, content in enumerate(matches):
+        for step, content in matches:
             json_str = json.dumps({"step": int(step), "content": content})
             try:
                 obj = json.loads(json_str)
