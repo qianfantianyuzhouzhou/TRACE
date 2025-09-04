@@ -450,6 +450,8 @@ if __name__ == "__main__":
                 split_result = split_result[:-1]
             split_list.extend(split_result)
             
+            for item in split_list:
+                print(f"type: {type(item['content'])}, value: {item['content']}")
             test_splition_similarity = "".join(item["content"] for item in split_list)
             similarity = test_similarity(test_splition_similarity,split_generated_output)
 
