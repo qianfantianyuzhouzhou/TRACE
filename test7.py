@@ -451,10 +451,10 @@ if __name__ == "__main__":
         gen_prompt = sample[1]
         while True:
             
-            output,stop_matches = batched_stream_completion_cut_before_match(seqs=stop_seqs,args=args,match_limit=match_limit,prompt=gen_prompt,n=1,temperature=0.6,max_tokens=8192)
+            cut_resp,stop_matches = batched_stream_completion_cut_before_match(seqs=stop_seqs,args=args,match_limit=match_limit,prompt=gen_prompt,n=1,temperature=0.6,max_tokens=8192)
             if stop_matches and stop_matches[-1] == "</think>":
-                output += stop_matches[-1]
-            generate_list.append(output)
+                cut_resp += stop_matches[-1]
+            generate_list.append(cut_resp)
             
             generated_output = "".join(item for item in generate_list)
             gen_prompt = sample[1] + generated_output
@@ -462,11 +462,11 @@ if __name__ == "__main__":
 
             origin_prompt = sample[0] + "\nSolution:\n"
             test_text = origin_prompt
-            new_action = output
+            new_action = cut_resp
 
             test_text_input = test_text + new_action + "Can we now get the final answer? Answer with exactly one token: \"Yes\" or \"No\". Do not add any other text.\n/no_think"
             ask_request = [{"role": "user", "content": test_text_input}]
-            outputs = chat_completion_request(question=ask_request,args=args,tree_id=i,model_id=args.model_name_or_path,
+            chat_resp = chat_completion_request(question=ask_request,args=args,tree_id=i,model_id=args.model_name_or_path,
                                         need_get_next_token_prob=True,next_token=None,max_tokens=5,n_sampling=1) # ["Yes","No","yes","no"]
             # print(ask_request,"\n\n\n")
             # print(outputs["logits"])
@@ -474,23 +474,23 @@ if __name__ == "__main__":
             yes_prob = 0
             no_prob = 0
             max_n = 0
-            while(max_n < 5 and yes_prob + no_prob < 0.1):
-                output = outputs["logits"][0][max_n]
-                prob_map = {tok: p for tok, p in output.items()}
+            while(max_n < min(5,len(chat_resp["logits"][0])) and yes_prob + no_prob < 0.1):
+                yn_output = chat_resp["logits"][0][max_n]
+                prob_map = {tok: p for tok, p in yn_output.items()}
                 yes_prob = prob_map.get("yes", 0.0) + prob_map.get("Yes", 0.0)
                 no_prob  = prob_map.get("no", 0.0) + prob_map.get("No", 0.0)
                 max_n += 1
             print(f"yes prob = {yes_prob},no_prob = {no_prob}")
             if yes_prob > no_prob:
                 temp_prompt = test_text + new_action + "*** We can get the question's Final Answer: \\boxed"
-                outputs = completion_request(question=temp_prompt,args=args,tree_id=i,model_id=args.model_name_or_path,
+                comp_resp = completion_request(question=temp_prompt,args=args,tree_id=i,model_id=args.model_name_or_path,
                                         need_get_next_token_prob=True,stop_tokens=["\n","\n\n"],next_token=None,max_tokens=50,n_sampling=1)
-                print(outputs["texts"])
-                temp_action = "*** We can get the question's Final Answer: \\boxed" + outputs["texts"][0][0]
+                print(comp_resp["texts"])
+                temp_action = "*** We can get the question's Final Answer: \\boxed" + comp_resp["texts"][0][0]
                 new_prompt = test_text + new_action + "\n\n"
                 new_ans = extract_answer(temp_action,data_name=data_name)
-                confidence = certainty_from_choice(outputs["logits"][0])
-                is_equal = math_equal(new_ans,log_entry["gt_ans"])
+                confidence = certainty_from_choice(comp_resp["logits"][0])
+                is_equal = math_equal(new_ans,sample[2])
                 answer_list.append(new_ans)
                 confidence_list.append(confidence)
 
@@ -503,7 +503,7 @@ if __name__ == "__main__":
                     row = {
                             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
                             "tree_id": i,
-                            "gt_ans": log_entry["gt_ans"],
+                            "gt_ans": sample[2],
                             "actions_from_last_endnode": new_prompt,
                             "output": new_action,
                             "actions_from_root": generated_output,
