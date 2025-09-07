@@ -388,6 +388,7 @@ def test_similarity(a,b):
     distance = Levenshtein.distance(a, b)
     similarity = 1 - distance / max(len(a), len(b))  # 转成 0~1 相似度
     print(f"相似度：{similarity:.2f}")
+    return similarity
 
 
 def _run_with_kwargs(kwargs):
@@ -456,9 +457,6 @@ if __name__ == "__main__":
             similarity = test_similarity(test_splition_similarity,split_generated_output)
 
             split_list.extend(split_result_cut)
-
-            
-
 
             file_index = i % num_processes
             output_path = Path("llm_output") / f"{file_index}_{run_time}.jsonl"
