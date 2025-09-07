@@ -489,12 +489,12 @@ if __name__ == "__main__":
                 temp_prompt = test_text + new_action + "*** We can get the question's Final Answer: \\boxed"
                 comp_resp = completion_request(question=temp_prompt,args=args,tree_id=i,model_id=args.model_name_or_path,
                                         need_get_next_token_prob=True,stop_tokens=["\n","\n\n"],next_token=None,max_tokens=50,n_sampling=1)
-                print(comp_resp["texts"])
                 temp_action = "*** We can get the question's Final Answer: \\boxed" + comp_resp["texts"][0][0]
                 new_prompt = test_text + new_action + "\n\n"
                 new_ans = extract_answer(temp_action,data_name=data_name)
                 confidence = certainty_from_choice(comp_resp["logits"][0])
                 is_equal = math_equal(new_ans,sample[2])
+                print(f"the text is {comp_resp["texts"]}, confidence is {confidence},is_equal is {is_equal}, new_ans is {new_ans}, gt_ans is {sample[2]}")
                 answer_list.append(new_ans)
                 confidence_list.append(confidence)
 
