@@ -413,8 +413,8 @@ def certainty_from_choice(top_probs):
 
 
 if __name__ == "__main__":
-    examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/models/datasets/math500/test_debug.jsonl"})["test"]
-    # examples = examples.select(range(100))
+    examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/models/datasets/math500/test.jsonl"})["test"]
+    examples = examples.select(range(200))
     api_model_name = "qwen-plus"
     data_name = "math"
     parser = argparse.ArgumentParser()
