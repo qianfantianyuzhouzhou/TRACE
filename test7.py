@@ -533,9 +533,11 @@ if __name__ == "__main__":
                             "actions_from_root": generated_output,
                             "model_id": args.model_name_or_path,
                         }
+                    f.write(json.dumps(row, ensure_ascii=False) + "\n")
                 test_text += new_action
                 test_text += "\n\n"
-                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
 
             # file_index = i % num_processes
             # output_path = Path("llm_output") / f"{file_index}_{run_time}.jsonl"
