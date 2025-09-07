@@ -538,7 +538,7 @@ if __name__ == "__main__":
             #         "model_id": args.model_name_or_path,
             #     }
             #     f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
-            # cnt += 1
+            cnt += 1
             print(f"question {i} has finished step {cnt}.")
             if len(stop_matches) < match_limit:
                 break
