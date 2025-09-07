@@ -504,6 +504,7 @@ if __name__ == "__main__":
                             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
                             "tree_id": i,
                             "gt_ans": sample[2],
+                            "stop_matches": stop_matches,
                             "actions_from_last_endnode": new_prompt,
                             "output": new_action,
                             "actions_from_root": generated_output,
