@@ -463,7 +463,7 @@ if __name__ == "__main__":
             origin_prompt = sample[0] + "\nSolution:\n"
             test_text = origin_prompt
             new_action = output
-            
+
             test_text_input = test_text + new_action + "Can we now get the final answer? Answer with exactly one token: \"Yes\" or \"No\". Do not add any other text.\n/no_think"
             ask_request = [{"role": "user", "content": test_text_input}]
             outputs = chat_completion_request(question=ask_request,args=args,tree_id=i,model_id=args.model_name_or_path,
@@ -503,10 +503,10 @@ if __name__ == "__main__":
                     row = {
                             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
                             "tree_id": i,
-                            "cur_node": test_text,
-                            "output": new_action,
                             "gt_ans": log_entry["gt_ans"],
-                            "ans_out": temp_action,
+                            "actions_from_last_endnode": new_prompt,
+                            "output": new_action,
+                            "actions_from_root": generated_output,
                             "answer": new_ans,
                             "confidence": confidence,
                             "is_equal": is_equal,
@@ -525,20 +525,20 @@ if __name__ == "__main__":
                 test_text += "\n\n"
 
 
-            file_index = i % num_processes
-            output_path = Path("llm_output") / f"{file_index}_{run_time}.jsonl"
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(output_path, "a", encoding="utf-8") as f:
-                log_entry = {
-                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
-                    "question_id": i,
-                    "prompt": sample[1],
-                    "gt_ans": sample[2],
-                    "output": generated_output,
-                    "model_id": args.model_name_or_path,
-                }
-                f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
-            cnt += 1
+            # file_index = i % num_processes
+            # output_path = Path("llm_output") / f"{file_index}_{run_time}.jsonl"
+            # output_path.parent.mkdir(parents=True, exist_ok=True)
+            # with open(output_path, "a", encoding="utf-8") as f:
+            #     log_entry = {
+            #         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+            #         "question_id": i,
+            #         "prompt": sample[1],
+            #         "gt_ans": sample[2],
+            #         "output": generated_output,
+            #         "model_id": args.model_name_or_path,
+            #     }
+            #     f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
+            # cnt += 1
             print(f"question {i} has finished step {cnt}.")
             if len(stop_matches) < match_limit:
                 break
