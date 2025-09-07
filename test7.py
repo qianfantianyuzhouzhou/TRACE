@@ -425,7 +425,7 @@ if __name__ == "__main__":
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     args = parser.parse_args()
 
-    match_limit = 6
+    match_limit = 4
 
     samples = []
     for i,example in enumerate(tqdm(examples,total=len(examples),disable=False)):
@@ -449,6 +449,10 @@ if __name__ == "__main__":
         answer_list = []
         confidence_list = []
         gen_prompt = sample[1]
+        num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
+        file_index = i % num_processes
+        output_path = Path("llm_output") / f"{file_index}_{run_time}.jsonl"
+        output_path.parent.mkdir(parents=True, exist_ok=True)
         while True:
             
             cut_resp,stop_matches = batched_stream_completion_cut_before_match(seqs=stop_seqs,args=args,match_limit=match_limit,prompt=gen_prompt,n=1,temperature=0.6,max_tokens=8192)
@@ -494,10 +498,6 @@ if __name__ == "__main__":
                 answer_list.append(new_ans)
                 confidence_list.append(confidence)
 
-                num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
-                file_index = i % num_processes
-                output_path = Path("llm_output") / f"{file_index}_{run_time}.jsonl"
-                output_path.parent.mkdir(parents=True, exist_ok=True)
 
                 with open(output_path, "a", encoding="utf-8") as f:
                     row = {
@@ -522,9 +522,20 @@ if __name__ == "__main__":
                 print(f"question {i}, step {len(answer_list)} has finished.")
                 test_text = origin_prompt
             else:
+                with open(output_path, "a", encoding="utf-8") as f:
+                    row = {
+                            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+                            "tree_id": i,
+                            "gt_ans": sample[2],
+                            "stop_matches": stop_matches,
+                            "actions_from_last_endnode": test_text,
+                            "output": new_action,
+                            "actions_from_root": generated_output,
+                            "model_id": args.model_name_or_path,
+                        }
                 test_text += new_action
                 test_text += "\n\n"
-
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
             # file_index = i % num_processes
             # output_path = Path("llm_output") / f"{file_index}_{run_time}.jsonl"
