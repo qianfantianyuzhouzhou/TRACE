@@ -465,7 +465,7 @@ if __name__ == "__main__":
             new_action = cut_resp
 
             test_text_input = test_text + new_action + "Can we now get the final answer? Answer with exactly one token: \"Yes\" or \"No\". Do not add any other text.\n/no_think"
-            ask_request = [{"role": "user", "content": test_text_input}]
+            ask_request = [[{"role": "user", "content": test_text_input}]]
             chat_resp = chat_completion_request(question=ask_request,args=args,tree_id=i,
                                         need_get_next_token_prob=True,next_token=None,max_tokens=5,n_sampling=1) # ["Yes","No","yes","no"]
             # print(ask_request,"\n\n\n")
