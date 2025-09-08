@@ -65,6 +65,7 @@ if __name__ == "__main__":
     output_dir = Path("llm_output")
     data_path = "/home/lijiakun25/math-inference/llm_output/splition7_math500.jsonl"
 
+
     grouped_data = defaultdict(list)
     with open(data_path, 'r', encoding='utf-8') as f:
         for line in f:
