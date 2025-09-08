@@ -5,9 +5,10 @@ import matplotlib.pyplot as plt
 from scipy.stats import gaussian_kde
 from statistics import mean
 from pathlib import Path
-
+import os
 
 def confidence_statistics(grouped_data,output_dir):
+    os.makedirs(output_dir, exist_ok=True)
     true_confidences = []
     false_confidences = []
 
