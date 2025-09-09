@@ -179,13 +179,13 @@ if __name__ == "__main__":
         action_from_root_stop = construct_dict_prompt(best_step_dict,True)
         action_from_root_no_stop = construct_dict_prompt(best_step_dict,False)
 
-        outputs = completion_request(question=action_from_root_stop,args=args,tree_id=i,model_id=args.model_name_or_path,n_sampling=1)
+        outputs = completion_request(question=action_from_root_stop,args=args,tree_id=i,model_id=args.model_name_or_path,n_sampling=1,timeout_sec=100000)
         new_action_stop = outputs["texts"][0][0]
         new_ans_stop = extract_answer(new_action_stop,data_name=data_name)
         is_equal_stop = math_equal(new_ans_stop,sample[2])
         stop_token_usage += outputs["usage"].total_tokens
 
-        outputs = completion_request(question=action_from_root_no_stop,args=args,tree_id=i,model_id=args.model_name_or_path,n_sampling=1)
+        outputs = completion_request(question=action_from_root_no_stop,args=args,tree_id=i,model_id=args.model_name_or_path,n_sampling=1,timeout_sec=100000)
         new_action_no_stop = outputs["texts"][0][0]
         new_ans_no_stop = extract_answer(new_action_no_stop,data_name=data_name)
         is_equal_no_stop = math_equal(new_ans_no_stop,sample[2])
