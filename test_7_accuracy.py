@@ -170,7 +170,7 @@ if __name__ == "__main__":
     stop_token_usage = 0
     no_stop_token_usage = 0
 
-    for i, (sample,group) in enumerate(zip(samples,grouped_data.values())):
+    for i, (sample,group) in tqdm(enumerate(zip(samples, grouped_data.values())), total=len(samples), desc="Processing samples"):
         if group[0]["tree_id"] != i:
             raise ValueError("wrong id match.")
 
@@ -183,13 +183,13 @@ if __name__ == "__main__":
         new_action_stop = outputs["texts"][0][0]
         new_ans_stop = extract_answer(new_action_stop,data_name=data_name)
         is_equal_stop = math_equal(new_ans_stop,sample[2])
-        stop_token_usage += outputs["usage"]["total_tokens"]
+        stop_token_usage += outputs["usage"].total_tokens
 
         outputs = completion_request(question=action_from_root_no_stop,args=args,tree_id=i,model_id=args.model_name_or_path,n_sampling=1)
         new_action_no_stop = outputs["texts"][0][0]
         new_ans_no_stop = extract_answer(new_action_no_stop,data_name=data_name)
         is_equal_no_stop = math_equal(new_ans_no_stop,sample[2])
-        no_stop_token_usage += outputs["usage"]["total_tokens"]
+        no_stop_token_usage += outputs["usage"].total_tokens
         
         if is_equal_no_stop and is_equal_stop:
             both_true += 1
