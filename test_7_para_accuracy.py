@@ -152,7 +152,7 @@ def process_sample(i, sample, group, args, model_name, jsonl_path, data_name):
     # 带 stop token 的请求
     outputs = completion_request(
         question=action_from_root_stop, args=args, tree_id=i, model_id=model_name,
-        n_sampling=1, timeout_sec=100000
+        n_sampling=1, timeout_sec=100000,max_tokens=24000,
     )
     new_action_stop = outputs["texts"][0][0]
     new_ans_stop = extract_answer(new_action_stop, data_name=data_name)
@@ -162,7 +162,7 @@ def process_sample(i, sample, group, args, model_name, jsonl_path, data_name):
     # 不带 stop token 的请求
     outputs = completion_request(
         question=action_from_root_no_stop, args=args, tree_id=i, model_id=model_name,
-        n_sampling=1, timeout_sec=100000
+        n_sampling=1, timeout_sec=100000,max_tokens=24000,
     )
     new_action_no_stop = outputs["texts"][0][0]
     new_ans_no_stop = extract_answer(new_action_no_stop, data_name=data_name)
