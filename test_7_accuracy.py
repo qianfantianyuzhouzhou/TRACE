@@ -13,6 +13,8 @@ from utils.parse import parse_ground_truth,parse_question
 from utils.strip_string import extract_answer
 from utils.grader import math_equal
 from pathlib import Path
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import argparse
 
 
@@ -120,6 +122,92 @@ def construct_dict_prompt(step_dict:dict,end_think:bool):
         action_from_root = action_from_root + "</think>"
     return action_from_root
 
+def _run_with_kwargs(kwargs):
+    # 注意：必须是顶层可导入函数，若改用进程池要可 picklable
+    return completion_request(**kwargs)
+
+
+# 用于统计的全局变量
+stop_true_no_stop_false = 0
+stop_false_no_stop_true = 0
+both_true = 0
+both_false = 0
+stop_token_usage = 0
+no_stop_token_usage = 0
+
+# 处理每个任务的函数
+def process_sample(i, sample, group, args, model_name, jsonl_path, data_name):
+    global stop_true_no_stop_false, stop_false_no_stop_true, both_true, both_false
+    global stop_token_usage, no_stop_token_usage
+    
+    # 检查 tree_id 是否匹配
+    if group[0]["tree_id"] != i:
+        raise ValueError("wrong id match.")
+    
+    prompt = sample[1]
+    best_step_dict = find_best_confidence_from_group(group)
+    action_from_root_stop = construct_dict_prompt(best_step_dict, True)
+    action_from_root_no_stop = construct_dict_prompt(best_step_dict, False)
+
+    # 带 stop token 的请求
+    outputs = completion_request(
+        question=action_from_root_stop, args=args, tree_id=i, model_id=model_name,
+        n_sampling=1, timeout_sec=100000
+    )
+    new_action_stop = outputs["texts"][0][0]
+    new_ans_stop = extract_answer(new_action_stop, data_name=data_name)
+    is_equal_stop = math_equal(new_ans_stop, sample[2])
+    stop_token_usage += outputs["usage"].total_tokens
+
+    # 不带 stop token 的请求
+    outputs = completion_request(
+        question=action_from_root_no_stop, args=args, tree_id=i, model_id=model_name,
+        n_sampling=1, timeout_sec=100000
+    )
+    new_action_no_stop = outputs["texts"][0][0]
+    new_ans_no_stop = extract_answer(new_action_no_stop, data_name=data_name)
+    is_equal_no_stop = math_equal(new_ans_no_stop, sample[2])
+    no_stop_token_usage += outputs["usage"].total_tokens
+    
+    # 统计
+    if is_equal_no_stop and is_equal_stop:
+        both_true += 1
+    elif not is_equal_no_stop and is_equal_stop:
+        stop_true_no_stop_false += 1
+    elif is_equal_no_stop and not is_equal_stop:
+        stop_false_no_stop_true += 1
+    elif not is_equal_no_stop and not is_equal_stop:
+        both_false += 1
+
+    # 写入文件
+    dump_dict = {
+        "tree_id": i,
+        "stop_true_no_stop_false": stop_true_no_stop_false,
+        "stop_false_no_stop_true": stop_false_no_stop_true,
+        "both_true": both_true,
+        "both_false": both_false,
+        "stop_token_usage": stop_token_usage,
+        "no_stop_token_usage": no_stop_token_usage
+    }
+
+    # 在每个线程中写入文件
+    with threading.Lock():
+        with open(jsonl_path, "a", encoding="utf-8") as f:
+            json.dump(dump_dict, f, ensure_ascii=False)
+            f.write("\n")
+    
+    print(dump_dict)
+
+def run_in_parallel(samples, grouped_data, args, model_name, jsonl_path, data_name):
+    # 线程池执行每个样本任务
+    task_params = [
+        (i, sample, group, args, model_name, jsonl_path, data_name)
+        for i, (sample, group) in enumerate(zip(samples, grouped_data.values()))
+    ]
+
+    with ThreadPoolExecutor(max_workers=args.max_generate_workers * args.num_of_models) as executor:
+        list(tqdm(executor.map(lambda p: process_sample(*p), task_params), total=len(samples), desc="Processing samples"))
+
 if __name__ == "__main__":
 
     output_dir = "llm_output"
@@ -160,57 +248,93 @@ if __name__ == "__main__":
         print(f"Tree ID: {tree_id}, 共 {len(items)} 条记录")
         for i, item in enumerate(items):
             print(f"  第{i+1}条：{item['output'][:50]}...")  # 打印前50个字符预览
-    
+
+    run_in_parallel(samples, grouped_data, args, args.model_name_or_path, jsonl_path, data_name)
+
     # confidence_statistics(grouped_data,output_dir)
 
-    stop_true_no_stop_false = 0
-    stop_false_no_stop_true = 0
-    both_true = 0
-    both_false = 0
-    stop_token_usage = 0
-    no_stop_token_usage = 0
+    # stop_true_no_stop_false = 0
+    # stop_false_no_stop_true = 0
+    # both_true = 0
+    # both_false = 0
+    # stop_token_usage = 0
+    # no_stop_token_usage = 0
 
-    for i, (sample,group) in tqdm(enumerate(zip(samples, grouped_data.values())), total=len(samples), desc="Processing samples"):
-        if group[0]["tree_id"] != i:
-            raise ValueError("wrong id match.")
-
-        prompt = sample[1]
-        best_step_dict = find_best_confidence_from_group(group)
-        action_from_root_stop = construct_dict_prompt(best_step_dict,True)
-        action_from_root_no_stop = construct_dict_prompt(best_step_dict,False)
-
-        outputs = completion_request(question=action_from_root_stop,args=args,tree_id=i,model_id=args.model_name_or_path,n_sampling=1,timeout_sec=100000)
-        new_action_stop = outputs["texts"][0][0]
-        new_ans_stop = extract_answer(new_action_stop,data_name=data_name)
-        is_equal_stop = math_equal(new_ans_stop,sample[2])
-        stop_token_usage += outputs["usage"].total_tokens
-
-        outputs = completion_request(question=action_from_root_no_stop,args=args,tree_id=i,model_id=args.model_name_or_path,n_sampling=1,timeout_sec=100000)
-        new_action_no_stop = outputs["texts"][0][0]
-        new_ans_no_stop = extract_answer(new_action_no_stop,data_name=data_name)
-        is_equal_no_stop = math_equal(new_ans_no_stop,sample[2])
-        no_stop_token_usage += outputs["usage"].total_tokens
+    # task_params = []
+    # for i, (sample,group) in tqdm(enumerate(zip(samples, grouped_data.values())), total=len(samples), desc="Processing samples"):
+    #     if group[0]["tree_id"] != i:
+    #         raise ValueError("wrong id match.")
+    #     prompt = sample[1]
+    #     best_step_dict = find_best_confidence_from_group(group)
+    #     action_from_root_stop = construct_dict_prompt(best_step_dict,True)
+    #     action_from_root_no_stop = construct_dict_prompt(best_step_dict,False)
         
-        if is_equal_no_stop and is_equal_stop:
-            both_true += 1
-        elif not is_equal_no_stop and is_equal_stop:
-            stop_true_no_stop_false += 1
-        elif is_equal_no_stop and not is_equal_stop:
-            stop_false_no_stop_true += 1
-        elif not is_equal_no_stop and not is_equal_stop:
-            both_false += 1
+
+    #     stop_task_param = dict(
+    #         question=action_from_root_stop,
+    #         args=args,
+    #         tree_id=i,
+    #         model_id=args.model_name_or_path,
+    #         n_sampling=1,
+    #         timeout_sec=100000,
+    #         # 其余参数不写就走默认值；需要时在这里加
+    #         # use_chat=False, stop_tokens=None, next_token=["Yes","No"], ...
+    #     )
+    #     no_stop_task_param = dict(
+    #         question=action_from_root_no_stop,
+    #         args=args,
+    #         tree_id=i,
+    #         model_id=args.model_name_or_path,
+    #         n_sampling=1,
+    #         timeout_sec=100000,
+    #         # 其余参数不写就走默认值；需要时在这里加
+    #         # use_chat=False, stop_tokens=None, next_token=["Yes","No"], ...
+    #     )
+    #     task_params.append(stop_task_param)
+    #     task_params.append(no_stop_task_param)
+
+
+    # for i, (sample,group) in tqdm(enumerate(zip(samples, grouped_data.values())), total=len(samples), desc="Processing samples"):
+    #     if group[0]["tree_id"] != i:
+    #         raise ValueError("wrong id match.")
+
+    #     prompt = sample[1]
+    #     best_step_dict = find_best_confidence_from_group(group)
+    #     action_from_root_stop = construct_dict_prompt(best_step_dict,True)
+    #     action_from_root_no_stop = construct_dict_prompt(best_step_dict,False)
+
+    #     outputs = completion_request(question=action_from_root_stop,args=args,tree_id=i,model_id=args.model_name_or_path,n_sampling=1,timeout_sec=100000)
+    #     new_action_stop = outputs["texts"][0][0]
+    #     new_ans_stop = extract_answer(new_action_stop,data_name=data_name)
+    #     is_equal_stop = math_equal(new_ans_stop,sample[2])
+    #     stop_token_usage += outputs["usage"].total_tokens
+
+    #     outputs = completion_request(question=action_from_root_no_stop,args=args,tree_id=i,model_id=args.model_name_or_path,n_sampling=1,timeout_sec=100000)
+    #     new_action_no_stop = outputs["texts"][0][0]
+    #     new_ans_no_stop = extract_answer(new_action_no_stop,data_name=data_name)
+    #     is_equal_no_stop = math_equal(new_ans_no_stop,sample[2])
+    #     no_stop_token_usage += outputs["usage"].total_tokens
         
-        dump_dict = {
-                "tree_id": i,
-                "stop_true_no_stop_false": stop_true_no_stop_false,
-                "stop_false_no_stop_true": stop_false_no_stop_true,
-                "both_true": both_true,
-                "both_false": both_false,
-                "stop_token_usage": stop_token_usage,
-                "no_stop_token_usage": no_stop_token_usage
-            }
-        with open(jsonl_path, "a", encoding="utf-8") as f:
-            json.dump(dump_dict, f, ensure_ascii=False)
-            f.write("\n")
-        print(dump_dict)
+    #     if is_equal_no_stop and is_equal_stop:
+    #         both_true += 1
+    #     elif not is_equal_no_stop and is_equal_stop:
+    #         stop_true_no_stop_false += 1
+    #     elif is_equal_no_stop and not is_equal_stop:
+    #         stop_false_no_stop_true += 1
+    #     elif not is_equal_no_stop and not is_equal_stop:
+    #         both_false += 1
+        
+    #     dump_dict = {
+    #             "tree_id": i,
+    #             "stop_true_no_stop_false": stop_true_no_stop_false,
+    #             "stop_false_no_stop_true": stop_false_no_stop_true,
+    #             "both_true": both_true,
+    #             "both_false": both_false,
+    #             "stop_token_usage": stop_token_usage,
+    #             "no_stop_token_usage": no_stop_token_usage
+    #         }
+    #     with open(jsonl_path, "a", encoding="utf-8") as f:
+    #         json.dump(dump_dict, f, ensure_ascii=False)
+    #         f.write("\n")
+    #     print(dump_dict)
         
