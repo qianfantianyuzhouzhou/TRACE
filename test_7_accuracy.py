@@ -161,7 +161,7 @@ if __name__ == "__main__":
         for i, item in enumerate(items):
             print(f"  第{i+1}条：{item['output'][:50]}...")  # 打印前50个字符预览
     
-    confidence_statistics(grouped_data,output_dir)
+    # confidence_statistics(grouped_data,output_dir)
 
     stop_true_no_stop_false = 0
     stop_false_no_stop_true = 0
