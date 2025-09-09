@@ -437,7 +437,7 @@ def completion_request(
                     [c.text.strip() for c in resp.choices]
                 )
             
-            usage = resp.usage.completion_tokens
+            usage = resp.usage
     
     if args.debug and tree_id != -1:
         num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
