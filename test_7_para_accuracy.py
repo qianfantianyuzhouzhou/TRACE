@@ -250,6 +250,19 @@ if __name__ == "__main__":
             print(f"  第{i+1}条：{item['output'][:50]}...")  # 打印前50个字符预览
 
     run_in_parallel(samples, grouped_data, args, args.model_name_or_path, jsonl_path, data_name)
+    dump_dict = {
+            "tree_id": i,
+            "stop_true_no_stop_false": stop_true_no_stop_false,
+            "stop_false_no_stop_true": stop_false_no_stop_true,
+            "both_true": both_true,
+            "both_false": both_false,
+            "stop_token_usage": stop_token_usage,
+            "no_stop_token_usage": no_stop_token_usage
+        }
+    with open(jsonl_path, "a", encoding="utf-8") as f:
+        json.dump(dump_dict, f, ensure_ascii=False)
+        f.write("\n")
+    print(dump_dict)
 
     # confidence_statistics(grouped_data,output_dir)
 
