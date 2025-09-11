@@ -38,6 +38,7 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--model_enable_thinking", type=str2bool, default=True)
 
     parser.add_argument("--save_equal_judge", default=False, type=str2bool)
+    parser.add_argument("--batch_size", default=50, type=int)
 
     args = parser.parse_args(argv)
     model_args = {
@@ -114,25 +115,36 @@ def main(llm, tokenizer, data_name, args):
         current_prompts = remain_prompts
         if len(current_prompts) == 0:
             break
+
         prompts = [item[1] for item in current_prompts]
-        outputs = llm.generate(
-            prompts,
-            SamplingParams(
-                temperature = args.temperature,
-                top_p=args.top_p,
-                max_tokens=args.max_tokens_per_call,
-                n=1,
-                stop=stop_words,
-                stop_token_ids=(
-                    [151645, 151643]
-                    if "qwen2" in args.model_name_or_path.lower()
-                    else None
-                ),
+        outputs = []
+        batch_size = args.batch_size
+        for i in range(0, len(prompts), batch_size):
+            batch_prompts = prompts[i:i + batch_size]
+
+            batch_outputs = llm.generate(
+                batch_prompts,
+                SamplingParams(
+                    temperature=args.temperature,
+                    top_p=args.top_p,
+                    max_tokens=args.max_tokens_per_call,
+                    n=1,
+                    stop=stop_words,
+                    stop_token_ids=(
+                        [151645, 151643]
+                        if "qwen2" in args.model_name_or_path.lower()
+                        else None
+                    ),
+                )
             )
-        )
+
+            outputs.extend(batch_outputs)
+
+            
         outputs = sorted(
             outputs, key=lambda x: int(x.request_id)
         )  # sort outputs by request_id
+
 
         input_tokens = [len(r.prompt_token_ids) for r in outputs]
         output_tokens = [len(r.outputs[0].token_ids) for r in outputs]
