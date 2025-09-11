@@ -309,6 +309,7 @@ def evaluate(data_name, prompt_type, args,samples:list=None,file_path:str=None,m
                 scores = sample["score"]
                 for pred, is_equal in zip(preds, scores):
                     json_line = {
+                        "idx": sample["idx"],
                         "predict_ans": pred,
                         "ground_truth": gt,
                         "is_equal": is_equal,
