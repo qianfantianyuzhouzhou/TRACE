@@ -81,6 +81,7 @@ def main(llm, tokenizer, data_name, args):
     else:
         executor = PythonExecutor(get_answer_from_stdout=True)
     samples = []
+    examples = examples.select(range(300))
     for i, example in enumerate(tqdm(examples,total=len(examples),disable=False)):
         question = parse_question(example,data_name)
         gt_cot, gt_ans = parse_ground_truth(example, data_name)
