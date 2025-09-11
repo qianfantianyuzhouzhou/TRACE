@@ -140,7 +140,7 @@ def main(llm, tokenizer, data_name, args):
 
             outputs.extend(batch_outputs)
 
-            
+
         outputs = sorted(
             outputs, key=lambda x: int(x.request_id)
         )  # sort outputs by request_id
@@ -311,7 +311,8 @@ def evaluate(data_name, prompt_type, args,samples:list=None,file_path:str=None,m
     mean_score = list(np.round(col_means * 100, decimals=1))
 
     if args.save_equal_judge:
-        save_equal_path = Path("llm_output") / f"{data_name}/{args.model_name_or_path}/{args.data_name}"
+        model_name = args.model_name_or_path.strip("/").split("/")[-1]
+        save_equal_path = Path("llm_output") / f"{data_name}/{model_name}"
         os.makedirs(save_equal_path,exist_ok=True)
         save_file = save_equal_path / "equal_judge.jsonl"
         with open(save_file, "w", encoding="utf-8") as fout:

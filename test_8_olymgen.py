@@ -187,6 +187,7 @@ if __name__ == "__main__":
     api_model_name = "qwen-plus"
     data_name = args.data_name
     match_limit = 5
+    model_name = args.model_name_or_path.strip("/").split("/")[-1]
 
     samples = []
     for i,example in enumerate(tqdm(examples,total=len(examples),disable=False)):
@@ -212,7 +213,7 @@ if __name__ == "__main__":
         gen_prompt = sample[1]
         num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
         file_index = i % num_processes
-        output_path = Path("llm_output") / f"{data_name}/{args.model_name_or_path}"
+        output_path = Path("llm_output") / f"{data_name}/{model_name}"
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_file = output_path / "split_steps.jsonl"
         while True:
