@@ -1,5 +1,6 @@
 from .strip_string import strip_string,extract_answer
 from .trajectory import extract_program_output,extract_program
+import re
 
 def parse_question(example, data_name):
     if data_name == "math":
@@ -8,6 +9,11 @@ def parse_question(example, data_name):
                 question = example[key]
                 break
     elif data_name in ["aime24", "aime25"]:
+        for key in ["question", "problem", "Question", "Problem"]:
+            if key in example:
+                question = example[key]
+                break
+    elif data_name.startswith("olympiadbench"):
         for key in ["question", "problem", "Question", "Problem"]:
             if key in example:
                 question = example[key]
@@ -23,7 +29,19 @@ def parse_ground_truth(example, data_name):
         gt_answer = example["Answer"]       
     elif data_name in ["aime25"]:
         gt_cot = ""
-        gt_answer = example["answer"]         
+        gt_answer = example["answer"]
+    elif data_name.startswith("olympiadbench"):
+        answer_list = example["final_answer"]
+        ans = answer_list[0]  # 只取第一个元素
+        # 清除 $, ", \，替换 \times
+        ans = ans.replace("$", "").replace('"', "").replace("\\", "")
+        ans = ans.replace("times", "×")
+
+        # 标准化逗号和空格
+        ans = re.sub(r"\s*,\s*", ", ", ans)
+        gt_answer = ans.strip()
+        gt_cot = example["solution"][0]
+
     return gt_cot,gt_answer
 
 STRIP_EXCEPTIONS = ["carp_en", "minerva_math"]

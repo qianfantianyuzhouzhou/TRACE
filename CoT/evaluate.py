@@ -16,6 +16,7 @@ from utils.python_executor import PythonExecutor
 from tqdm import tqdm
 import time
 import json
+from pathlib import Path
 
 OUTPUT_DIR = "./output/"
 def parse_args(argv: list[str] | None = None):
@@ -27,7 +28,7 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--num_shots",  default=2,type=int)
     parser.add_argument("--prompt_type",  default="cot",type=str)
     parser.add_argument("--n_sampling", default=1, type=int)
-    parser.add_argument("--temperature", default=0, type=float)
+    parser.add_argument("--temperature", default=0.6, type=float)
     parser.add_argument("--top_p", default=1, type=float)
     parser.add_argument("--dtype", default="bf16", type=str)
     parser.add_argument("--max_tokens_per_call", default=2048, type=int)
@@ -35,7 +36,9 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--save_output_number",type=int,default=0)
 
     parser.add_argument("--model_enable_thinking", type=str2bool, default=True)
-    
+
+    parser.add_argument("--save_equal_judge", default=False, type=str2bool)
+
     args = parser.parse_args(argv)
     model_args = {
         "enable_thinking": args.model_enable_thinking,
@@ -256,7 +259,8 @@ def evaluate(data_name, prompt_type, args,samples:list=None,file_path:str=None,m
     for sample in samples:
         sample['gt_cot'], sample['gt'] = parse_ground_truth(sample,data_name)
     params = [(idx, pred, sample['gt']) for idx, sample in enumerate(samples) for pred in sample['pred']]
-    
+
+
     scores =  []
     timeout_cnt = 0
     timeout_length = 3
@@ -292,6 +296,26 @@ def evaluate(data_name, prompt_type, args,samples:list=None,file_path:str=None,m
             score_mat[i] = s + [s[-1]] * (max_len - len(s))
     col_means= np.array(score_mat).mean(axis=0)
     mean_score = list(np.round(col_means * 100, decimals=1))
+
+    if args.save_equal_judge:
+        save_equal_path = Path("llm_output") / f"{data_name}/{args.model_name_or_path}/{args.data_name}"
+        os.makedirs(save_equal_path,exist_ok=True)
+        save_file = save_equal_path / "equal_judge.jsonl"
+        with open(save_file, "w", encoding="utf-8") as fout:
+            for sample in samples:
+                gt = sample["gt"]
+                preds = sample["pred"]
+                scores = sample["score"]
+                for pred, is_equal in zip(preds, scores):
+                    json_line = {
+                        "predict_ans": pred,
+                        "ground_truth": gt,
+                        "is_equal": is_equal,
+                    }
+                    fout.write(json.dumps(json_line, ensure_ascii=False) + "\n")
+        print(f"[Saved equal judgments to] {save_file}")
+
+
     result_json = {
         "num_samples": len(samples),
         "num_scores": len(scores),

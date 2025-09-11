@@ -476,6 +476,8 @@ def get_examples():
 EXAMPLES = get_examples()
 
 def load_prompt(data_name, num_shots):
+    if data_name.startswith("olympiadbench"):
+        data_name = "olympiad"
     if not num_shots:
         return []
     return EXAMPLES[data_name][:num_shots]
