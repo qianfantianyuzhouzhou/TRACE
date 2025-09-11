@@ -2,7 +2,7 @@ set -ex
 
 PROMPT_TYPE="qwen3-math-cot"
 MODEL_NAME_OR_PATH="/home/lijiakun25/models/Qwen3-8b"
-DATA_DIR= "/home/lijiakun25/models/datasets/OlympiadBench_OE_TO"
+DATA_DIR="/home/lijiakun25/models/datasets/OlympiadBench_OE_TO"
 
 export CUDA_VISIBLE_DEVICES="0,1"
 export VLLM_FLASH_ATTN_DISABLE=1
