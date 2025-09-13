@@ -133,9 +133,9 @@ if __name__ == "__main__":
                 "predict_ans": sample[2],
                 "ground_truth": sample[3],
                 "math_verify_is_equal": sample[4],      # 来自数据集的金标签（若有）
-                "llm_judge": sample[5],                       # 我们根据 Yes/No 概率给出的判断
-                "yes_prob": sample[6],
-                "no_prob": sample[7],
+                "llm_judge": sample[6],                       # 我们根据 Yes/No 概率给出的判断
+                "yes_prob": sample[7],
+                "no_prob": sample[8],
                 "prompt": sample[1],              # 记录完整 prompt，便于复现
             }
             f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
