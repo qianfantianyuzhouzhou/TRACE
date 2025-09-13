@@ -37,8 +37,6 @@ No
 REQUEST_INPUT = "\nNow process the following new input:\npredict_ans: {predict_ans}\\ground_truth: {ground_truth}\n/no_think"
 
 
-
-
 def _run_with_kwargs(kwargs):
     # 注意：必须是顶层可导入函数，若改用进程池要可 picklable
     return chat_completion_request(**kwargs)
