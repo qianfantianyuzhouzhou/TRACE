@@ -64,3 +64,4 @@ SPLIT_INPUT = "\nNow process the following new input:\nQuestion: {question}\nSol
 
 SPLIT_PROMPT_SPLITED = "{splition}/no_think"
 # 由来，进展，未来可做的点。
+
