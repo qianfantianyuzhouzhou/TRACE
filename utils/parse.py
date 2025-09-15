@@ -34,7 +34,7 @@ def parse_ground_truth(example, data_name):
         answer_list = example["final_answer"]
         ans = answer_list[0]  # 只取第一个元素
         # 清除 $, ", \，替换 \times
-        ans = ans.replace("$", "").replace('"', "").replace("\\", "")
+        ans = ans.replace("$", "").replace('"', "")
         ans = ans.replace("times", "×")
 
         # 标准化逗号和空格
