@@ -13,6 +13,7 @@ from utils.parse import parse_ground_truth,parse_question
 from utils.strip_string import extract_answer
 from utils.grader import math_equal
 from utils.data_loader import load_data
+from test_8_accuracy import llm_judge_once
 import argparse
 import multiprocessing
 from pathlib import Path
@@ -257,7 +258,13 @@ if __name__ == "__main__":
                 new_ans = extract_answer(temp_action,data_name=data_name)
                 confidence = certainty_from_choice(comp_resp["logits"][0])
                 is_equal = math_equal(new_ans,sample[2])
+                
                 print(f"the text is {comp_resp["texts"]}, confidence is {confidence},is_equal is {is_equal}, new_ans is {new_ans}, gt_ans is {sample[2]}")
+                
+                if not is_equal:
+                    llm_judge_euqal = llm_judge_once(predict_ans=new_ans,ground_truth=sample[2],args=args,tree_id=i)
+                else:
+                    llm_judge_equal = True
                 answer_list.append(new_ans)
                 confidence_list.append(confidence)
 
@@ -275,7 +282,7 @@ if __name__ == "__main__":
                             "answer": new_ans,
                             "confidence": confidence,
                             "is_equal": is_equal,
-                            "":
+                            "llm_judge_equal": llm_judge_equal,
                             "model_id": args.model_name_or_path,
                             "pre_step_answer": answer_list,
                             "pre_step_confidence": confidence_list,
