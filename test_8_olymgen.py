@@ -253,7 +253,7 @@ if __name__ == "__main__":
             if yes_prob > no_prob:
                 temp_prompt = test_text + new_action + "*** We can get the question's Final Answer: \\boxed"
                 comp_resp = completion_request(question=temp_prompt,args=args,tree_id=i,model_id=args.model_name_or_path,
-                                        need_get_next_token_prob=True,stop_tokens=["\n","\n\n"],next_token=None,max_tokens=10,n_sampling=1)
+                                        need_get_next_token_prob=True,stop_tokens=["\n","\n\n"],next_token=None,max_tokens=20,n_sampling=1)
                 temp_action = "*** We can get the question's Final Answer: \\boxed" + comp_resp["texts"][0][0]
                 new_prompt = test_text + new_action + "\n\n"
                 new_ans = extract_answer(temp_action,data_name=data_name)
