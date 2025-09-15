@@ -11,6 +11,64 @@ import time
 import json
 
 
+from collections import defaultdict
+
+# 统计四种情况 + 记录 Error
+def caculate_dict(samples):
+    conf = defaultdict(int)
+    error_count = 0
+    total_count = 0
+
+    def to_bool(x):
+        # 兼容 True/False、"True"/"False"、1/0 等
+        if isinstance(x, bool):
+            return x
+        if isinstance(x, (int, float)):
+            return bool(x)
+        if isinstance(x, str):
+            xs = x.strip().lower()
+            if xs in {"true", "yes", "1"}:
+                return True
+            if xs in {"false", "no", "0"}:
+                return False
+        return None  # 无法解析
+
+    for sample in samples:
+        # sample 结构：(..., math_verify_is_equal, ..., llm_judge, yes_prob, no_prob)
+        gt = sample[4]                 # math_verify_is_equal
+        pred = sample[6]               # llm_judge: "True"/"False"/"Error"
+        gt_bool = to_bool(gt)
+
+        if pred == "Error":
+            error_count += 1
+            continue
+
+        pred_bool = to_bool(pred)
+        if gt_bool is None or pred_bool is None:
+            # 解析异常就归为 error
+            error_count += 1
+            continue
+
+        total_count += 1
+        if gt_bool and pred_bool:
+            conf["TP"] += 1  # 真实 True，判断 True
+        elif (not gt_bool) and (not pred_bool):
+            conf["TN"] += 1  # 真实 False，判断 False
+        elif (not gt_bool) and pred_bool:
+            conf["FP"] += 1  # 真实 False，判断 True
+        elif gt_bool and (not pred_bool):
+            conf["FN"] += 1  # 真实 True，判断 False
+
+    # 打印结果
+    TP, TN, FP, FN = conf["TP"], conf["TN"], conf["FP"], conf["FN"]
+    print("---- Confusion Matrix (llm_judge vs. math_verify_is_equal) ----")
+    print(f"TP (gt=True,  pred=True) : {TP}")
+    print(f"TN (gt=False, pred=False): {TN}")
+    print(f"FP (gt=False, pred=True) : {FP}")
+    print(f"FN (gt=True,  pred=False): {FN}")
+    print(f"Errors (pred=Error or parse fail): {error_count}")
+    print(f"Evaluated (excluding errors): {total_count}")
+
 REQUEST = '''
 You are given two answers: predict_ans and ground_truth.
 Both are math expressions written in LaTeX or plain text.
@@ -60,6 +118,7 @@ if __name__ == "__main__":
 
 
     samples = []
+    
     for i,example in enumerate(tqdm(examples,total=len(examples),disable=False)):
         predict_ans = example["predict_ans"]
         ground_truth = example["ground_truth"]
@@ -132,7 +191,7 @@ if __name__ == "__main__":
                 "idx": sample[0],
                 "predict_ans": sample[2],
                 "ground_truth": sample[3],
-                "math_verify_is_equal": sample[4],      # 来自数据集的金标签（若有）
+                "math_verify_is_equal": sample[4],
                 "llm_judge": sample[6],                       # 我们根据 Yes/No 概率给出的判断
                 "yes_prob": sample[7],
                 "no_prob": sample[8],
