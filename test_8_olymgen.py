@@ -188,7 +188,7 @@ if __name__ == "__main__":
     examples = examples.select(range(12))
     api_model_name = "qwen-plus"
     data_name = args.data_name
-    match_limit = 9
+    match_limit = 17
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
 
     samples = []
