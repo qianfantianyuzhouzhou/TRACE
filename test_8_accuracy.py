@@ -10,12 +10,19 @@ from pathlib import Path
 import time
 import json
 from collections import defaultdict
+from test_tool.olympiad_judge import AutoScoringJudge
 
-# 统计四种情况 + 记录 Error
+from collections import defaultdict
+
 def caculate_dict(samples):
-    conf = defaultdict(int)
-    error_count = 0
-    total_count = 0
+    """
+    统计：
+      1) llm_judge 相对 math_verify_is_equal 的四格 + 预测 True/False 数量
+      2) auto_judge_result 相对 math_verify_is_equal 的四格 + 预测 True/False 数量
+    说明：
+      - 仅当参考值(ref=math_verify_is_equal)与预测值能解析为布尔时计入四格；
+      - 解析失败或预测为 "Error" 等情况记为 跳过/错误，不计入四格与 True/False 总数。
+    """
 
     def to_bool(x):
         # 兼容 True/False、"True"/"False"、1/0 等
@@ -29,43 +36,97 @@ def caculate_dict(samples):
                 return True
             if xs in {"false", "no", "0"}:
                 return False
+            if xs in {"error", "nan", "none", ""}:
+                return None
         return None  # 无法解析
 
+    def extract_pred(val):
+        """
+        从 llm_judge/auto_judge_result 中抽取布尔预测：
+          - 支持字符串/布尔/数值
+          - 若是字典，优先读取 is_equal/equal/result/pred/prediction
+        """
+        if isinstance(val, dict):
+            for key in ("is_equal", "equal", "result", "pred", "prediction"):
+                if key in val:
+                    val = val[key]
+                    break
+        return to_bool(val)
+
+    # 四格计数器（各方法各一套）
+    cells_llm = defaultdict(int)   # 键：'ref=True & pred=True' 等
+    cells_auto = defaultdict(int)
+
+    # 预测为 True/False 的数量
+    totals_llm = {"True": 0, "False": 0}
+    totals_auto = {"True": 0, "False": 0}
+
+    # 跳过/错误计数
+    err_llm = 0
+    err_auto = 0
+
     for sample in samples:
-        # sample 结构：(..., math_verify_is_equal, ..., llm_judge, yes_prob, no_prob)
-        math_verify_is_equal = sample[4]                 # math_verify_is_equal
-        pred = sample[6]               # llm_judge: "True"/"False"/"Error"
-        math_verify_is_equal = to_bool(math_verify_is_equal)
-
-        if pred == "Error":
-            error_count += 1
+        # 保护：索引长度不足时跳过
+        if len(sample) < 10:
             continue
 
-        llm_judge = to_bool(pred)
-        if math_verify_is_equal is None or llm_judge is None:
-            # 解析异常就归为 error
-            error_count += 1
+        ref = to_bool(sample[4])                         # math_verify_is_equal
+        llm = extract_pred(sample[6] if len(sample) > 6 else None)    # llm_judge
+        auto = extract_pred(sample[9] if len(sample) > 9 else None)   # auto_judge_result
+
+        # 参考值无法解析，则这条样本对两侧都无法计入四格
+        if ref is None:
             continue
 
-        total_count += 1
-        if math_verify_is_equal and llm_judge:
-            conf["TP"] += 1  # 真实 True，判断 True
-        elif (not math_verify_is_equal) and (not llm_judge):
-            conf["TN"] += 1  # 真实 False，判断 False
-        elif (not math_verify_is_equal) and llm_judge:
-            conf["FP"] += 1  # 真实 False，判断 True
-        elif math_verify_is_equal and (not llm_judge):
-            conf["FN"] += 1  # 真实 True，判断 False
+        # 统计 LLM
+        if llm is None:
+            err_llm += 1
+        else:
+            if llm:
+                totals_llm["True"] += 1
+            else:
+                totals_llm["False"] += 1
 
-    # 打印结果
-    TP, TN, FP, FN = conf["TP"], conf["TN"], conf["FP"], conf["FN"]
-    print("---- Confusion Matrix (llm_judge vs. math_verify_is_equal) ----")
-    print(f"TP (math_verify_is_equal=True,  llm_judge=True) : {TP}")
-    print(f"TN (math_verify_is_equal=False, llm_judge=False): {TN}")
-    print(f"FP (math_verify_is_equal=False, llm_judge=True) : {FP}")
-    print(f"FN (math_verify_is_equal=True,  llm_judge=False): {FN}")
-    print(f"Errors (pred=Error or parse fail): {error_count}")
-    print(f"Evaluated (excluding errors): {total_count}")
+            if ref and llm:
+                cells_llm["ref=True & pred=True"] += 1
+            elif ref and not llm:
+                cells_llm["ref=True & pred=False"] += 1
+            elif (not ref) and llm:
+                cells_llm["ref=False & pred=True"] += 1
+            else:
+                cells_llm["ref=False & pred=False"] += 1
+
+        # 统计 Auto
+        if auto is None:
+            err_auto += 1
+        else:
+            if auto:
+                totals_auto["True"] += 1
+            else:
+                totals_auto["False"] += 1
+
+            if ref and auto:
+                cells_auto["ref=True & pred=True"] += 1
+            elif ref and not auto:
+                cells_auto["ref=True & pred=False"] += 1
+            elif (not ref) and auto:
+                cells_auto["ref=False & pred=True"] += 1
+            else:
+                cells_auto["ref=False & pred=False"] += 1
+
+    def print_four(title, cells, totals, errors):
+        print(f"---- {title} ----")
+        print(f"ref=True  & pred=True : {cells['ref=True & pred=True']}")
+        print(f"ref=True  & pred=False: {cells['ref=True & pred=False']}")
+        print(f"ref=False & pred=True : {cells['ref=False & pred=True']}")
+        print(f"ref=False & pred=False: {cells['ref=False & pred=False']}")
+        print(f"pred=True  数量: {totals['True']}")
+        print(f"pred=False 数量: {totals['False']}")
+        print(f"跳过/错误(不计入四格): {errors}")
+        print()
+
+    print_four("LLM 判定 vs. math_verify_is_equal", cells_llm, totals_llm, err_llm)
+    print_four("Auto 判定 vs. math_verify_is_equal", cells_auto, totals_auto, err_auto)
 
 REQUEST='''
 You are given two answers: predict_ans and ground_truth.
@@ -142,7 +203,7 @@ if __name__ == "__main__":
             timeout_sec=3600,
             need_get_next_token_prob=True,
             next_token=None,
-            max_tokens=5,
+            max_tokens=10,
             # 其余参数不写就走默认值；需要时在这里加
             # use_chat=False, stop_tokens=None, next_token=["Yes","No"], ...
         )
@@ -169,20 +230,24 @@ if __name__ == "__main__":
         yes_prob = 0
         no_prob = 0
         max_n = 0
-        while(max_n < min(5,len(chat_resp["logits"][0])) and yes_prob + no_prob < 0.4):
+        while(max_n < min(10,len(chat_resp["logits"][0])) and yes_prob + no_prob < 0.3):
             yn_output = chat_resp["logits"][0][max_n]
             prob_map = {tok: p for tok, p in yn_output.items()}
             yes_prob = prob_map.get("yes", 0.0) + prob_map.get("Yes", 0.0)
             no_prob  = prob_map.get("no", 0.0) + prob_map.get("No", 0.0)
             max_n += 1
         print(f"yes prob = {yes_prob},no_prob = {no_prob}")
-        if yes_prob > no_prob and yes_prob + no_prob > 0.4:
+        if yes_prob > no_prob and yes_prob + no_prob > 0.3:
             judge = "True"
-        elif yes_prob < no_prob and yes_prob + no_prob > 0.4:
+        elif yes_prob < no_prob and yes_prob + no_prob > 0.3:
             judge = "False"
         else:
             judge = "Error"
-        samples[i] = sample + (judge,yes_prob,no_prob)
+        
+        pred = 1e-5
+        autoscoringjudge = AutoScoringJudge()
+        auto_judge_result = autoscoringjudge.judge(expression1=sample[2],expression2=sample[3],precision=pred)
+        samples[i] = sample + (judge,yes_prob,no_prob,auto_judge_result)
         
     for i,sample in enumerate(samples):
         with open(output_file, "a", encoding="utf-8") as f:
@@ -195,6 +260,7 @@ if __name__ == "__main__":
                 "yes_prob": sample[7],
                 "no_prob": sample[8],
                 "prompt": sample[1],              # 记录完整 prompt，便于复现
+                "auto_judge_result": sample[9],
             }
             f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
     caculate_dict(samples)
