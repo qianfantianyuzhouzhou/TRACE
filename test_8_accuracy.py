@@ -99,15 +99,16 @@ def _run_with_kwargs(kwargs):
 
 if __name__ == "__main__":
     examples = datasets.load_dataset("json", data_files={"test": "/home/lijiakun25/math-inference/llm_output/olympiadbench_maths/Qwen3-8b/equal_judge.jsonl"})["test"]
-    model_name = "/home/lijiakun25/models/Qwen3-8b"
     parser = argparse.ArgumentParser()
     parser.add_argument("--num_of_models", type=int, default=1)
     parser.add_argument("--max_func_call", type=int, default=1)
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--data_name",default="olympiadbench_maths",type=str)
+    parser.add_argument("--model_name_or_path",default="/home/lijiakun25/models/Qwen3-8b",type=str)
     args = parser.parse_args()
 
+    model_name = args.model_name_or_path.strip("/").split("/")[-1]
     data_name = args.data_name
 
     output_path = Path("llm_output") / f"{data_name}/{model_name}"
