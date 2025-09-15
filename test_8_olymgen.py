@@ -292,7 +292,7 @@ if __name__ == "__main__":
                 if is_equal:
                     equal = equal + 1
                 total = total + 1
-                print(f"question {i}, step {len(answer_list)} has finished.")
+                # print(f"question {i}, step {len(answer_list)} has finished.")
                 test_text = origin_prompt
             else:
                 with open(output_file, "a", encoding="utf-8") as f:
