@@ -9,8 +9,6 @@ import argparse
 from pathlib import Path
 import time
 import json
-
-
 from collections import defaultdict
 
 # 统计四种情况 + 记录 Error
@@ -198,4 +196,4 @@ if __name__ == "__main__":
                 "prompt": sample[1],              # 记录完整 prompt，便于复现
             }
             f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
-    
+    caculate_dict(samples)
