@@ -261,8 +261,9 @@ if __name__ == "__main__":
                 
                 print(f"the text is {comp_resp["texts"]}, confidence is {confidence},is_equal is {is_equal}, new_ans is {new_ans}, gt_ans is {sample[2]}")
                 
+                llm_judge_equal = None
                 if not is_equal:
-                    llm_judge_euqal = llm_judge_once(predict_ans=new_ans,ground_truth=sample[2],args=args,tree_id=i)
+                    llm_judge_equal = llm_judge_once(predict_ans=new_ans,ground_truth=sample[2],args=args,tree_id=i)
                 else:
                     llm_judge_equal = True
                 answer_list.append(new_ans)
