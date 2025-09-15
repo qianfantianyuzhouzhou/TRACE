@@ -48,6 +48,7 @@ def batched_stream_completion_cut_before_match(
         model=model,
         prompt=prompt,
         stream=True,
+        timeout=1200.0,
         **kwargs
     )
 
