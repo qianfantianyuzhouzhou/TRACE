@@ -182,7 +182,7 @@ if __name__ == "__main__":
             judge = "False"
         else:
             judge = "Error"
-        sample = sample + (judge,yes_prob,no_prob)
+        samples[i] = sample + (judge,yes_prob,no_prob)
         
     for i,sample in enumerate(samples):
         with open(output_file, "a", encoding="utf-8") as f:
