@@ -186,7 +186,7 @@ if __name__ == "__main__":
     examples = examples.select(range(12))
     api_model_name = "qwen-plus"
     data_name = args.data_name
-    match_limit = 5
+    match_limit = 9
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
 
     samples = []
@@ -271,9 +271,11 @@ if __name__ == "__main__":
                             "actions_from_last_endnode": new_prompt,
                             "output": new_action,
                             "actions_from_root": generated_output,
+                            "temp_action": temp_action,
                             "answer": new_ans,
                             "confidence": confidence,
                             "is_equal": is_equal,
+                            "":
                             "model_id": args.model_name_or_path,
                             "pre_step_answer": answer_list,
                             "pre_step_confidence": confidence_list,
