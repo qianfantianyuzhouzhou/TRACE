@@ -214,7 +214,7 @@ if __name__ == "__main__":
         num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
         file_index = i % num_processes
         output_path = Path("llm_output") / f"{data_name}/{model_name}"
-        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.mkdir(parents=True, exist_ok=True)
         output_file = output_path / "split_steps.jsonl"
         while True:
             

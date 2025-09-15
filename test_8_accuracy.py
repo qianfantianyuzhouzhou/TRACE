@@ -33,37 +33,37 @@ def caculate_dict(samples):
 
     for sample in samples:
         # sample 结构：(..., math_verify_is_equal, ..., llm_judge, yes_prob, no_prob)
-        gt = sample[4]                 # math_verify_is_equal
+        math_verify_is_equal = sample[4]                 # math_verify_is_equal
         pred = sample[6]               # llm_judge: "True"/"False"/"Error"
-        gt_bool = to_bool(gt)
+        math_verify_is_equal = to_bool(math_verify_is_equal)
 
         if pred == "Error":
             error_count += 1
             continue
 
-        pred_bool = to_bool(pred)
-        if gt_bool is None or pred_bool is None:
+        llm_judge = to_bool(pred)
+        if math_verify_is_equal is None or llm_judge is None:
             # 解析异常就归为 error
             error_count += 1
             continue
 
         total_count += 1
-        if gt_bool and pred_bool:
+        if math_verify_is_equal and llm_judge:
             conf["TP"] += 1  # 真实 True，判断 True
-        elif (not gt_bool) and (not pred_bool):
+        elif (not math_verify_is_equal) and (not llm_judge):
             conf["TN"] += 1  # 真实 False，判断 False
-        elif (not gt_bool) and pred_bool:
+        elif (not math_verify_is_equal) and llm_judge:
             conf["FP"] += 1  # 真实 False，判断 True
-        elif gt_bool and (not pred_bool):
+        elif math_verify_is_equal and (not llm_judge):
             conf["FN"] += 1  # 真实 True，判断 False
 
     # 打印结果
     TP, TN, FP, FN = conf["TP"], conf["TN"], conf["FP"], conf["FN"]
     print("---- Confusion Matrix (llm_judge vs. math_verify_is_equal) ----")
-    print(f"TP (gt=True,  pred=True) : {TP}")
-    print(f"TN (gt=False, pred=False): {TN}")
-    print(f"FP (gt=False, pred=True) : {FP}")
-    print(f"FN (gt=True,  pred=False): {FN}")
+    print(f"TP (math_verify_is_equal=True,  llm_judge=True) : {TP}")
+    print(f"TN (math_verify_is_equal=False, llm_judge=False): {TN}")
+    print(f"FP (math_verify_is_equal=False, llm_judge=True) : {FP}")
+    print(f"FN (math_verify_is_equal=True,  llm_judge=False): {FN}")
     print(f"Errors (pred=Error or parse fail): {error_count}")
     print(f"Evaluated (excluding errors): {total_count}")
 
