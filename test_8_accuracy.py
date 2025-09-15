@@ -67,7 +67,7 @@ def caculate_dict(samples):
     print(f"Errors (pred=Error or parse fail): {error_count}")
     print(f"Evaluated (excluding errors): {total_count}")
 
-REQUEST = '''
+REQUEST='''
 You are given two answers: predict_ans and ground_truth.
 Both are math expressions written in LaTeX or plain text.
 Your task is to decide if they represent the same mathematical answer, even if their LaTeX formatting or symbols differ slightly.

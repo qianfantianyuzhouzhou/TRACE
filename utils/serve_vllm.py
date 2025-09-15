@@ -95,6 +95,11 @@ def chat_completion_request(
     model_id = args.model_name_or_path
     if isinstance(question, str):
         questions = [[{"role": "user", "content": question}]]
+    elif isinstance(question,list):
+        if isinstance(question[0],dict):
+            questions = [question]
+        elif isinstance(question[0], list):
+            questions = question
     else:
         questions = question
     # 温度与多采样逻辑保持一致
