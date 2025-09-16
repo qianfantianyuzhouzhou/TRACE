@@ -173,7 +173,7 @@ def certainty_from_choice(top_probs):
     C = 1.0 - (sum(H_norm) / len(H_norm))
     return C
 
-
+#TODO:confidence可能需要做归一化
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--num_of_models", type=int, default=1)
@@ -207,6 +207,12 @@ if __name__ == "__main__":
     num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
     
     outputs = []
+    output_path = Path("llm_output") / f"{data_name}/{model_name}"
+    output_path.mkdir(parents=True, exist_ok=True)
+    output_file = output_path / "split_steps.jsonl"
+    with open(output_file, "w", encoding="utf-8") as f:
+        pass
+    
     for i,sample in enumerate(samples):
         generate_list = []
         cnt = 0
@@ -215,11 +221,10 @@ if __name__ == "__main__":
         gen_prompt = sample[1]
         num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
         file_index = i % num_processes
-        output_path = Path("llm_output") / f"{data_name}/{model_name}"
-        output_path.mkdir(parents=True, exist_ok=True)
-        output_file = output_path / "split_steps.jsonl"
+        origin_prompt = sample[0] + "\nSolution:\n"
+        test_text = origin_prompt
+        
         while True:
-            
             cut_resp,stop_matches = batched_stream_completion_cut_before_match(seqs=stop_seqs,args=args,match_limit=match_limit,prompt=gen_prompt,n=1,temperature=0.6,max_tokens=8192)
             if stop_matches and stop_matches[-1] == "</think>":
                 cut_resp += stop_matches[-1]
@@ -228,9 +233,6 @@ if __name__ == "__main__":
             generated_output = "".join(item for item in generate_list)
             gen_prompt = sample[1] + generated_output
 
-
-            origin_prompt = sample[0] + "\nSolution:\n"
-            test_text = origin_prompt
             new_action = cut_resp
 
             test_text_input = test_text + new_action + "Can we now get the final answer? Answer with exactly one token: \"Yes\" or \"No\". Do not add any other text.\n/no_think"
@@ -246,13 +248,13 @@ if __name__ == "__main__":
             while(max_n < min(5,len(chat_resp["logits"][0])) and yes_prob + no_prob < 0.1):
                 yn_output = chat_resp["logits"][0][max_n]
                 prob_map = {tok: p for tok, p in yn_output.items()}
-                yes_prob = prob_map.get("yes", 0.0) + prob_map.get("Yes", 0.0)
-                no_prob  = prob_map.get("no", 0.0) + prob_map.get("No", 0.0)
+                yes_prob = prob_map.get("yes", 0.0) + prob_map.get("Yes", 0.0) + prob_map.get(" yes", 0.0) + prob_map.get(" Yes", 0.0)
+                no_prob  = prob_map.get("no", 0.0) + prob_map.get("No", 0.0) + prob_map.get(" no", 0.0) + prob_map.get(" No", 0.0)
                 max_n += 1
             print(f"yes prob = {yes_prob},no_prob = {no_prob}")
             if yes_prob > no_prob:
-                temp_prompt = test_text + new_action + "*** We can get the question's Final Answer: \\boxed"
-                comp_resp = completion_request(question=temp_prompt,args=args,tree_id=i,model_id=args.model_name_or_path,
+                get_answer_prompt = test_text + new_action + "*** We can get the question's Final Answer: \\boxed"
+                comp_resp = completion_request(question=get_answer_prompt,args=args,tree_id=i,model_id=args.model_name_or_path,
                                         need_get_next_token_prob=True,stop_tokens=["\n","\n\n"],next_token=None,max_tokens=20,n_sampling=1)
                 temp_action = "*** We can get the question's Final Answer: \\boxed" + comp_resp["texts"][0][0]
                 new_prompt = test_text + new_action + "\n\n"
@@ -309,7 +311,6 @@ if __name__ == "__main__":
                         }
                     f.write(json.dumps(row, ensure_ascii=False) + "\n")
                 test_text += new_action
-                test_text += "\n\n"
 
 
 
