@@ -44,19 +44,19 @@ def batched_stream_completion_cut_before_match(
     full_output = ""
     token_buffer = []
     match_positions = []
-    response = client.completions.create(
-        model=model,
-        prompt=prompt,
-        stream=True,
-        timeout=1200.0,
-        **kwargs
-    )
 
     max_seq_len = max((len(s) for s in seqs if s), default=1)
     last_scan_from = 0
     seen_matches = set()  # {(seq, idx)}
 
     try:
+        response = client.completions.create(
+            model=model,
+            prompt=prompt,
+            stream=True,
+            timeout=1200.0,
+            **kwargs
+        )
         for chunk in response:
             token = chunk.choices[0].text
             token_buffer.append(token)
@@ -92,6 +92,7 @@ def batched_stream_completion_cut_before_match(
                 token_buffer = []  # 清空 buffer，继续流式收集
     except Exception as e:
         print("Error during stream:", e)
+        return "token_limit", str(e)
 
     return full_output, [s for s, _ in match_positions]
 
@@ -212,6 +213,9 @@ if __name__ == "__main__":
     output_file = output_path / "split_steps.jsonl"
     with open(output_file, "w", encoding="utf-8") as f:
         pass
+    error_file = output_path / "error.txt"
+    with open(error_file, "w", encoding="utf-8") as f:
+        pass
     
     for i,sample in enumerate(samples):
         generate_list = []
@@ -226,6 +230,10 @@ if __name__ == "__main__":
         
         while True:
             cut_resp,stop_matches = batched_stream_completion_cut_before_match(seqs=stop_seqs,args=args,match_limit=match_limit,prompt=gen_prompt,n=1,temperature=0.6,max_tokens=8192)
+            if cut_resp == "token_limit":
+                with open(error_file, "a", encoding="utf-8") as f:
+                    f.write(f"question: {i}, error type: {stop_matches}\n")
+                break
             if stop_matches and stop_matches[-1] == "</think>":
                 cut_resp += stop_matches[-1]
             generate_list.append(cut_resp)
