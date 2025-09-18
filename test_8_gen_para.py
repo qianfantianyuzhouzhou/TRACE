@@ -44,6 +44,8 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
     origin_prompt = sample[0] + "\nSolution:\n"
     test_text = origin_prompt
 
+    written_rows = []
+
     while True:
         cut_resp, stop_matches = batched_stream_completion_cut_before_match(
             seqs=stop_seqs,
@@ -128,12 +130,9 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
             confidence = certainty_from_choice(comp_resp["logits"][0])
             is_equal = math_equal(new_ans, sample[2])
 
-            print(
-                f"[Q{i}] confidence={confidence:.4f}, is_equal={is_equal}, "
-                f"new_ans={new_ans}, gt_ans={sample[2]}"
-            )
 
             # 修正原代码的小拼写: startwith -> startswith
+            llm_judge_equal = None
             if data_name.startswith("olympiadbench") and data_name.startswith("aime"):
                 partial_response = new_action + temp_action
                 llm_judge_equal = llm_judge_once(
@@ -145,13 +144,18 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
                 )
             else:
                 llm_judge_equal = True
-
+            
+            print(
+                f"[Q{i}] confidence={confidence:.4f}, is_equal={is_equal}, llm_judge_equal={llm_judge_equal}"
+                f"new_ans={new_ans}, gt_ans={sample[2]}"
+            )
             answer_list.append(new_ans)
             confidence_list.append(confidence)
 
             row = {
                 "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
                 "tree_id": i,
+                "question": sample[0],
                 "gt_ans": sample[2],
                 "stop_matches": stop_matches,
                 "actions_from_last_endnode": new_prompt,
@@ -166,17 +170,13 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
                 "pre_step_answer": answer_list,
                 "pre_step_confidence": confidence_list,
             }
-
-            # 在线程里立即写入，保证同题顺序
-            with file_lock:
-                with open(output_file, "a", encoding="utf-8") as f:
-                    f.write(json.dumps(row, ensure_ascii=False) + "\n")
-
+            written_rows.append(row)
             test_text = origin_prompt
         else:
             row = {
                 "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
                 "tree_id": i,
+                "question": sample[0],
                 "gt_ans": sample[2],
                 "stop_matches": stop_matches,
                 "actions_from_last_endnode": test_text,
@@ -184,16 +184,17 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
                 "actions_from_root": generated_output,
                 "model_id": args.model_name_or_path,
             }
-            with file_lock:
-                with open(output_file, "a", encoding="utf-8") as f:
-                    f.write(json.dumps(row, ensure_ascii=False) + "\n")
-
+            written_rows.append(row)
             test_text += new_action
 
         cnt += 1
         print(f"[Q{i}] finished step {cnt}.")
         if len(stop_matches) < match_limit:
             break
+    with file_lock:
+        with open(output_file, "a", encoding="utf-8") as f:
+            for row in written_rows:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     print(f"[Q{i}] finished.")
 
@@ -357,7 +358,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     examples = load_data(data_name=args.data_name,data_path="")
-    examples = examples.select(range(min(len(examples),200))) 
+    examples = examples.select(range(min(len(examples),200)))
     api_model_name = "qwen-plus"
     data_name = args.data_name
     match_limit = 17
