@@ -174,7 +174,7 @@ def certainty_from_choice(top_probs):
     C = 1.0 - (sum(H_norm) / len(H_norm))
     return C
 
-#TODO:confidence可能需要做归一化
+#TODO:llm_judge要改一下
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--num_of_models", type=int, default=1)
@@ -246,7 +246,7 @@ if __name__ == "__main__":
             test_text_input = test_text + new_action + "Can we now get the final answer? Answer with exactly one token: \"Yes\" or \"No\". Do not add any other text.\n/no_think"
             ask_request = [[{"role": "user", "content": test_text_input}]]
             chat_resp = chat_completion_request(question=ask_request,args=args,tree_id=i,
-                                        need_get_next_token_prob=True,next_token=None,max_tokens=5,n_sampling=1) # ["Yes","No","yes","no"]
+                                        need_get_next_token_prob=True,next_token=None,max_tokens=5,n_sampling=1,stop_tokens=["?"]) # ["Yes","No","yes","no"]
             # print(ask_request,"\n\n\n")
             # print(outputs["logits"])
             # print(outputs["texts"][0])
@@ -273,8 +273,9 @@ if __name__ == "__main__":
                 print(f"the text is {comp_resp["texts"]}, confidence is {confidence},is_equal is {is_equal}, new_ans is {new_ans}, gt_ans is {sample[2]}")
                 
                 llm_judge_equal = None
-                if not is_equal:
-                    llm_judge_equal = llm_judge_once(predict_ans=new_ans,ground_truth=sample[2],args=args,tree_id=i)
+                if data_name.startswith("olympiadbench") and data_name.startwith("aime"):
+                    partial_response = new_action + temp_action
+                    llm_judge_equal = llm_judge_once(question=sample[0],ground_truth=sample[2],partial_response=partial_response,args=args,tree_id=i)
                 else:
                     llm_judge_equal = True
                 answer_list.append(new_ans)
