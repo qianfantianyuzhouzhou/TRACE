@@ -199,8 +199,6 @@ if __name__ == "__main__":
         prompt = construct_prompt(question=question)
         samples.append((question,prompt,gt_ans,gt_cot))
     answers = []
-    total = 0
-    equal = 0
     run_time = time.strftime("%Y%m%d-%H%M%S", time.localtime())
 
     stop_seqs = ["Wait","But","Let me think","</think>"]
@@ -227,6 +225,7 @@ if __name__ == "__main__":
         file_index = i % num_processes
         origin_prompt = sample[0] + "\nSolution:\n"
         test_text = origin_prompt
+        written_rows = []
         
         while True:
             cut_resp,stop_matches = batched_stream_completion_cut_before_match(seqs=stop_seqs,args=args,match_limit=match_limit,prompt=gen_prompt,n=1,temperature=0.6,max_tokens=8192)
@@ -301,9 +300,6 @@ if __name__ == "__main__":
                             "pre_step_confidence": confidence_list,
                         }
                     f.write(json.dumps(row, ensure_ascii=False) + "\n")
-                if is_equal:
-                    equal = equal + 1
-                total = total + 1
                 # print(f"question {i}, step {len(answer_list)} has finished.")
                 test_text = origin_prompt
             else:
