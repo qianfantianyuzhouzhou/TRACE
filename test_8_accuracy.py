@@ -68,31 +68,18 @@ def caculate_dict_llm(samples):
 
 
 REQUEST='''
-You are given a math problem, its ground-truth final answer, and a partial student response.  
-Your task is to determine whether the student's partial response ultimately leads to the correct final answer or not.  
-
-- If the student's reasoning leads to the same final answer as the ground-truth, output **True**.  
-- If the reasoning is flawed, incomplete, or leads to a different answer, output **False**.  
-
-Make your judgment based only on correctness of the final derived answer, not on style or completeness of explanation.  
-
-Input format:
-Question: [math problem statement]  
-Ground-truth Answer (gt_ans): [reference answer]  
-Partial Response: [student's partial solution]  
-
-Output format:
-True or False
-
+You are given a math question, a model's boxed answer, and the ground-truth.
+If the boxed answer is mathematically correct, output True. Otherwise, output False.
+Only compare the final answer. Reply with one word: True or False.
 Example Input:
 Question: The set of points \\((x,y,z)\\) that satisfy  
 \\[2x = 3y = -z\\]  
 is a line. The set of points \\((x,y,z)\\) that satisfy  
 \\[6x = -y = -4z\\]  
-is another line. Find the angle between these lines, in degrees.    
+is another line. Find the angle between these lines, in degrees.
 
-Partial Response:  
-Wait, the dot product is zero? That would mean the angle is 90 degrees? But that seems surprising. Let me check my calculations again. First component: 3*2 = 6. Second component: 2*(-12) = -24. Third component: (-6)*(-3) = 18. Adding them up: 6 - 24 + 18 = 0. Yes, that's correct. So the dot product is zero. Therefore, the angle between them is 90 degrees. So the answer is 90 degrees? Wait, but let me check if I have the direction vectors correctly. Maybe I made a mistake in choosing direction vectors? *** We can get the question's Final Answer: \\(\\boxed\\{90\\}\\).  
+Response:  
+*** We can get the question's Final Answer: \\(\\boxed\\{90\\}\\).  
 
 ground_truth: \\(90^\\circ\\)
 Output:
@@ -102,10 +89,8 @@ Example Input:
 Question: 
 Xenia and Sergey play the following game. Xenia thinks of a positive integer $N$ not exceeding 5000. Then she fixes 20 distinct positive integers $a_{1}, a_{2}, \ldots, a_{20}$ such that, for each $k=1,2, \ldots, 20$, the numbers $N$ and $a_{k}$ are congruent modulo $k$. By a move, Sergey tells Xenia a set $S$ of positive integers not exceeding 20 , and she tells him back the set $\left\{a_{k}: k \in S\right\}$ without spelling out which number corresponds to which index. How many moves does Sergey need to determine for sure the number Xenia thought of?
 
-Partial Response:  
-If Sergey queries the full set $ S = \\{1, 2, \\dots, 20\\} $, he receives all 20 values $ a_1, a_2, \\dots, a_{20} $. - Although the values are not labeled with their indices, the system of congruences $ N \\equiv a_k \\pmod{k} $ for all $ k $ is uniquely satisfied by **exactly one** $ N $ in the range $ [1, 5000] $, given the uniqueness of the $ a_k $ values and the structure of the problem. 4. **Determining $ N $ from the Set:** - Once the set $ \\{a_1, a_2, \\dots, a_{20}\\} $ is known, the only possible $ N $ that satisfies $ N \\equiv a_k \\pmod{k} $ for all $ k $ is the correct one. - This is because the congruences are consistent with one and only one such $ N $, and the $ a_k $'s are chosen to ensure this. - Therefore, **Sergey can uniquely determine $ N $** by solving the system of congruences $ N \\equiv a_k \\pmod{k} $ for all $ k $, even if the indices are not labeled. 
---- ### Conclusion Sergey needs **only one move** to determine $ N $ for sure, 
-by querying the full set $ \\{1, 2, \\dots, 20\\} $. From the set $ \\{a_1, a_2, \\dots, a_{20}\\} $, he can uniquely determine the value of $ N $ using the system of congruences. $$ \\boxed{1} *** We can get the question's Final Answer: \\boxed{1} ***$$
+Response:  
+*** We can get the question's Final Answer: \\boxed{1} ***$$
 
 ground_truth:  
 2
@@ -113,7 +98,7 @@ Output:
 False
 
 '''
-REQUEST_INPUT = "Now process the following new input:\nQuestion: {question}\n\nPartial Response: {partial_response} \n\nground_truth: {ground_truth}/no_think"
+REQUEST_INPUT = "Now process the following new input:\nQuestion: {question}\n\nResponse: {partial_response} \n\nground_truth: {ground_truth}/no_think"
 
 
 def llm_judge_once(question: str,
