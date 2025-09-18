@@ -133,7 +133,7 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
 
             # 修正原代码的小拼写: startwith -> startswith
             llm_judge_equal = None
-            if data_name.startswith("olympiadbench") and data_name.startswith("aime"):
+            if data_name.startswith("olympiadbench") or data_name.startswith("aime"):
                 partial_response = new_action + temp_action
                 llm_judge_equal = llm_judge_once(
                     question=sample[0],
