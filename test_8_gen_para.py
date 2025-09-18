@@ -144,9 +144,9 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
                 )
             else:
                 llm_judge_equal = True
-            
+            llm_judge_equal_print = llm_judge_equal[:3]
             print(
-                f"[Q{i}] confidence={confidence:.4f}, is_equal={is_equal}, llm_judge_equal={llm_judge_equal}"
+                f"[Q{i}] confidence={confidence:.4f}, is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
                 f"new_ans={new_ans}, gt_ans={sample[2]}"
             )
             answer_list.append(new_ans)

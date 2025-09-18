@@ -145,7 +145,7 @@ def llm_judge_once(question: str,
         n_sampling=1,
         timeout_sec=3600,
         need_get_next_token_prob=True,
-        next_token=None,
+        next_token=["True","true","False","false"," True"," true"," False"," false"],
         max_tokens=max_tokens,
         # use_chat=False, stop_tokens=None, next_token=["Yes","No"], ...
     )
@@ -167,8 +167,8 @@ def llm_judge_once(question: str,
 
         while (k < limit) and (yes_prob + no_prob < prob_threshold):
             prob_map = dict(steps[k])
-            yes_prob += prob_map.get("yes", 0.0) + prob_map.get("Yes", 0.0)
-            no_prob  += prob_map.get("no", 0.0)  + prob_map.get("No", 0.0)
+            yes_prob += prob_map.get("True", 0.0) + prob_map.get("true", 0.0) + prob_map.get(" True", 0.0) + prob_map.get(" true", 0.0)
+            no_prob  += prob_map.get("False", 0.0)  + prob_map.get(" False", 0.0) + prob_map.get("false", 0.0)  + prob_map.get(" false", 0.0)
             k += 1
 
         if (yes_prob + no_prob) > prob_threshold:
@@ -176,7 +176,7 @@ def llm_judge_once(question: str,
         else:
             judge = "Error"
 
-        return judge, float(yes_prob), float(no_prob), chat_resp
+        return judge, float(yes_prob), float(no_prob), chat_resp["texts"][0][0]
 
     except Exception as e:
         # 解析失败也视作 Error
