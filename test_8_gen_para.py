@@ -225,7 +225,7 @@ def batched_stream_completion_cut_before_match(
             model=model,
             prompt=prompt,
             stream=True,
-            timeout=1200.0,
+            timeout=3600.0,
             **kwargs
         )
         for chunk in response:
