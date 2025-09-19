@@ -131,7 +131,7 @@ if __name__ == "__main__":
                 high_conf_errs.append(item)
 
     # 保存到 output_path/high_conf_err.json
-    high_conf_err_path = output_path / "high_conf_err.json"
+    high_conf_err_path = output_path / "high_conf_err.jsonl"
     with open(high_conf_err_path, "w", encoding="utf-8") as f:
         for item in high_conf_errs:
             json.dump(item, f, ensure_ascii=False)
