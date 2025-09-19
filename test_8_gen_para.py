@@ -120,7 +120,7 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
                 need_get_next_token_prob=True,
                 stop_tokens=["\n", "\n\n"],
                 next_token=None,
-                max_tokens=20,
+                max_tokens=max(len(sample[2])/2,20),
                 n_sampling=1
             )
             temp_action = "*** We can get the question's Final Answer: \\boxed" + comp_resp["texts"][0][0]
