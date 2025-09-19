@@ -84,7 +84,6 @@ if __name__ == "__main__":
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     vocab_size = tokenizer.vocab_size
     print(f"Vocab size of the tokenizer: {vocab_size}")
-    data_name = "math"
     stop_tokens = ["\n\n"]
 
     parser = argparse.ArgumentParser()
@@ -116,9 +115,29 @@ if __name__ == "__main__":
         grouped[tree_id].append(entry)
     log_entrys = [grouped[key] for key in sorted(grouped)]
 
+    data_name = args.data_name
+    model_name = args.model_name_or_path.strip("/").split("/")[-1]
     output_path = Path("llm_output") / f"{data_name}/{model_name}"
     output_path.mkdir(parents=True, exist_ok=True)
     confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
+
+    high_conf_errs = []
+    for samples in log_entrys:
+        for item in samples:
+            if (
+                item.get("is_equal") == False and 
+                item.get("confidence", 0) > 0.85
+            ):
+                high_conf_errs.append(item)
+
+    # 保存到 output_path/high_conf_err.json
+    high_conf_err_path = output_path / "high_conf_err.json"
+    with open(high_conf_err_path, "w", encoding="utf-8") as f:
+        for item in high_conf_errs:
+            json.dump(item, f, ensure_ascii=False)
+            f.write("\n")
+
+    print(f"✔ 已保存 {len(high_conf_errs)} 条高置信度错误到: {high_conf_err_path}")
 
 
 
