@@ -1,0 +1,199 @@
+from sympy import isprime
+from transformers import AutoTokenizer
+import math
+import datasets
+from utils.serve_vllm import completion_request,chat_completion_request
+from tqdm import tqdm
+from utils.parse import parse_ground_truth,parse_question
+from utils.strip_string import extract_answer
+from utils.grader import math_equal
+import argparse
+import multiprocessing
+from pathlib import Path
+import time
+import json
+import re
+import Levenshtein
+import os
+import matplotlib.pyplot as plt
+from scipy.stats import gaussian_kde
+from statistics import mean
+from pathlib import Path
+
+def confidence_statistics(log_entrys,output_dir):
+    os.makedirs(output_dir, exist_ok=True)
+    true_confidences = []
+    false_confidences = []
+
+    for samples in log_entrys:
+        for item in samples:
+            if "is_equal" in item:
+                confidence = item.get("confidence", None)
+                if confidence is not None:
+                    if item["is_equal"] == True:
+                        true_confidences.append(confidence)
+                    elif item["is_equal"] == False:
+                        false_confidences.append(confidence)
+
+    print("✔ 包含 is_equal 字段的记录总数:", len(true_confidences) + len(false_confidences))
+
+    print("✔ is_equal == True:")
+    print("  数量:", len(true_confidences))
+    print("  平均 confidence:", mean(true_confidences) if true_confidences else "无数据")
+    print("  分布:", true_confidences)
+
+    print("✔ is_equal == False:")
+    print("  数量:", len(false_confidences))
+    print("  平均 confidence:", mean(false_confidences) if false_confidences else "无数据")
+    print("  分布:", false_confidences)
+
+    if len(true_confidences) >= 2 and len(false_confidences) >= 2:
+        kde_true = gaussian_kde(true_confidences)
+        kde_false = gaussian_kde(false_confidences)
+
+        # 生成 x 区间用于画图
+        x_min = min(min(true_confidences), min(false_confidences))
+        x_max = max(max(true_confidences), max(false_confidences))
+        x_vals = [x_min + (x_max - x_min) * i / 200 for i in range(201)]
+
+        plt.figure(figsize=(10, 5))
+        plt.plot(x_vals, kde_true(x_vals), label='is_equal = True', color='green')
+        plt.plot(x_vals, kde_false(x_vals), label='is_equal = False', color='red')
+        plt.fill_between(x_vals, kde_true(x_vals), alpha=0.3, color='green')
+        plt.fill_between(x_vals, kde_false(x_vals), alpha=0.3, color='red')
+        plt.title('Confidence KDE by is_equal')
+        plt.xlabel('Confidence')
+        plt.ylabel('Density')
+        plt.legend()
+        plt.grid(True)
+        plt.tight_layout()
+        plt.savefig(f"{output_dir}/confidence_histogram.png", dpi=300)
+        plt.close()
+    else:
+        print("⚠ 样本不足，无法绘制 KDE 图(至少每类2个数据)")
+
+
+
+from utils.data_loader import load_data
+from collections import defaultdict
+
+if __name__ == "__main__":
+    train_dataset_path = "/home/lijiakun25/math-inference/llm_output/olympiadbench_maths_en/Qwen3-8b/split_steps.jsonl"
+    
+    model_name = "/home/lijiakun25/models/Qwen3-8b"
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    vocab_size = tokenizer.vocab_size
+    print(f"Vocab size of the tokenizer: {vocab_size}")
+    data_name = "math"
+    stop_tokens = ["\n\n"]
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--debug", type=bool, default=False)
+    parser.add_argument("--num_of_models", type=int, default=2)
+    parser.add_argument("--max_func_call", type=int, default=1)
+    parser.add_argument("--debug", type=bool, default=False)
+    parser.add_argument("--max_generate_workers", type=int, default=16)
+    parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
+    parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
+    args = parser.parse_args()
+
+    examples = load_data(data_name=args.data_name,data_path="")
+    examples = examples.select(range(min(len(examples),200)))
+    args = parser.parse_args()
+
+
+    log_entrys = []
+    with open(train_dataset_path, "r", encoding="utf-8") as f:
+        for line in f:
+            try:
+                log_entry = json.loads(line)
+                log_entrys.append(log_entry)
+            except json.JSONDecodeError as e:
+                print(f"读取错误：{e}")
+
+    grouped = defaultdict(list)
+    for entry in log_entrys:
+        tree_id = entry.get("tree_id")
+        grouped[tree_id].append(entry)
+    log_entrys = [grouped[key] for key in sorted(grouped)]
+
+    output_path = Path("llm_output") / f"{data_name}/{model_name}"
+    output_path.mkdir(parents=True, exist_ok=True)
+    confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
+
+
+
+
+
+    equal = 0
+    total = 0
+    for i,log_entry in enumerate(log_entrys):
+        origin_prompt = log_entry["question"] + "\nSolution:\n"
+        answer_list = []
+        confidence_list = []
+        test_text = origin_prompt
+        for j,step in enumerate(log_entry["split_output"]):
+            new_action = step["content"]
+
+            test_text_input = test_text + new_action + "Can we now get the final answer? Answer with exactly one token: \"Yes\" or \"No\". Do not add any other text.\n/no_think"
+            ask_request = [{"role": "user", "content": test_text_input}]
+            outputs = chat_completion_request(question=ask_request,args=args,tree_id=i,model_id=model_name,
+                                         need_get_next_token_prob=True,next_token=None,max_tokens=5,n_sampling=1) # ["Yes","No","yes","no"]
+            # print(ask_request,"\n\n\n")
+            # print(outputs["logits"])
+            # print(outputs["texts"][0])
+            yes_prob = 0
+            no_prob = 0
+            max_n = 0
+            while(max_n < 5 and yes_prob + no_prob < 0.1):
+                output = outputs["logits"][0][max_n]
+                prob_map = {tok: p for tok, p in output.items()}
+                yes_prob = prob_map.get("yes", 0.0) + prob_map.get("Yes", 0.0)
+                no_prob  = prob_map.get("no", 0.0) + prob_map.get("No", 0.0)
+                max_n += 1
+            print(f"yes prob = {yes_prob},no_prob = {no_prob}")
+            if yes_prob > no_prob:
+                temp_prompt = test_text + new_action + "*** We can get the question's Final Answer: \\boxed"
+                outputs = completion_request(question=temp_prompt,args=args,tree_id=i,model_id=model_name,
+                                         need_get_next_token_prob=True,stop_tokens=["\n","\n\n"],next_token=None,max_tokens=50,n_sampling=1)
+                print(outputs["texts"])
+                temp_action = "*** We can get the question's Final Answer: \\boxed" + outputs["texts"][0][0]
+                new_prompt = test_text + new_action + "\n\n"
+                new_ans = extract_answer(temp_action,data_name=data_name)
+                confidence = certainty_from_choice(outputs["logits"][0],vocab_size)
+                is_equal = math_equal(new_ans,log_entry["gt_ans"])
+                answer_list.append(new_ans)
+                confidence_list.append(confidence) 
+
+                num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
+                file_index = i % num_processes
+                output_path = Path("llm_output") / f"{file_index}_{run_time}.jsonl"
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+
+                with open(output_path, "a", encoding="utf-8") as f:
+                    row = {
+                            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+                            "tree_id": i,
+                            "cur_node": test_text,
+                            "output": new_action,
+                            "gt_ans": log_entry["gt_ans"],
+                            "ans_out": temp_action,
+                            "answer": new_ans,
+                            "confidence": confidence,
+                            "is_equal": is_equal,
+                            "model_id": model_name,
+                            "pre_step_answer": answer_list,
+                            "pre_step_confidence": confidence_list,
+                        }
+                    f.write(json.dumps(row, ensure_ascii=False) + "\n")
+                if is_equal:
+                    equal += 1
+                total += 1
+                print(f"question {i}, step {len(answer_list)} has finished.")
+                test_text = origin_prompt
+            else:
+                test_text += new_action
+                test_text += "\n\n"
+
+    print(f"total:{total}, equal:{equal}")
+

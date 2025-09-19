@@ -29,12 +29,6 @@ import json
 import re
 import Levenshtein
 
-REQUEST = (
-        "<|im_start|>user\n{input}\nPlease reason step by step, and put your final answer within Final Answer: \\boxed{{}}.<|im_end|>\n"
-        "<|im_start|>assistant\n",
-        "{output}",
-        "\n\n",
-    )
 def extract_json_objects(text):
         # 匹配 {"step": 数字, "content": "..."}，允许换行内容（非贪婪匹配）
         pattern = r'\{"step":\s*\d+,\s*"content":\s*"(.*?)"\}'
@@ -76,23 +70,6 @@ def data_processing(train_dataset_path):
             for step in parsed_output:
                 ans += step
                 ans += "<END_METHOD>"
-
-# #TODO:可能看成了一个整体才不好改的，明天尝试整体分割或者问Qwen,它认为butwait是什么？
-# def construct_prompt(question):
-    
-#     prompt_temp = REQUEST
-#     splitter = prompt_temp[2]
-#     input_template, output_template, splitter = (
-#         prompt_temp[0],
-#         prompt_temp[1],
-#         prompt_temp[2],
-#     )
-#     context = input_template.format(input=question)
-#     full_prompt = context
-#     full_prompt = full_prompt + "<think>\n"
-#     return full_prompt.strip(" ")
-
-
 
 def certainty_from_choice(top_probs, vocab_size:int):
     H_norm = []
