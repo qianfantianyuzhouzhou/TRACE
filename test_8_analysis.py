@@ -132,7 +132,7 @@ def para_gen(err_record: dict, args):
     temp_action = "*** We can get the question's Final Answer: \\boxed" + all_text
     confidence = certainty_from_choice(all_logits)
     # 更稳：用明确 key；若必须用下标保留你原写法
-    is_equal = math_equal(temp_action, err_record[2], args.data_name)
+    is_equal = math_equal(temp_action, err_record["gt_ans"], args.data_name)
 
     return temp_action, confidence, is_equal
 
@@ -209,18 +209,13 @@ if __name__ == "__main__":
         with tqdm(total=len(futures), desc="Rejudging", dynamic_ncols=True) as pbar:
                 for fut in as_completed(futures):
                     idx = futures[fut]
-                    try:
-                        temp_action, confidence, is_equal = fut.result()
-                    except Exception as e:
-                        temp_action = f"[para_gen_failed] {type(e).__name__}: {e}"
-                        confidence = None
-                        is_equal = None
+                    temp_action, confidence, is_equal = fut.result()
 
                     errs[idx]["rejudge_output"] = temp_action
                     errs[idx]["rejudge_conf"] = confidence
                     errs[idx]["rejudge_equal"] = is_equal
                     pbar.update(1)  # 手动递增
-                    
+
     # 保存到 output_path/_err.json
     err_path = output_path / "err.jsonl"
     with open(err_path, "w", encoding="utf-8") as f:
