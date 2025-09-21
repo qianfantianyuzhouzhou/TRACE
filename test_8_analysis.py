@@ -103,7 +103,7 @@ def para_gen(err_record: dict, args):
         comp_resp = completion_request(
             question=question,
             args=args,
-            tree_id=i,  # 保留你现有变量，如果外层传入更稳妥
+            tree_id=err_record["log_index"],  # 保留你现有变量，如果外层传入更稳妥
             model_id=args.model_name_or_path,
             need_get_next_token_prob=True,
             stop_tokens=["\n", "\n\n"],
@@ -203,7 +203,7 @@ if __name__ == "__main__":
     
     max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
     with ThreadPoolExecutor(max_workers=max_workers) as ex:
-        futures = {ex.submit(para_gen, err_record, args, idx): idx
+        futures = {ex.submit(para_gen, err_record, args): idx
                 for idx, err_record in enumerate(errs)}
 
         for fut in as_completed(futures):
