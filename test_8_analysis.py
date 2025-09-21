@@ -206,7 +206,7 @@ if __name__ == "__main__":
         futures = {ex.submit(para_gen, err_record, args): idx
                 for idx, err_record in enumerate(errs)}
 
-        for fut in as_completed(futures):
+        for fut in tqdm(as_completed(futures), total=len(futures), desc="Rejudging"):
             idx = futures[fut]
             try:
                 temp_action, confidence, is_equal = fut.result()
