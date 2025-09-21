@@ -1,40 +1,53 @@
-import json
+pred_str = "*** We can get the question's Final Answer: \boxed{2}, \boxed{3}, \boxed{4}."
 
-# 假设这是您的 states 列表（包含一些可能带有特殊字符的内容）
-states = [
-    "第一步：准备材料，包括面粉、糖和鸡蛋。",
-    "第二步：混合搅拌，注意要\"均匀\"搅拌。",  # 这里包含双引号
-    "第三步：在180°C下烘烤30分钟。",  # 这里包含特殊符号
-    "第四步：完成后，撒上糖粉装饰。"
-]
+parts = []
+i = 0
+key = "boxed"
+L = len(key)
 
-# 您的原始代码
-step_dict = []
-for i, s in enumerate(states):
-    if not s:
-        raise ValueError(f"states[{i}] is empty.")
+while True:
+    k = pred_str.find(key, i)
+    if k == -1:
+        break
+
+    ans = pred_str[k + L:]
+    if not ans:
+        i = k + L
+        continue
+
+    if ans[0] == "{":
+        # 原有的栈逻辑，扩展为多次提取
+        stack = 1
+        a_chars = []
+        j = 1  # 从 '{' 后第一个字符开始
+        while j < len(ans) and stack > 0:
+            c = ans[j]
+            if c == "{":
+                stack += 1
+                a_chars.append(c)
+            elif c == "}":
+                stack -= 1
+                if stack == 0:
+                    j += 1  # 吃掉闭合花括号
+                    break
+                a_chars.append(c)
+            else:
+                a_chars.append(c)
+            j += 1
+        a = "".join(a_chars).strip()
+        if a:
+            parts.append(a)
+        # 移动主指针，继续找下一个 boxed
+        i = k + L + j
     else:
-        step_dict.append({"step": i+1, "content": s})
-
-expand_node_states = ""
-expand_node_split_step = ""
-for state in states:
-    expand_node_states += state
-for step in step_dict:
-    # 使用json.dumps确保特殊字符被正确处理
-    expand_node_split_step += json.dumps(step, ensure_ascii=False) + '\n'
-
-# 打印结果
-print("=== expand_node_states ===")
-print(expand_node_states)
-print("\n" + "="*50 + "\n")
-
-print("=== expand_node_split_step ===")
-print(expand_node_split_step)
-print("="*50)
-
-# 也可以查看每个单独的JSON对象
-print("\n=== 解析每个JSON对象 ===")
-for line in expand_node_split_step.strip().split('\n'):
-    parsed = json.loads(line)
-    print(f"步骤 {parsed['step']}: {parsed['content']}")
+        # 沿用你原来的无花括号分支：截到下一个 $
+        end = ans.find("$")
+        if end == -1:
+            end = len(ans)
+        a = ans[:end].strip()
+        if a:
+            parts.append(a)
+        i = k + L + end
+pred = ",".join(parts)
+print(pred)
+print("aaa")

@@ -31,7 +31,7 @@ def confidence_statistics(log_entrys,output_dir):
             if "is_equal" in item:
                 confidence = item.get("confidence", None)
                 if confidence is not None:
-                    if item["is_equal"] == True:
+                    if item["is_equal"] == True or item["llm_judge"][0] == "True":
                         true_confidences.append(confidence)
                     elif item["is_equal"] == False:
                         false_confidences.append(confidence)
@@ -181,7 +181,7 @@ if __name__ == "__main__":
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
     output_path = Path("llm_output") / f"{data_name}/{model_name}"
     output_path.mkdir(parents=True, exist_ok=True)
-    # confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
+    confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
 
     errs = []
     for i,samples in enumerate(log_entrys):
@@ -196,34 +196,34 @@ if __name__ == "__main__":
                 }
                 errs.append(err_record)
 
-    for i, err_record in enumerate(errs):
-        get_answer_prompt =  err_record["actions_from_last_endnode"] + "*** We can get the question's Final Answer: \\boxed"
-        err_record["recheck_equal_prompt"] = get_answer_prompt
+    # for i, err_record in enumerate(errs):
+    #     get_answer_prompt =  err_record["actions_from_last_endnode"] + "*** We can get the question's Final Answer: \\boxed"
+    #     err_record["recheck_equal_prompt"] = get_answer_prompt
     
     
-    max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
-    with ThreadPoolExecutor(max_workers=max_workers) as ex:
-        futures = {ex.submit(para_gen, err_record, args): idx
-                for idx, err_record in enumerate(errs)}
+    # max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
+    # with ThreadPoolExecutor(max_workers=max_workers) as ex:
+    #     futures = {ex.submit(para_gen, err_record, args): idx
+    #             for idx, err_record in enumerate(errs)}
 
-        with tqdm(total=len(futures), desc="Rejudging", dynamic_ncols=True) as pbar:
-                for fut in as_completed(futures):
-                    idx = futures[fut]
-                    temp_action, confidence, is_equal = fut.result()
+    #     with tqdm(total=len(futures), desc="Rejudging", dynamic_ncols=True) as pbar:
+    #             for fut in as_completed(futures):
+    #                 idx = futures[fut]
+    #                 temp_action, confidence, is_equal = fut.result()
 
-                    errs[idx]["rejudge_output"] = temp_action
-                    errs[idx]["rejudge_conf"] = confidence
-                    errs[idx]["rejudge_equal"] = is_equal
-                    pbar.update(1)  # 手动递增
+    #                 errs[idx]["rejudge_output"] = temp_action
+    #                 errs[idx]["rejudge_conf"] = confidence
+    #                 errs[idx]["rejudge_equal"] = is_equal
+    #                 pbar.update(1)  # 手动递增
 
-    # 保存到 output_path/_err.json
-    err_path = output_path / "err.jsonl"
-    with open(err_path, "w", encoding="utf-8") as f:
-        for item in errs:
-            json.dump(item, f, ensure_ascii=False)
-            f.write("\n")
+    # # 保存到 output_path/_err.json
+    # err_path = output_path / "err.jsonl"
+    # with open(err_path, "w", encoding="utf-8") as f:
+    #     for item in errs:
+    #         json.dump(item, f, ensure_ascii=False)
+    #         f.write("\n")
 
-    print(f"✔ 已保存 {len(errs)} 条高置信度错误到: {err_path}")
+    # print(f"✔ 已保存 {len(errs)} 条高置信度错误到: {err_path}")
 
     # # 保存到 output_path/high_conf_err.json
     # high_conf_err_path = output_path / "high_conf_err.jsonl"
