@@ -31,7 +31,7 @@ def confidence_statistics(log_entrys,output_dir):
             if "is_equal" in item:
                 confidence = item.get("confidence", None)
                 if confidence is not None:
-                    if item["is_equal"] == True or item["llm_judge"][0] == "True":
+                    if item["is_equal"] == True or item["llm_judge_equal"][0] == "True":
                         true_confidences.append(confidence)
                     elif item["is_equal"] == False:
                         false_confidences.append(confidence)
