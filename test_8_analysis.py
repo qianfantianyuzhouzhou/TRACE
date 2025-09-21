@@ -208,13 +208,7 @@ if __name__ == "__main__":
 
         for fut in tqdm(as_completed(futures), total=len(futures), desc="Rejudging"):
             idx = futures[fut]
-            try:
-                temp_action, confidence, is_equal = fut.result()
-            except Exception as e:
-                # 异常占位，便于后续排查
-                temp_action = f"[para_gen_failed] {type(e).__name__}: {e}"
-                confidence = None
-                is_equal = None
+            temp_action, confidence, is_equal = fut.result()
 
             errs[idx]["rejudge_output"] = temp_action   # 对应 para_gen 的 temp_action
             errs[idx]["rejudge_conf"] = confidence      # 对应 para_gen 的 confidence
