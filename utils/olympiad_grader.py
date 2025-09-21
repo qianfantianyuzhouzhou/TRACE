@@ -2,10 +2,26 @@ import re
 import json
 import sympy as sp
 from sympy import simplify, Eq, sympify, Pow
+from sympy.parsing.sympy_parser import parse_expr
 from sympy.parsing.latex import parse_latex
+from latex2sympy2 import latex2sympy
 import sys
 import math
 
+def _parse_latex_safe(s: str):
+    # 先试 parse_latex，失败就试 latex2sympy，再失败再试 parse_expr，最后 sympify
+    try:
+        return parse_latex(s)
+    except Exception:
+        try:
+            from latex2sympy2 import latex2sympy
+            return latex2sympy(s)
+        except Exception:
+            try:
+                return parse_expr(s)
+            except Exception:
+                from sympy import sympify
+                return sympify(s)
 
 class AutoScoringJudge:
     def __init__(self):
@@ -24,7 +40,7 @@ class AutoScoringJudge:
             "^\\circ": "",
             "%": "",
         }
-        self.pi = parse_latex("\\pi")
+        self.pi = sp.pi
         self.precision = 1e-8  # Default precision for comparison
 
     def split_by_comma(self, expr: str):
@@ -186,8 +202,8 @@ class AutoScoringJudge:
         exp1 = extract_expression(exp1)
         exp2 = extract_expression(exp2)
 
-        expr1_sym = sympify(parse_latex(exp1))
-        expr2_sym = sympify(parse_latex(exp2))
+        expr1_sym = sympify(_parse_latex_safe(exp1))
+        expr2_sym = sympify(_parse_latex_safe(exp2))
 
         if expr1_sym == expr2_sym:
             return True
