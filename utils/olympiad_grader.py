@@ -386,7 +386,7 @@ class AutoScoringJudge:
 if __name__ == "__main__":
     scorer = AutoScoringJudge()
     
-    exp1 = r"*** We can get the question's Final Answer: \boxed{2}, \boxed{3}, \boxed{4}."
+    exp1 = "*** We can get the question's Final Answer: \boxed{2}, \boxed{3}, \boxed{4}."
     exp2 = "2,3,4"
     precision = 1e-4
 

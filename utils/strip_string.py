@@ -398,26 +398,56 @@ def extract_answer(pred_str, data_name, use_last_number=True):
         tmp = pred_str.split("final answer is $", 1)[1]
         pred = tmp.split("$. I hope", 1)[0].strip()
     elif "boxed" in pred_str:
-        ans = pred_str.split("boxed")[-1]
-        if len(ans) == 0:
-            return ""
-        elif ans[0] == "{":
-            stack = 1
-            a = ""
-            for c in ans[1:]:
-                if c == "{":
-                    stack += 1
-                    a += c
-                elif c == "}":
-                    stack -= 1
-                    if stack == 0:
-                        break
-                    a += c
-                else:
-                    a += c
-        else:
-            a = ans.split("$")[0].strip()
-        pred = a
+        parts = []
+        i = 0
+        key = "boxed"
+        L = len(key)
+
+        while True:
+            k = pred_str.find(key, i)
+            if k == -1:
+                break
+
+            ans = pred_str[k + L:]
+            if not ans:
+                i = k + L
+                continue
+
+            if ans[0] == "{":
+                # 原有的栈逻辑，扩展为多次提取
+                stack = 1
+                a_chars = []
+                j = 1  # 从 '{' 后第一个字符开始
+                while j < len(ans) and stack > 0:
+                    c = ans[j]
+                    if c == "{":
+                        stack += 1
+                        a_chars.append(c)
+                    elif c == "}":
+                        stack -= 1
+                        if stack == 0:
+                            j += 1  # 吃掉闭合花括号
+                            break
+                        a_chars.append(c)
+                    else:
+                        a_chars.append(c)
+                    j += 1
+                a = "".join(a_chars).strip()
+                if a:
+                    parts.append(a)
+                # 移动主指针，继续找下一个 boxed
+                i = k + L + j
+            else:
+                # 沿用你原来的无花括号分支：截到下一个 $
+                end = ans.find("$")
+                if end == -1:
+                    end = len(ans)
+                a = ans[:end].strip()
+                if a:
+                    parts.append(a)
+                i = k + L + end
+        pred = ",".join(parts)
+
     elif "he answer is" in pred_str:
         pred = pred_str.split("he answer is")[-1].strip()
     elif "final answer is" in pred_str:
