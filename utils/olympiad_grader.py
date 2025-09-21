@@ -386,8 +386,8 @@ class AutoScoringJudge:
 if __name__ == "__main__":
     scorer = AutoScoringJudge()
     
-    exp1 = "f(x)=1, f(x)=x-2"
-    exp2 = "f(x)=1,f(x)=-2+x"
+    exp1 = "*** We can get the question's Final Answer: \boxed{2}, \boxed{3}, \boxed{4}."
+    exp2 = "2,3,4"
     precision = 1e-4
 
     res = scorer.judge(exp1, exp2, precision)
