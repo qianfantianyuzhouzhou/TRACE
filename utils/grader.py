@@ -551,10 +551,11 @@ def _test_math_equal():
     # pred = "(0.6,2.6667]"
     # gt = "(\\frac{3}{5},\\frac{8}{3}]"
 
-    gt = "x+2n+1"
-    pred = "x+1"
 
-    print(math_equal(pred, gt, timeout=True))
+    from strip_string import extract_answer
+    exp1 = "*** We can get the question's Final Answer: \boxed{2}, \boxed{3}, \boxed{4}."
+    exp2 = "2,3,4"
+    print(math_equal(extract_answer(exp1), exp2, timeout=True))
 
 
 if __name__ == "__main__":
