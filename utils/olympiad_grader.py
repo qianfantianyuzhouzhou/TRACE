@@ -8,20 +8,37 @@ from latex2sympy2 import latex2sympy
 import sys
 import math
 
-def _parse_latex_safe(s: str):
-    # 先试 parse_latex，失败就试 latex2sympy，再失败再试 parse_expr，最后 sympify
-    try:
-        return parse_latex(s)
-    except Exception:
+from sympy import sympify
+try:
+    from sympy.parsing.latex import parse_latex as _sympy_parse
+except Exception:
+    _sympy_parse = None
+
+try:
+    from latex2sympy2 import latex2sympy as _l2s
+except Exception:
+    _l2s = None
+
+def _to_sympy(s: str):
+    # 去掉无用空格
+    s = s.strip()
+    # 1) 尝试 sympy 的 LaTeX 解析
+    if _sympy_parse is not None:
         try:
-            from latex2sympy2 import latex2sympy
-            return latex2sympy(s)
+            return _sympy_parse(s)
         except Exception:
-            try:
-                return parse_expr(s)
-            except Exception:
-                from sympy import sympify
-                return sympify(s)
+            pass
+    # 2) 尝试 latex2sympy2
+    if _l2s is not None:
+        try:
+            return _l2s(s)
+        except Exception:
+            pass
+    # 3) 退回普通解析
+    try:
+        return sympify(s, evaluate=False)
+    except Exception:
+        return sympify(s)
 
 class AutoScoringJudge:
     def __init__(self):
@@ -202,8 +219,8 @@ class AutoScoringJudge:
         exp1 = extract_expression(exp1)
         exp2 = extract_expression(exp2)
 
-        expr1_sym = sympify(_parse_latex_safe(exp1))
-        expr2_sym = sympify(_parse_latex_safe(exp2))
+        expr1_sym = sympify(_to_sympy(exp1))
+        expr2_sym = sympify(_to_sympy(exp2))
 
         if expr1_sym == expr2_sym:
             return True
