@@ -90,7 +90,7 @@ def certainty_from_choice(top_probs):
     return C
 
 def para_gen(err_record: dict, args):
-    target_len = max(len(err_record["gt_ans"]) // 2, 20)  # 目标长度
+    target_len = max(len(err_record["gt_ans"]) // 2, 30)  # 目标长度
     all_text = ""
     all_logits = []
     next_token = None
@@ -108,7 +108,7 @@ def para_gen(err_record: dict, args):
             need_get_next_token_prob=True,
             stop_tokens=["\n", "\n\n"],
             next_token=next_token,
-            max_tokens=min(len(err_record["gt_ans"]) // 2, 30),  # 每次最多30，且至少1
+            max_tokens=20, 
             n_sampling=1
         )
 
