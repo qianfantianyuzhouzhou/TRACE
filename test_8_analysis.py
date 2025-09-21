@@ -181,7 +181,7 @@ if __name__ == "__main__":
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
     output_path = Path("llm_output") / f"{data_name}/{model_name}"
     output_path.mkdir(parents=True, exist_ok=True)
-    confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
+    # confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
 
     errs = []
     for i,samples in enumerate(log_entrys):
@@ -201,7 +201,7 @@ if __name__ == "__main__":
         err_record["recheck_equal_prompt"] = get_answer_prompt
     
     
-    max_workers = min(32, max(1, len(errs)))
+    max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
     with ThreadPoolExecutor(max_workers=max_workers) as ex:
         futures = {ex.submit(para_gen, err_record, args, idx): idx
                 for idx, err_record in enumerate(errs)}
