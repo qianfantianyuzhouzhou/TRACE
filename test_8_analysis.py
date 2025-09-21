@@ -206,15 +206,21 @@ if __name__ == "__main__":
         futures = {ex.submit(para_gen, err_record, args): idx
                 for idx, err_record in enumerate(errs)}
 
-        for fut in tqdm(as_completed(futures), total=len(futures), desc="Rejudging"):
-            idx = futures[fut]
-            temp_action, confidence, is_equal = fut.result()
+        with tqdm(total=len(futures), desc="Rejudging", dynamic_ncols=True) as pbar:
+                for fut in as_completed(futures):
+                    idx = futures[fut]
+                    try:
+                        temp_action, confidence, is_equal = fut.result()
+                    except Exception as e:
+                        temp_action = f"[para_gen_failed] {type(e).__name__}: {e}"
+                        confidence = None
+                        is_equal = None
 
-            errs[idx]["rejudge_output"] = temp_action   # 对应 para_gen 的 temp_action
-            errs[idx]["rejudge_conf"] = confidence      # 对应 para_gen 的 confidence
-            errs[idx]["rejudge_equal"] = is_equal       # 对应 para_gen 的 is_equal
-
-
+                    errs[idx]["rejudge_output"] = temp_action
+                    errs[idx]["rejudge_conf"] = confidence
+                    errs[idx]["rejudge_equal"] = is_equal
+                    pbar.update(1)  # 手动递增
+                    
     # 保存到 output_path/_err.json
     err_path = output_path / "err.jsonl"
     with open(err_path, "w", encoding="utf-8") as f:
