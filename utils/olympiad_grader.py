@@ -369,8 +369,8 @@ class AutoScoringJudge:
 if __name__ == "__main__":
     scorer = AutoScoringJudge()
     
-    exp1 = "10^{10^{10^{10}}}"
-    exp2 = "10^{10}"
+    exp1 = "f(x)=1, f(x)=x-2"
+    exp2 = "f(x)=1,f(x)=-2+x"
     precision = 1e-4
 
     res = scorer.judge(exp1, exp2, precision)
