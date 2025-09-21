@@ -19,6 +19,7 @@ import matplotlib.pyplot as plt
 from scipy.stats import gaussian_kde
 from statistics import mean
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 def confidence_statistics(log_entrys,output_dir):
     os.makedirs(output_dir, exist_ok=True)
@@ -72,7 +73,68 @@ def confidence_statistics(log_entrys,output_dir):
     else:
         print("⚠ 样本不足，无法绘制 KDE 图(至少每类2个数据)")
 
+def certainty_from_choice(top_probs):
+    H_norm = []
+    for top in top_probs: # top 是 {token: logp, ....}
+        token_probs = list(top.values())
+        kept = [p for p in token_probs if p >= 1e-5]
+        s = sum(kept)
+        r = max(0.0, 1.0 - s)
+        k = len(kept)
+        H = -sum(p * math.log(p) for p in kept)
+        # if vocab_size and vocab_size > k and r > 0:
+        #     p_tail = r / (vocab_size - k)
+        #     H += (vocab_size - k) * (-p_tail * math.log(p_tail))
+        H_norm.append(H / math.log(max(2,k)))
+    C = 1.0 - (sum(H_norm) / len(H_norm))
+    return C
 
+def para_gen(err_record: dict, args):
+    target_len = max(len(err_record["gt_ans"]) // 2, 20)  # 目标长度
+    all_text = ""
+    all_logits = []
+    next_token = None
+    completion_tokens = 0
+
+    while True:
+        # 关键：把已生成的 all_text 拼回到 prompt
+        question = err_record["recheck_equal_prompt"] + all_text
+
+        comp_resp = completion_request(
+            question=question,
+            args=args,
+            tree_id=i,  # 保留你现有变量，如果外层传入更稳妥
+            model_id=args.model_name_or_path,
+            need_get_next_token_prob=True,
+            stop_tokens=["\n", "\n\n"],
+            next_token=next_token,
+            max_tokens=min(len(err_record["gt_ans"]) // 2, 30),  # 每次最多30，且至少1
+            n_sampling=1
+        )
+
+        seg_text = comp_resp["texts"][0][0]
+        all_text += seg_text
+        all_logits.extend(comp_resp["logits"][0])
+
+        # 触发续写的判定：本轮生成 token 数
+        gen_tokens = comp_resp["usage"].completion_tokens
+        if gen_tokens is None:
+            # 退化：用 logits 的长度估计
+            gen_tokens = len(comp_resp["logits"][0]) if comp_resp.get("logits") else 0
+        completion_tokens += gen_tokens
+        # 终止条件
+        if (
+            gen_tokens < 29               # 未达到“再续写”的阈值
+            or completion_tokens >= target_len      
+        ):
+            break
+
+    temp_action = "*** We can get the question's Final Answer: \\boxed" + all_text
+    confidence = certainty_from_choice(all_logits)
+    # 更稳：用明确 key；若必须用下标保留你原写法
+    is_equal = math_equal(temp_action, err_record[2], args.data_name)
+
+    return temp_action, confidence, is_equal
 
 from utils.data_loader import load_data
 from collections import defaultdict
@@ -87,7 +149,7 @@ if __name__ == "__main__":
     stop_tokens = ["\n\n"]
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--num_of_models", type=int, default=2)
+    parser.add_argument("--num_of_models", type=int, default=1)
     parser.add_argument("--max_func_call", type=int, default=1)
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
@@ -121,23 +183,61 @@ if __name__ == "__main__":
     output_path.mkdir(parents=True, exist_ok=True)
     confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
 
-    high_conf_errs = []
-    for samples in log_entrys:
-        for item in samples:
+    errs = []
+    for i,samples in enumerate(log_entrys):
+        for j,item in enumerate(samples):
             if (
-                item.get("is_equal") == False and 
-                item.get("confidence", 0) > 0.85
+                item.get("is_equal") == False
             ):
-                high_conf_errs.append(item)
+                err_record = {
+                "log_index": i,
+                "sample_index": j,  
+                **item
+                }
+                errs.append(err_record)
 
-    # 保存到 output_path/high_conf_err.json
-    high_conf_err_path = output_path / "high_conf_err.jsonl"
-    with open(high_conf_err_path, "w", encoding="utf-8") as f:
-        for item in high_conf_errs:
+    for i, err_record in enumerate(errs):
+        get_answer_prompt =  err_record["actions_from_last_endnode"] + "*** We can get the question's Final Answer: \\boxed"
+        err_record["recheck_equal_prompt"] = get_answer_prompt
+    
+    
+    max_workers = min(32, max(1, len(errs)))
+    with ThreadPoolExecutor(max_workers=max_workers) as ex:
+        futures = {ex.submit(para_gen, err_record, args, idx): idx
+                for idx, err_record in enumerate(errs)}
+
+        for fut in as_completed(futures):
+            idx = futures[fut]
+            try:
+                temp_action, confidence, is_equal = fut.result()
+            except Exception as e:
+                # 异常占位，便于后续排查
+                temp_action = f"[para_gen_failed] {type(e).__name__}: {e}"
+                confidence = None
+                is_equal = None
+
+            errs[idx]["rejudge_output"] = temp_action   # 对应 para_gen 的 temp_action
+            errs[idx]["rejudge_conf"] = confidence      # 对应 para_gen 的 confidence
+            errs[idx]["rejudge_equal"] = is_equal       # 对应 para_gen 的 is_equal
+
+
+    # 保存到 output_path/_err.json
+    err_path = output_path / "err.jsonl"
+    with open(err_path, "w", encoding="utf-8") as f:
+        for item in errs:
             json.dump(item, f, ensure_ascii=False)
             f.write("\n")
 
-    print(f"✔ 已保存 {len(high_conf_errs)} 条高置信度错误到: {high_conf_err_path}")
+    print(f"✔ 已保存 {len(errs)} 条高置信度错误到: {err_path}")
+
+    # # 保存到 output_path/high_conf_err.json
+    # high_conf_err_path = output_path / "high_conf_err.jsonl"
+    # with open(high_conf_err_path, "w", encoding="utf-8") as f:
+    #     for item in high_conf_errs:
+    #         json.dump(item, f, ensure_ascii=False)
+    #         f.write("\n")
+
+    # print(f"✔ 已保存 {len(high_conf_errs)} 条高置信度错误到: {high_conf_err_path}")
 
 
 
