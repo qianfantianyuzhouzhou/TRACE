@@ -113,7 +113,7 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
         print(f"[Q{i}] yes prob = {yes_prob:.4f}, no prob = {no_prob:.4f}")
 
         if yes_prob > no_prob:
-            target_len = max(len(sample[2]), 30)  # 目标长度
+            target_len = max(len(str(sample[2])), 30)  # 目标长度
             all_text = ""
             all_logits = []
             next_token = None
