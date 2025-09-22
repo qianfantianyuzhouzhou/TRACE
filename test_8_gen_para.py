@@ -71,6 +71,7 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
         gen_prompt = sample[1] + generated_output
 
         new_action = cut_resp
+        action_from_last_node = test_text + new_action + "\n\n"
 
         test_text_input = (
             test_text
@@ -150,7 +151,6 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
                 ):
                     break
 
-            action_from_last_node = test_text + new_action + "\n\n"
             confidence = certainty_from_choice(all_logits)
 
             temp_action = "*** We can get the question's Final Answer: \\boxed" + all_text
@@ -201,7 +201,7 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
                 "question": sample[0],
                 "gt_ans": sample[2],
                 "stop_matches": stop_matches,
-                "actions_from_last_endnode": test_text,
+                "actions_from_last_endnode": action_from_last_node,
                 "output": new_action,
                 "actions_from_root": generated_output,
                 "model_id": args.model_name_or_path,
@@ -217,7 +217,6 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
         with open(output_file, "a", encoding="utf-8") as f:
             for row in written_rows:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
-
     print(f"[Q{i}] finished.")
 
 def batched_stream_completion_cut_before_match(
@@ -325,32 +324,7 @@ def construct_prompt(question):
     full_prompt = full_prompt + "<think>\n"
     return full_prompt.strip(" ")
 
-def extract_json_objects(text):
-        # 匹配 {"step": 数字, "content": "..."}，允许换行内容（非贪婪匹配）
-        pattern = r'\{"step":\s*(\d+),\s*"content":\s*"(.*?)"\}'
-        matches = re.findall(pattern, text, flags=re.DOTALL)
 
-        result = []
-        for step, content in matches:
-            json_str = json.dumps({"step": int(step), "content": content})
-            try:
-                obj = json.loads(json_str)
-                result.append(obj)
-            except json.JSONDecodeError as e:
-                print(f"解析失败: {e}，内容为：{json_str[:50]}...")
-        return result
-
-
-def test_similarity(a,b):
-    distance = Levenshtein.distance(a, b)
-    similarity = 1 - distance / max(len(a), len(b))  # 转成 0~1 相似度
-    print(f"相似度：{similarity:.2f}")
-    return similarity
-
-
-def _run_with_kwargs(kwargs):
-    # 注意：必须是顶层可导入函数，若改用进程池要可 picklable
-    return completion_request(**kwargs)
 
 def certainty_from_choice(top_probs):
     H_norm = []
@@ -422,7 +396,7 @@ if __name__ == "__main__":
 
         # 如果你想显示总体进度
         for _ in tqdm(as_completed(futures), total=len(futures), desc="Processing", disable=False):
-            pass
+            fut.result()
 
 
 
