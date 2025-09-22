@@ -230,11 +230,25 @@ if __name__ == "__main__":
                         re_error += 1
                         total_false_conf += confidence
                     pbar.update(1)  # 手动递增
-    
+                    
+                    log_entrys[errs[idx]["log_index"]][errs[idx]["sample_index"]]["answer"] = temp_action
+                    log_entrys[errs[idx]["log_index"]][errs[idx]["sample_index"]]["confidence"] = confidence
+                    log_entrys[errs[idx]["log_index"]][errs[idx]["sample_index"]]["llm_judge_equal"] = llm_rejudge_equal
+
     print(f"recorrect the number of the answer: {re_correct}, true confidence is {total_true_conf / re_correct}\n")
     print(f"false the number of the answer: {re_error}, true confidence is {total_false_conf / re_error}\n")
     
-    # 保存到 output_path/_err.json
+
+    recheck_step = output_path / "recheck_step.jsonl"
+    with open(recheck_step, "w", encoding="utf-8") as f:
+        for samples in log_entrys:       # log_entrys 是二维 list
+            for item in samples:
+                json.dump(item, f, ensure_ascii=False)
+                f.write("\n")
+
+    print(f"✔ 已保存 {sum(len(s) for s in log_entrys)} 条更新后的记录到: {recheck_step}")
+
+    # 保存到 output_path/_err.jsonl
     err_path = output_path / "err.jsonl"
     with open(err_path, "w", encoding="utf-8") as f:
         for item in errs:
@@ -242,6 +256,7 @@ if __name__ == "__main__":
             f.write("\n")
 
     print(f"✔ 已保存 {len(errs)} 条高置信度错误到: {err_path}")
+    confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
 
     # # 保存到 output_path/high_conf_err.json
     # high_conf_err_path = output_path / "high_conf_err.jsonl"
