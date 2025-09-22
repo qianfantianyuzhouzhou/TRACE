@@ -206,7 +206,10 @@ if __name__ == "__main__":
         get_answer_prompt =  err_record["actions_from_last_endnode"] + "*** We can get the question's Final Answer: \\boxed"
         err_record["recheck_equal_prompt"] = get_answer_prompt
     
-    
+    re_correct = 0
+    re_error = 0
+    total_false_conf = 0
+    total_true_conf = 0
     max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
     with ThreadPoolExecutor(max_workers=max_workers) as ex:
         futures = {ex.submit(para_gen, err_record, args): idx
@@ -215,13 +218,22 @@ if __name__ == "__main__":
         with tqdm(total=len(futures), desc="Rejudging", dynamic_ncols=True) as pbar:
                 for fut in as_completed(futures):
                     idx = futures[fut]
-                    temp_action, confidence, is_equal = fut.result()
+                    temp_action, confidence, llm_rejudge_equal = fut.result()
 
                     errs[idx]["rejudge_output"] = temp_action
                     errs[idx]["rejudge_conf"] = confidence
-                    errs[idx]["rejudge_equal"] = is_equal
+                    errs[idx]["rejudge_equal"] = llm_rejudge_equal
+                    if llm_rejudge_equal[0] == "True":
+                        re_correct += 1
+                        total_true_conf += confidence
+                    elif llm_rejudge_equal[0] == "False":
+                        re_error += 1
+                        total_false_conf += confidence
                     pbar.update(1)  # 手动递增
-
+    
+    print(f"recorrect the number of the answer: {re_correct}, true confidence is {total_true_conf / re_correct}\n")
+    print(f"false the number of the answer: {re_error}, true confidence is {total_false_conf / re_error}\n")
+    
     # 保存到 output_path/_err.json
     err_path = output_path / "err.jsonl"
     with open(err_path, "w", encoding="utf-8") as f:
