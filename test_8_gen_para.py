@@ -112,7 +112,6 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
         print(f"[Q{i}] yes prob = {yes_prob:.4f}, no prob = {no_prob:.4f}")
 
         if yes_prob > no_prob:
-
             target_len = max(len(sample[2]), 30)  # 目标长度
             all_text = ""
             all_logits = []
@@ -384,7 +383,7 @@ if __name__ == "__main__":
     examples = examples.select(range(min(len(examples),200)))
     api_model_name = "qwen-plus"
     data_name = args.data_name
-    match_limit = 17
+    match_limit = 13
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
 
     samples = []
