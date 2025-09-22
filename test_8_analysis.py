@@ -241,6 +241,7 @@ def check_pass_rate(log_entrys, args, output_path):
     total_groups = len(log_entrys)
     pass_any_count = 0
     pass_last_count = 0
+    pass_first_count = 0
 
     for group in log_entrys:
         # 1) 是否曾经出现过 True
@@ -253,13 +254,22 @@ def check_pass_rate(log_entrys, args, output_path):
                 last_is_true = parse_is_true(entry)
                 break
 
+        first_is_true = False
+        for entry in group:
+            if "is_equal" in entry or "llm_judge_equal" in entry:
+                first_is_true = parse_is_true(entry)
+                break
+
         if has_true:
             pass_any_count += 1
         if last_is_true:
             pass_last_count += 1
+        if first_is_true:
+            pass_first_count += 1
 
     pass_any_rate = pass_any_count / total_groups if total_groups > 0 else 0.0
     pass_last_rate = pass_last_count / total_groups if total_groups > 0 else 0.0
+    pass_first_rate = pass_first_count / total_groups if total_groups > 0 else 0.0
 
     # 保存结果
     os.makedirs(output_path, exist_ok=True)
@@ -268,13 +278,17 @@ def check_pass_rate(log_entrys, args, output_path):
         f.write(f"总分组数量: {total_groups}\n")
         f.write(f"至少一次通过数量: {pass_any_count}\n")
         f.write(f"最后一次通过数量: {pass_last_count}\n")
+        f.write(f"第一次通过数量: {pass_first_count}\n")
         f.write(f"至少一次通过率: {pass_any_rate:.2%}\n")
         f.write(f"最后一次通过率: {pass_last_rate:.2%}\n")
+        f.write(f"第一次通过率: {pass_first_rate:.2%}\n")
     print(f"总分组数量: {total_groups}\n")
     print(f"至少一次通过数量: {pass_any_count}\n")
     print(f"最后一次通过数量: {pass_last_count}\n")
+    f.write(f"第一次通过数量: {pass_first_count}\n")
     print(f"至少一次通过率: {pass_any_rate:.2%}\n")
     print(f"最后一次通过率: {pass_last_rate:.2%}\n")
+    print(f"第一次通过率: {pass_first_rate:.2%}\n")
     print(f"分析结果已保存至: {output_file}")
         
 from utils.data_loader import load_data
