@@ -371,7 +371,7 @@ def certainty_from_choice(top_probs):
 #TODO:llm_judge要改一下
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--num_of_models", type=int, default=2)
+    parser.add_argument("--num_of_models", type=int, default=1)
     parser.add_argument("--max_func_call", type=int, default=1)
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)

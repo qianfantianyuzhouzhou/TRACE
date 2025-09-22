@@ -142,6 +142,79 @@ def para_gen(err_record: dict, args):
     )
     return temp_action, confidence, llm_judge_equal
 
+
+
+def recheck_errs(log_entrys,args,output_path):
+    errs = []
+    for i,samples in enumerate(log_entrys):
+        for j,item in enumerate(samples):
+            if (
+                item.get("is_equal") == False
+            ):
+                err_record = {
+                "log_index": i,
+                "sample_index": j,  
+                **item
+                }
+                errs.append(err_record)
+
+    for i, err_record in enumerate(errs):
+        get_answer_prompt =  err_record["actions_from_last_endnode"] + "*** We can get the question's Final Answer: \\boxed"
+        err_record["recheck_equal_prompt"] = get_answer_prompt
+    
+    re_correct = 0
+    re_error = 0
+    total_false_conf = 0
+    total_true_conf = 0
+    max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
+    with ThreadPoolExecutor(max_workers=max_workers) as ex:
+        futures = {ex.submit(para_gen, err_record, args): idx
+                for idx, err_record in enumerate(errs)}
+
+        with tqdm(total=len(futures), desc="Rejudging", dynamic_ncols=True) as pbar:
+                for fut in as_completed(futures):
+                    idx = futures[fut]
+                    temp_action, confidence, llm_rejudge_equal = fut.result()
+
+                    errs[idx]["rejudge_output"] = temp_action
+                    errs[idx]["rejudge_conf"] = confidence
+                    errs[idx]["rejudge_equal"] = llm_rejudge_equal
+                    if llm_rejudge_equal[0] == "True":
+                        re_correct += 1
+                        total_true_conf += confidence
+                    elif llm_rejudge_equal[0] == "False":
+                        re_error += 1
+                        total_false_conf += confidence
+                    pbar.update(1)  # 手动递增
+                    
+                    log_entrys[errs[idx]["log_index"]][errs[idx]["sample_index"]]["temp_action"] = temp_action
+                    log_entrys[errs[idx]["log_index"]][errs[idx]["sample_index"]]["answer"] = extract_answer(temp_action)
+                    log_entrys[errs[idx]["log_index"]][errs[idx]["sample_index"]]["confidence"] = confidence
+                    log_entrys[errs[idx]["log_index"]][errs[idx]["sample_index"]]["llm_judge_equal"] = llm_rejudge_equal
+
+    print(f"recorrect the number of the answer: {re_correct}, true confidence is {total_true_conf / re_correct}\n")
+    print(f"false the number of the answer: {re_error}, true confidence is {total_false_conf / re_error}\n")
+    
+
+    recheck_step = output_path / "recheck_step.jsonl"
+    with open(recheck_step, "w", encoding="utf-8") as f:
+        for samples in log_entrys:       # log_entrys 是二维 list
+            for item in samples:
+                json.dump(item, f, ensure_ascii=False)
+                f.write("\n")
+
+    print(f"✔ 已保存 {sum(len(s) for s in log_entrys)} 条更新后的记录到: {recheck_step}")
+
+    # 保存到 output_path/_err.jsonl
+    err_path = output_path / "err.jsonl"
+    with open(err_path, "w", encoding="utf-8") as f:
+        for item in errs:
+            json.dump(item, f, ensure_ascii=False)
+            f.write("\n")
+
+    print(f"✔ 已保存 {len(errs)} 条高置信度错误到: {err_path}")
+    confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
+
 from utils.data_loader import load_data
 from collections import defaultdict
 
@@ -189,74 +262,23 @@ if __name__ == "__main__":
     output_path.mkdir(parents=True, exist_ok=True)
     # confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
 
-    errs = []
-    for i,samples in enumerate(log_entrys):
-        for j,item in enumerate(samples):
-            if (
-                item.get("is_equal") == False
-            ):
-                err_record = {
-                "log_index": i,
-                "sample_index": j,  
-                **item
-                }
-                errs.append(err_record)
+    # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
 
-    for i, err_record in enumerate(errs):
-        get_answer_prompt =  err_record["actions_from_last_endnode"] + "*** We can get the question's Final Answer: \\boxed"
-        err_record["recheck_equal_prompt"] = get_answer_prompt
-    
-    re_correct = 0
-    re_error = 0
-    total_false_conf = 0
-    total_true_conf = 0
-    max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
-    with ThreadPoolExecutor(max_workers=max_workers) as ex:
-        futures = {ex.submit(para_gen, err_record, args): idx
-                for idx, err_record in enumerate(errs)}
 
-        with tqdm(total=len(futures), desc="Rejudging", dynamic_ncols=True) as pbar:
-                for fut in as_completed(futures):
-                    idx = futures[fut]
-                    temp_action, confidence, llm_rejudge_equal = fut.result()
 
-                    errs[idx]["rejudge_output"] = temp_action
-                    errs[idx]["rejudge_conf"] = confidence
-                    errs[idx]["rejudge_equal"] = llm_rejudge_equal
-                    if llm_rejudge_equal[0] == "True":
-                        re_correct += 1
-                        total_true_conf += confidence
-                    elif llm_rejudge_equal[0] == "False":
-                        re_error += 1
-                        total_false_conf += confidence
-                    pbar.update(1)  # 手动递增
-                    
-                    log_entrys[errs[idx]["log_index"]][errs[idx]["sample_index"]]["answer"] = temp_action
-                    log_entrys[errs[idx]["log_index"]][errs[idx]["sample_index"]]["confidence"] = confidence
-                    log_entrys[errs[idx]["log_index"]][errs[idx]["sample_index"]]["llm_judge_equal"] = llm_rejudge_equal
 
-    print(f"recorrect the number of the answer: {re_correct}, true confidence is {total_true_conf / re_correct}\n")
-    print(f"false the number of the answer: {re_error}, true confidence is {total_false_conf / re_error}\n")
-    
 
-    recheck_step = output_path / "recheck_step.jsonl"
-    with open(recheck_step, "w", encoding="utf-8") as f:
-        for samples in log_entrys:       # log_entrys 是二维 list
-            for item in samples:
-                json.dump(item, f, ensure_ascii=False)
-                f.write("\n")
 
-    print(f"✔ 已保存 {sum(len(s) for s in log_entrys)} 条更新后的记录到: {recheck_step}")
 
-    # 保存到 output_path/_err.jsonl
-    err_path = output_path / "err.jsonl"
-    with open(err_path, "w", encoding="utf-8") as f:
-        for item in errs:
-            json.dump(item, f, ensure_ascii=False)
-            f.write("\n")
 
-    print(f"✔ 已保存 {len(errs)} 条高置信度错误到: {err_path}")
-    confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
+
+
+
+
+
+
+
+
 
     # # 保存到 output_path/high_conf_err.json
     # high_conf_err_path = output_path / "high_conf_err.jsonl"
