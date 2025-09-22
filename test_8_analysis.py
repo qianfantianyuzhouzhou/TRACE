@@ -294,7 +294,6 @@ def check_pass_rate(log_entrys, args, output_path):
 from utils.data_loader import load_data
 
 if __name__ == "__main__":
-    train_dataset_path = "/home/lijiakun25/math-inference/llm_output/olympiadbench_maths_en/Qwen3-8b/split_steps.jsonl"
     
     model_name = "/home/lijiakun25/models/Qwen3-8b"
     tokenizer = AutoTokenizer.from_pretrained(model_name)
@@ -315,6 +314,7 @@ if __name__ == "__main__":
     examples = examples.select(range(min(len(examples),200)))
     args = parser.parse_args()
 
+    train_dataset_path = f"/home/lijiakun25/math-inference/llm_output/{args.data_name}/Qwen3-8b/split_steps.jsonl"
 
     log_entrys = []
     with open(train_dataset_path, "r", encoding="utf-8") as f:
@@ -337,7 +337,7 @@ if __name__ == "__main__":
     output_path.mkdir(parents=True, exist_ok=True)
 
     check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
-    # confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
+    confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
 
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
 
