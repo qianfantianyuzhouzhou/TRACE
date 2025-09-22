@@ -285,7 +285,7 @@ def check_pass_rate(log_entrys, args, output_path):
     print(f"总分组数量: {total_groups}\n")
     print(f"至少一次通过数量: {pass_any_count}\n")
     print(f"最后一次通过数量: {pass_last_count}\n")
-    f.write(f"第一次通过数量: {pass_first_count}\n")
+    print(f"第一次通过数量: {pass_first_count}\n")
     print(f"至少一次通过率: {pass_any_rate:.2%}\n")
     print(f"最后一次通过率: {pass_last_rate:.2%}\n")
     print(f"第一次通过率: {pass_first_rate:.2%}\n")
