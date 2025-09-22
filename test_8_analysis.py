@@ -89,6 +89,7 @@ def certainty_from_choice(top_probs):
     C = 1.0 - (sum(H_norm) / len(H_norm))
     return C
 
+from test_8_accuracy import llm_judge_once
 def para_gen(err_record: dict, args):
     target_len = max(len(err_record["gt_ans"]), 30)  # 目标长度
     all_text = ""
@@ -106,7 +107,7 @@ def para_gen(err_record: dict, args):
             tree_id=err_record["log_index"],  # 保留你现有变量，如果外层传入更稳妥
             model_id=args.model_name_or_path,
             need_get_next_token_prob=True,
-            stop_tokens=["\n", "\n\n"],
+            stop_tokens=["\n", "\n\n",".","***"],
             next_token=next_token,
             max_tokens=25,
             n_sampling=1
@@ -131,10 +132,15 @@ def para_gen(err_record: dict, args):
 
     temp_action = "*** We can get the question's Final Answer: \\boxed" + all_text
     confidence = certainty_from_choice(all_logits)
-    # 更稳：用明确 key；若必须用下标保留你原写法
-    is_equal = math_equal(temp_action, err_record["gt_ans"], args.data_name)
 
-    return temp_action, confidence, is_equal
+    llm_judge_equal = llm_judge_once(
+        question=err_record["question"],
+        ground_truth=err_record["gt_ans"],
+        partial_response=temp_action,
+        args=args,
+        tree_id=i
+    )
+    return temp_action, confidence, llm_judge_equal
 
 from utils.data_loader import load_data
 from collections import defaultdict
@@ -181,7 +187,7 @@ if __name__ == "__main__":
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
     output_path = Path("llm_output") / f"{data_name}/{model_name}"
     output_path.mkdir(parents=True, exist_ok=True)
-    confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
+    # confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
 
     errs = []
     for i,samples in enumerate(log_entrys):
@@ -196,34 +202,34 @@ if __name__ == "__main__":
                 }
                 errs.append(err_record)
 
-    # for i, err_record in enumerate(errs):
-    #     get_answer_prompt =  err_record["actions_from_last_endnode"] + "*** We can get the question's Final Answer: \\boxed"
-    #     err_record["recheck_equal_prompt"] = get_answer_prompt
+    for i, err_record in enumerate(errs):
+        get_answer_prompt =  err_record["actions_from_last_endnode"] + "*** We can get the question's Final Answer: \\boxed"
+        err_record["recheck_equal_prompt"] = get_answer_prompt
     
     
-    # max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
-    # with ThreadPoolExecutor(max_workers=max_workers) as ex:
-    #     futures = {ex.submit(para_gen, err_record, args): idx
-    #             for idx, err_record in enumerate(errs)}
+    max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
+    with ThreadPoolExecutor(max_workers=max_workers) as ex:
+        futures = {ex.submit(para_gen, err_record, args): idx
+                for idx, err_record in enumerate(errs)}
 
-    #     with tqdm(total=len(futures), desc="Rejudging", dynamic_ncols=True) as pbar:
-    #             for fut in as_completed(futures):
-    #                 idx = futures[fut]
-    #                 temp_action, confidence, is_equal = fut.result()
+        with tqdm(total=len(futures), desc="Rejudging", dynamic_ncols=True) as pbar:
+                for fut in as_completed(futures):
+                    idx = futures[fut]
+                    temp_action, confidence, is_equal = fut.result()
 
-    #                 errs[idx]["rejudge_output"] = temp_action
-    #                 errs[idx]["rejudge_conf"] = confidence
-    #                 errs[idx]["rejudge_equal"] = is_equal
-    #                 pbar.update(1)  # 手动递增
+                    errs[idx]["rejudge_output"] = temp_action
+                    errs[idx]["rejudge_conf"] = confidence
+                    errs[idx]["rejudge_equal"] = is_equal
+                    pbar.update(1)  # 手动递增
 
-    # # 保存到 output_path/_err.json
-    # err_path = output_path / "err.jsonl"
-    # with open(err_path, "w", encoding="utf-8") as f:
-    #     for item in errs:
-    #         json.dump(item, f, ensure_ascii=False)
-    #         f.write("\n")
+    # 保存到 output_path/_err.json
+    err_path = output_path / "err.jsonl"
+    with open(err_path, "w", encoding="utf-8") as f:
+        for item in errs:
+            json.dump(item, f, ensure_ascii=False)
+            f.write("\n")
 
-    # print(f"✔ 已保存 {len(errs)} 条高置信度错误到: {err_path}")
+    print(f"✔ 已保存 {len(errs)} 条高置信度错误到: {err_path}")
 
     # # 保存到 output_path/high_conf_err.json
     # high_conf_err_path = output_path / "high_conf_err.jsonl"
