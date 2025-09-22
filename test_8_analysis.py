@@ -20,6 +20,7 @@ from scipy.stats import gaussian_kde
 from statistics import mean
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from collections import defaultdict
 
 def confidence_statistics(log_entrys,output_dir):
     os.makedirs(output_dir, exist_ok=True)
@@ -215,8 +216,64 @@ def recheck_errs(log_entrys,args,output_path):
     print(f"✔ 已保存 {len(errs)} 条高置信度错误到: {err_path}")
     confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
 
+
+def check_pass_rate(log_entrys, args, output_path):
+    """
+    log_entrys: 已经是 [group1, group2, ...] 的结构，
+                每个 group 是同一 tree_id 的 entry 列表
+    """
+
+    def parse_is_true(entry):
+        """
+        从 entry 中抽取布尔判定:
+        - is_equal: bool
+        - llm_judge_equal: list[str]，取第一个元素，看是不是 "True"
+        """
+        if "is_equal" in entry and "llm_judge_equal" in entry:
+            if entry.get("is_equal") is True:
+                return True
+            llm = entry.get("llm_judge_equal")
+            if isinstance(llm, list) and len(llm) > 0:
+                return str(llm[0]).strip().lower() == "true"
+            return False
+        return False
+
+    total_groups = len(log_entrys)
+    pass_any_count = 0
+    pass_last_count = 0
+
+    for group in log_entrys:
+        # 1) 是否曾经出现过 True
+        has_true = any(parse_is_true(entry) for entry in group)
+
+        # 2) 找最后一个带判定字段的 entry
+        last_is_true = False
+        for entry in reversed(group):
+            if "is_equal" in entry or "llm_judge_equal" in entry:
+                last_is_true = parse_is_true(entry)
+                break
+
+        if has_true:
+            pass_any_count += 1
+        if last_is_true:
+            pass_last_count += 1
+
+    pass_any_rate = pass_any_count / total_groups if total_groups > 0 else 0.0
+    pass_last_rate = pass_last_count / total_groups if total_groups > 0 else 0.0
+
+    # 保存结果
+    os.makedirs(output_path, exist_ok=True)
+    output_file = os.path.join(output_path, "analysis.txt")
+    with open(output_file, "w", encoding="utf-8") as f:
+        f.write(f"总分组数量: {total_groups}\n")
+        f.write(f"至少一次通过数量: {pass_any_count}\n")
+        f.write(f"最后一次通过数量: {pass_last_count}\n")
+        f.write(f"至少一次通过率: {pass_any_rate:.2%}\n")
+        f.write(f"最后一次通过率: {pass_last_rate:.2%}\n")
+
+    print(f"分析结果已保存至: {output_file}")
+        
 from utils.data_loader import load_data
-from collections import defaultdict
 
 if __name__ == "__main__":
     train_dataset_path = "/home/lijiakun25/math-inference/llm_output/olympiadbench_maths_en/Qwen3-8b/split_steps.jsonl"
@@ -260,6 +317,8 @@ if __name__ == "__main__":
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
     output_path = Path("llm_output") / f"{data_name}/{model_name}"
     output_path.mkdir(parents=True, exist_ok=True)
+
+    
     # confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
 
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
