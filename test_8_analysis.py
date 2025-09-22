@@ -138,7 +138,7 @@ def para_gen(err_record: dict, args):
         ground_truth=err_record["gt_ans"],
         partial_response=temp_action,
         args=args,
-        tree_id=i
+        tree_id=err_record["log_index"]
     )
     return temp_action, confidence, llm_judge_equal
 
