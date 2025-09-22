@@ -26,6 +26,7 @@ import Levenshtein
 import re
 from threading import Lock
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import copy
 
 
 file_lock = Lock()
@@ -111,38 +112,61 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
         print(f"[Q{i}] yes prob = {yes_prob:.4f}, no prob = {no_prob:.4f}")
 
         if yes_prob > no_prob:
-            get_answer_prompt = test_text + new_action + "*** We can get the question's Final Answer: \\boxed"
-            comp_resp = completion_request(
-                question=get_answer_prompt,
-                args=args,
-                tree_id=i,
-                model_id=args.model_name_or_path,
-                need_get_next_token_prob=True,
-                stop_tokens=["\n", "\n\n"],
-                next_token=None,
-                max_tokens=max(len(sample[2])/2,20),
-                n_sampling=1
-            )
-            temp_action = "*** We can get the question's Final Answer: \\boxed" + comp_resp["texts"][0][0]
-            new_prompt = test_text + new_action + "\n\n"
 
+            target_len = max(len(sample[2]), 30)  # 目标长度
+            all_text = ""
+            all_logits = []
+            next_token = None
+            completion_tokens = 0
+            get_answer_prompt = test_text + new_action + "*** We can get the question's Final Answer: \\boxed"
+            while True:
+                # 关键：把已生成的 all_text 拼回到 prompt
+                continue_get_answer_prompt = get_answer_prompt + all_text
+                comp_resp = completion_request(
+                    question=continue_get_answer_prompt,
+                    args=args,
+                    tree_id=i,  # 保留你现有变量，如果外层传入更稳妥
+                    model_id=args.model_name_or_path,
+                    need_get_next_token_prob=True,
+                    stop_tokens=["\n", "\n\n",".","***"],
+                    next_token=next_token,
+                    max_tokens=25,
+                    n_sampling=1
+                )
+
+                seg_text = comp_resp["texts"][0][0]
+                all_text += seg_text
+                all_logits.extend(comp_resp["logits"][0])
+
+                # 触发续写的判定：本轮生成 token 数
+                gen_tokens = comp_resp["usage"].completion_tokens
+                if gen_tokens is None:
+                    # 退化：用 logits 的长度估计
+                    gen_tokens = len(comp_resp["logits"][0]) if comp_resp.get("logits") else 0
+                completion_tokens += gen_tokens
+                # 终止条件
+                if (
+                    gen_tokens < 24               # 未达到“再续写”的阈值
+                    or completion_tokens >= target_len      
+                ):
+                    break
+
+            action_from_last_node = test_text + new_action + "\n\n"
+            confidence = certainty_from_choice(all_logits)
+
+            temp_action = "*** We can get the question's Final Answer: \\boxed" + all_text
             new_ans = extract_answer(temp_action, data_name=data_name)
-            confidence = certainty_from_choice(comp_resp["logits"][0])
             is_equal = math_equal(new_ans, sample[2])
 
 
             # 修正原代码的小拼写: startwith -> startswith
-            llm_judge_equal = None
-            if data_name.startswith("olympiadbench") or data_name.startswith("aime"):
-                llm_judge_equal = llm_judge_once(
-                    question=sample[0],
-                    ground_truth=sample[2],
-                    partial_response=temp_action,
-                    args=args,
-                    tree_id=i
-                )
-            else:
-                llm_judge_equal = True
+            llm_judge_equal = llm_judge_once(
+                question=sample[0],
+                ground_truth=sample[2],
+                partial_response=temp_action,
+                args=args,
+                tree_id=i
+            )
             llm_judge_equal_print = llm_judge_equal[:3]
             print(
                 f"[Q{i}] confidence={confidence:.4f}, is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
@@ -157,7 +181,7 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
                 "question": sample[0],
                 "gt_ans": sample[2],
                 "stop_matches": stop_matches,
-                "actions_from_last_endnode": new_prompt,
+                "actions_from_last_endnode": action_from_last_node,
                 "output": new_action,
                 "actions_from_root": generated_output,
                 "temp_action": temp_action,
@@ -166,8 +190,8 @@ def process_one_sample_and_write(i, sample, args, stop_seqs, match_limit, data_n
                 "is_equal": is_equal,
                 "llm_judge_equal": llm_judge_equal,
                 "model_id": args.model_name_or_path,
-                "pre_step_answer": answer_list,
-                "pre_step_confidence": confidence_list,
+                "pre_step_answer": copy.deepcopy(answer_list),
+                "pre_step_confidence": copy.deepcopy(confidence_list),
             }
             written_rows.append(row)
             test_text = origin_prompt
