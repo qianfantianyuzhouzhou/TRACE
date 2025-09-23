@@ -290,7 +290,89 @@ def check_pass_rate(log_entrys, args, output_path):
     print(f"最后一次通过率: {pass_last_rate:.2%}\n")
     print(f"第一次通过率: {pass_first_rate:.2%}\n")
     print(f"分析结果已保存至: {output_file}")
-        
+
+    # 新增：首个 confidence>=0.85 的节点
+    hi_conf_found_count = 0
+    hi_conf_pass_count  = 0
+    hi_conf_step_count = 0
+
+    # 新增：连续三次相同答案（首个满足处）
+    three_same_found_count = 0
+    three_same_pass_count  = 0
+    three_same_step_count = 0
+    for group in log_entrys:
+        first_hi_conf_entry = None
+        for i,e in enumerate(group):
+            conf = e.get("confidence", None)
+            if conf is not None and conf >= 0.85:
+                first_hi_conf_entry = e
+                hi_conf_step_count = hi_conf_step_count + 1 + i
+                break
+
+        if first_hi_conf_entry is not None:
+            hi_conf_found_count += 1
+            if parse_is_true(first_hi_conf_entry):
+                hi_conf_pass_count += 1
+        else:
+            hi_conf_step_count += len(group)
+
+        # ---------- 5) 连续三次答案相同（首个满足） ----------
+        # 只考虑带有 'answer' 的 entry；忽略缺失该字段的
+        seq_answer = None
+        seq_len = 0
+        first_seq_idx = None  # 记录首个满足长度>=3 的答案文本
+        for i,e in enumerate(group):
+            if "answer" not in e:
+                continue
+            cur = e.get("answer")
+            same_as_prev = False
+            if seq_answer is None:
+                seq_answer = cur
+                seq_len = 1
+            else:
+                same_as_prev = bool(math_equal(cur, seq_answer))
+                if same_as_prev:
+                    seq_len += 1
+                else:
+                    seq_answer = cur
+                    seq_len = 1
+
+                if seq_len >= 3:
+                    first_seq_idx = i  # i 即第三次的位置
+                    break
+
+        if first_seq_idx is not None:
+            three_same_found_count += 1
+            three_same_step_count = three_same_step_count + first_seq_idx + 1
+            entry_i = group[first_seq_idx]
+            if parse_is_true(entry_i):
+                three_same_pass_count += 1
+        else:
+            three_same_step_count += len(group)
+    # ===== 计算比率 =====
+    hi_conf_rate_over_found = (hi_conf_pass_count / hi_conf_found_count) if hi_conf_found_count > 0 else 0.0
+    hi_conf_rate_over_total = (hi_conf_pass_count / total_groups) if total_groups > 0 else 0.0
+
+    three_same_rate_over_found = (three_same_pass_count / three_same_found_count) if three_same_found_count > 0 else 0.0
+    three_same_rate_over_total = (three_same_pass_count / total_groups) if total_groups > 0 else 0.0
+
+    # ===== 追加写入到 analysis.txt（严格按你要的字段顺序）=====
+    with open(output_file, "a", encoding="utf-8") as f:
+        f.write("\n—— 首个 confidence >= 0.85 ——\n")
+        f.write(f"出现该节点的分组数: {hi_conf_found_count}\n")
+        f.write(f"其中通过的分组数: {hi_conf_pass_count}\n")
+        f.write(f"总步数: {hi_conf_step_count}\n")
+        f.write(f"通过率（以出现数为分母）: {hi_conf_rate_over_found:.2%}\n")
+        f.write(f"通过率（以总组数为分母）: {hi_conf_rate_over_total:.2%}\n")
+
+        f.write("\n—— 连续三次答案相同 ——\n")
+        f.write(f"出现该节点的分组数: {three_same_found_count}\n")
+        f.write(f"其中通过的分组数: {three_same_pass_count}\n")
+        f.write(f"总步数: {three_same_step_count}\n")
+        f.write(f"通过率（以出现数为分母）: {three_same_rate_over_found:.2%}\n")
+        f.write(f"通过率（以总组数为分母）: {three_same_rate_over_total:.2%}\n")
+
+            
 from utils.data_loader import load_data
 
 if __name__ == "__main__":
