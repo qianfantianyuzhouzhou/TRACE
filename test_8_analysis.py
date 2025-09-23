@@ -440,7 +440,7 @@ if __name__ == "__main__":
     output_path.mkdir(parents=True, exist_ok=True)
 
     check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
-    confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
+    # confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
 
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
 
