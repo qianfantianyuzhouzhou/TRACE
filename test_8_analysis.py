@@ -382,7 +382,9 @@ def check_pass_rate(log_entrys, args, output_path):
         else:
             for entry in reversed(group):
                 if "is_equal" in entry or "llm_judge_equal" in entry:
-                    three_same_until_last_pass_count += 1
+                    if parse_is_true(entry):
+                        three_same_until_last_pass_count += 1
+                        break
             three_same_step_count += len(group)
 
 
