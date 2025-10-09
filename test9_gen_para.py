@@ -116,7 +116,7 @@ def process_one_sample_and_write(i, n_of_sampling, sample, args, stop_seqs, matc
             )
 
             confidence = certainty_from_choice(get_ans_resp["logits"][0])
-            temp_action = "*** We can get the question's Final Answer: \\boxed" + get_ans_resp["logits"][0]
+            temp_action = "*** We can get the question's Final Answer: \\boxed" + get_ans_resp["texts"][0][0]
             new_ans = extract_answer(temp_action, data_name=data_name)
             is_equal = math_equal(new_ans, sample[2])
 
@@ -129,7 +129,7 @@ def process_one_sample_and_write(i, n_of_sampling, sample, args, stop_seqs, matc
             )
             llm_judge_equal_print = llm_judge_equal[:3]
             print(
-                f"[Q{i} Sol{n_of_sampling} step{cnt}] confidence={confidence:.4f}, is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
+                f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={confidence:.4f}, is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
                 f"new_ans={new_ans}, gt_ans={sample[2]}"
             )
             answer_list.append(new_ans)
@@ -308,7 +308,7 @@ if __name__ == "__main__":
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
-    parser.add_argument("--n_samplings",default=2,type=int)
+    parser.add_argument("--n_sampling",default=2,type=int)
     args = parser.parse_args()
 
     examples = load_data(data_name=args.data_name,data_path="")
