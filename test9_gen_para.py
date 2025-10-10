@@ -100,7 +100,7 @@ def process_one_sample_and_write(i, n_of_sampling, sample, args, stop_seqs, matc
             )
             max_n += 1
 
-        print(f"[Q{i} Sol{n_of_sampling} step{cnt}] yes prob = {yes_prob:.4f}, no prob = {no_prob:.4f}")
+        print(f"[Q{i} Solution{n_of_sampling} step{cnt}] yes prob = {yes_prob:.4f}, no prob = {no_prob:.4f}")
 
         if yes_prob > no_prob:
             get_answer_prompt = gen_prompt + "*** We can get the question's Final Answer: \\boxed"
@@ -167,14 +167,14 @@ def process_one_sample_and_write(i, n_of_sampling, sample, args, stop_seqs, matc
             written_rows.append(row)
 
         cnt += 1
-        print(f"[Q{i} Sol{n_of_sampling}] finished step {cnt}.")
+        print(f"[Q{i} Solution{n_of_sampling}] finished step {cnt}.")
         if len(stop_matches) < match_limit:
             break
     with file_lock:
         with open(output_file, "a", encoding="utf-8") as f:
             for row in written_rows:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    print(f"[Q{i} Sol{n_of_sampling} step{cnt}] finished.")
+    print(f"[Q{i} Solution{n_of_sampling} step{cnt}] finished.")
 
 def batched_stream_completion_cut_before_match(
     seqs: list[str],
@@ -188,7 +188,7 @@ def batched_stream_completion_cut_before_match(
     num_of_models = args.num_of_models
     ports = [8000 + i for i in range(num_of_models)]
     urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
-    base_url = random.choice(urls)
+    base_url = random.choice(urls) 
     client = OpenAI(api_key="EMPTY", base_url=base_url)
 
     full_output = ""

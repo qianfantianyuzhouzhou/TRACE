@@ -342,6 +342,23 @@ def certainty_from_choice(top_probs):
     C = 1.0 - (sum(H_norm) / len(H_norm))
     return C
 
+import numpy as np
+def calculate_certrainty_score(logprobs_list) -> float:
+    num_tokens = len(logprobs_list)
+    start_index = 1 # pass {
+    end_index = num_tokens
+    if num_tokens < 1:
+        return 0.0
+    entropies = []
+    for i in range(start_index, end_index):
+        if logprobs_list[i]:
+            probs = [np.exp(logprob.logprob).item() for logprob in logprobs_list[i].values()]
+            entropy = -sum(p * math.log(p) for p in probs if p > 0)
+            entropies.append(entropy)
+
+    certainty_score = 1 - (np.mean(entropies) / np.log(len(logprobs_list[0]))) if entropies else 0.0
+    return certainty_score
+
 #TODO:llm_judge要改一下
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
