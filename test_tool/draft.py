@@ -20,7 +20,7 @@ def test_llm_generate_stream():
         return False
 
     try:
-        llm = LLM(model=MODEL_PATH, trust_remote_code=True)
+        llm = LLM(model=MODEL_PATH, tensor_parallel_size=2,trust_remote_code=True)
         sp = SamplingParams(temperature=0.6, max_tokens=128)
 
         started = time.time()
@@ -71,6 +71,7 @@ async def test_async_engine_stream():
         from vllm.engine.async_llm_engine import AsyncLLMEngine, AsyncEngineArgs
         engine_args = AsyncEngineArgs(
             model=MODEL_PATH,
+            tensor_parallel_size=2,
             trust_remote_code=True,
         )
         engine = AsyncLLMEngine.from_engine_args(engine_args)
