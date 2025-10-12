@@ -345,7 +345,7 @@ if __name__ == "__main__":
     parser.add_argument("--dtype", default="float16", type=str)
     args = parser.parse_args()
 
-    available_gpus = os.environ["CUDA_VISIBLE_DEVICES"].split(",")
+    # available_gpus = os.environ["CUDA_VISIBLE_DEVICES"].split(",")
     # llm = LLM(
     #     model=args.model_name_or_path,
     #     tensor_parallel_size=len(available_gpus),
