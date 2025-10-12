@@ -105,77 +105,66 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
 
         print(f"[Q{i} Solution{n_of_sampling} step{cnt}] yes prob = {yes_prob:.4f}, no prob = {no_prob:.4f}")
 
-        if yes_prob > no_prob:
-            get_answer_prompt = gen_prompt + "*** We can get the question's Final Answer: \\boxed"
-            get_ans_resp = completion_request(
-                question=get_answer_prompt,
-                args=args,
-                tree_id=i,
-                model_id=args.model_name_or_path,
-                need_get_next_token_prob=True,
-                stop_tokens=["\n", "\n\n",".","***"],
-                max_tokens=29,
-                n_sampling=1
-            )
-            top_probs = get_ans_resp["logits"][0]
-            for i,top in enumerate(top_probs):
-                sorted_top = dict(sorted(top.items(), key=lambda x: x[1], reverse=True)[:5])
-                top_probs[i] = sorted_top
-            confidence = certainty_from_choice(top_probs)
-            baseline_confidence = calculate_certrainty_score(top_probs)
-            
-            temp_action = "*** We can get the question's Final Answer: \\boxed" + get_ans_resp["texts"][0][0]
-            new_ans = extract_answer(temp_action, data_name=data_name)
-            is_equal = math_equal(new_ans, sample[2])
+        get_answer_prompt = gen_prompt + "*** We can get the question's Final Answer: \\boxed"
+        get_ans_resp = completion_request(
+            question=get_answer_prompt,
+            args=args,
+            tree_id=i,
+            model_id=args.model_name_or_path,
+            need_get_next_token_prob=True,
+            stop_tokens=["\n", "\n\n",".","***"],
+            max_tokens=29,
+            n_sampling=1
+        )
+        top_probs = get_ans_resp["logits"][0]
+        for i,top in enumerate(top_probs):
+            sorted_top = dict(sorted(top.items(), key=lambda x: x[1], reverse=True)[:5])
+            top_probs[i] = sorted_top
+        confidence = certainty_from_choice(top_probs)
+        baseline_confidence = calculate_certrainty_score(top_probs)
+        
+        temp_action = "*** We can get the question's Final Answer: \\boxed" + get_ans_resp["texts"][0][0]
+        new_ans = extract_answer(temp_action, data_name=data_name)
+        is_equal = math_equal(new_ans, sample[2])
 
-            llm_judge_equal = llm_judge_once(
-                question=sample[0],
-                ground_truth=sample[2],
-                partial_response=temp_action,
-                args=args,
-                tree_id=i
-            )
-            llm_judge_equal_print = llm_judge_equal[:3]
-            print(
-                f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={confidence:.4f}, base_conf={baseline_confidence:.4f},is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
-                f"new_ans={new_ans}, gt_ans={sample[2]}"
-            )
-            print(top_probs)
-            answer_list.append(new_ans)
-            confidence_list.append(confidence)
+        llm_judge_equal = llm_judge_once(
+            question=sample[0],
+            ground_truth=sample[2],
+            partial_response=temp_action,
+            args=args,
+            tree_id=i
+        )
+        llm_judge_equal_print = llm_judge_equal[:3]
+        print(
+            f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={confidence:.4f}, base_conf={baseline_confidence:.4f},is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
+            f"new_ans={new_ans}, gt_ans={sample[2]}"
+        )
+        print(top_probs)
+        answer_list.append(new_ans)
+        confidence_list.append(confidence)
 
-            row = {
-                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
-                "tree_id": i,
-                "n_of_samplings":n_of_sampling,
-                "question": sample[0],
-                "gt_ans": sample[2],
-                "stop_matches": stop_matches,
-                "actions_from_root": generated_output,
-                "temp_action": temp_action,
-                "answer": new_ans,
-                "confidence": confidence,
-                "base_conf": baseline_confidence,
-                "ans_prob": top_probs,
-                "is_equal": is_equal,
-                "llm_judge_equal": llm_judge_equal,
-                "model_id": args.model_name_or_path,
-                "pre_step_answer": copy.deepcopy(answer_list), 
-                "pre_step_confidence": copy.deepcopy(confidence_list),
-            }
-            written_rows.append(row)
-        else:
-            row = {
-                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
-                "tree_id": i,
-                "n_of_samplings":n_of_sampling,
-                "question": sample[0],
-                "gt_ans": sample[2],
-                "stop_matches": stop_matches,
-                "actions_from_root": generated_output,
-                "model_id": args.model_name_or_path,
-            }
-            written_rows.append(row)
+        row = {
+            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+            "tree_id": i,
+            "n_of_samplings":n_of_sampling,
+            "question": sample[0],
+            "gt_ans": sample[2],
+            "stop_matches": stop_matches,
+            "actions_from_root": generated_output,
+            "temp_action": temp_action,
+            "answer": new_ans,
+            "confidence": confidence,
+            "base_conf": baseline_confidence,
+            "ans_prob": top_probs,
+            "is_equal": is_equal,
+            "llm_judge_equal": llm_judge_equal,
+            "model_id": args.model_name_or_path,
+            "pre_step_answer": copy.deepcopy(answer_list), 
+            "pre_step_confidence": copy.deepcopy(confidence_list),
+            "yes_prob": yes_prob,
+            "no_prob": no_prob,
+        }
+        written_rows.append(row)
 
         cnt += 1
         print(f"[Q{i} Solution{n_of_sampling}] finished step {cnt}.")
