@@ -139,7 +139,7 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
             f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={confidence:.4f}, base_conf={baseline_confidence:.4f},is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
             f"new_ans={new_ans}, gt_ans={sample[2]}"
         )
-        print(top_probs)
+        # print(top_probs)
         answer_list.append(new_ans)
         confidence_list.append(confidence)
 
