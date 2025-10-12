@@ -161,8 +161,8 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
             "model_id": args.model_name_or_path,
             "pre_step_answer": copy.deepcopy(answer_list), 
             "pre_step_confidence": copy.deepcopy(confidence_list),
-            "yes_prob": yes_prob,
-            "no_prob": no_prob,
+            "can_final_ans_yes_prob": yes_prob,
+            "can_final_ans_yes_prob": no_prob,
         }
         written_rows.append(row)
 
@@ -344,7 +344,7 @@ if __name__ == "__main__":
     llm=0
 
     examples = load_data(data_name=args.data_name,data_path="")
-    # examples = examples.select(range(min(len(examples),10)))
+    examples = examples.select(range(min(len(examples),10)))
     api_model_name = "qwen-plus"
     data_name = args.data_name
     match_limit = 13
