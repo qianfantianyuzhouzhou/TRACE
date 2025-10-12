@@ -117,8 +117,13 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
                 max_tokens=29,
                 n_sampling=1
             )
-
-            confidence = certainty_from_choice(get_ans_resp["logits"][0])
+            top_probs = get_ans_resp["logits"][0]
+            for i,top in enumerate(top_probs):
+                sorted_top = dict(sorted(top.items(), key=lambda x: x[1], reverse=True)[:5])
+                top_probs[i] = sorted_top
+            confidence = certainty_from_choice(top_probs)
+            baseline_confidence = calculate_certrainty_score(top_probs)
+            
             temp_action = "*** We can get the question's Final Answer: \\boxed" + get_ans_resp["texts"][0][0]
             new_ans = extract_answer(temp_action, data_name=data_name)
             is_equal = math_equal(new_ans, sample[2])
@@ -132,9 +137,10 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
             )
             llm_judge_equal_print = llm_judge_equal[:3]
             print(
-                f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={confidence:.4f}, is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
+                f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={confidence:.4f}, base_conf={baseline_confidence:.4f},is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
                 f"new_ans={new_ans}, gt_ans={sample[2]}"
             )
+            print(top_probs)
             answer_list.append(new_ans)
             confidence_list.append(confidence)
 
@@ -149,6 +155,8 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
                 "temp_action": temp_action,
                 "answer": new_ans,
                 "confidence": confidence,
+                "base_conf": baseline_confidence,
+                "ans_prob": top_probs,
                 "is_equal": is_equal,
                 "llm_judge_equal": llm_judge_equal,
                 "model_id": args.model_name_or_path,
@@ -188,6 +196,13 @@ def batched_stream_completion_cut_before_match(
     check_every_n_tokens: int = 10,
     **kwargs
 ):
+    model = args.model_name_or_path
+    num_of_models = args.num_of_models
+    ports = [8000 + i for i in range(num_of_models)]
+    urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
+    base_url = random.choice(urls) 
+    client = OpenAI(api_key="EMPTY", base_url=base_url)
+
     full_output = ""
     token_buffer = []
     match_positions = []
@@ -195,23 +210,15 @@ def batched_stream_completion_cut_before_match(
     max_seq_len = max((len(s) for s in seqs if s), default=1)
     last_scan_from = 0
     seen_matches = set()  # {(seq, idx)}
-    
+
     try:
-        stream_iter = llm.generate(
-                prompt,
-                sampling_params=SamplingParams(
-                    temperature=kwargs.get("temperature", 0.6),
-                    max_tokens=kwargs.get("max_tokens", 8192),
-                    n=1,
-                ),
-                stream=True,                
-            )
-        
-        last_len = 0
-
-        for step in stream_iter:
-            cur_text = step.outputs[0].text if step.outputs and step.outputs[0] else ""
-
+        response = client.completions.create(
+            model=model,
+            prompt=prompt,
+            stream=True,
+            timeout=3600.0,
+            **kwargs
+        )
         for chunk in response:
             token = chunk.choices[0].text
             token_buffer.append(token)
@@ -290,7 +297,7 @@ def construct_prompt(question):
 
 def certainty_from_choice(top_probs):
     H_norm = []
-    for top in top_probs: # top 是 {token: logp, ....}
+    for top in top_probs: # top 是 {token: p, ....}
         token_probs = list(top.values())
         kept = [p for p in token_probs if p >= 1e-5]
         s = sum(kept)
@@ -304,26 +311,48 @@ def certainty_from_choice(top_probs):
     C = 1.0 - (sum(H_norm) / len(H_norm))
     return C
 
+import numpy as np
+def calculate_certrainty_score(top_probs) -> float:
+    for i,top in enumerate(top_probs):
+        sorted_top = dict(sorted(top.items(), key=lambda x: x[1], reverse=True)[:5])
+        top_probs[i] = sorted_top
+
+    num_tokens = len(top_probs)
+    start_index = 1 # pass {
+    end_index = num_tokens
+    if num_tokens < 1:
+        return 0.0
+    entropies = []
+    for i in range(start_index, end_index):
+        if top_probs[i]:
+            probs = list(top_probs[i].values())
+            entropy = -sum(p * math.log(p) for p in probs if p > 0)
+            entropies.append(entropy)
+
+    certainty_score = 1 - (np.mean(entropies) / np.log(len(top_probs[0]))) if entropies else 0.0
+    return certainty_score
+
 #TODO:llm_judge要改一下
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--num_of_models", type=int, default=1)
+    parser.add_argument("--num_of_models", type=int, default=2)
     parser.add_argument("--max_func_call", type=int, default=1)
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
-    parser.add_argument("--n_samplings",default=2,type=int)
+    parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
     args = parser.parse_args()
 
     available_gpus = os.environ["CUDA_VISIBLE_DEVICES"].split(",")
-    llm = LLM(
-        model=args.model_name_or_path,
-        tensor_parallel_size=len(available_gpus),
-        trust_remote_code=True,
-        dtype=args.dtype
-    )
+    # llm = LLM(
+    #     model=args.model_name_or_path,
+    #     tensor_parallel_size=len(available_gpus),
+    #     trust_remote_code=True,
+    #     dtype=args.dtype
+    # )
+    llm=0
 
     examples = load_data(data_name=args.data_name,data_path="")
     examples = examples.select(range(min(len(examples),10)))
