@@ -340,7 +340,7 @@ def certainty_from_choice(top_probs):
         #     H += (vocab_size - k) * (-p_tail * math.log(p_tail))
         H_norm.append(H / math.log(max(2,k)))
     C = 1.0 - (sum(H_norm) / len(H_norm))
-    return C
+    return C    
 
 import numpy as np
 def calculate_certrainty_score(logprobs_list) -> float:

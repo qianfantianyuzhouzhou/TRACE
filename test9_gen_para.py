@@ -27,11 +27,13 @@ import re
 from threading import Lock
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import copy
+from vllm import LLM, SamplingParams
+import os
 
 
 file_lock = Lock()
 
-def process_one_sample_and_write(i, n_of_sampling, sample, args, stop_seqs, match_limit, data_name, output_file, error_file):
+def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs, match_limit, data_name, output_file, error_file):
     """
     每个样本在自己的线程里处理，并在产生 row 时立即写入文件。
     这样同一题目的 step 写入顺序与生成顺序一致。
@@ -47,6 +49,7 @@ def process_one_sample_and_write(i, n_of_sampling, sample, args, stop_seqs, matc
     while True:
         cut_resp, stop_matches = batched_stream_completion_cut_before_match(
             seqs=stop_seqs,
+            llm=llm,
             args=args,
             match_limit=match_limit,
             prompt=gen_prompt,
@@ -178,19 +181,13 @@ def process_one_sample_and_write(i, n_of_sampling, sample, args, stop_seqs, matc
 
 def batched_stream_completion_cut_before_match(
     seqs: list[str],
+    llm,
     args,
     match_limit: int,
     prompt: str,
     check_every_n_tokens: int = 10,
     **kwargs
 ):
-    model = args.model_name_or_path
-    num_of_models = args.num_of_models
-    ports = [8000 + i for i in range(num_of_models)]
-    urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
-    base_url = random.choice(urls) 
-    client = OpenAI(api_key="EMPTY", base_url=base_url)
-
     full_output = ""
     token_buffer = []
     match_positions = []
@@ -198,15 +195,23 @@ def batched_stream_completion_cut_before_match(
     max_seq_len = max((len(s) for s in seqs if s), default=1)
     last_scan_from = 0
     seen_matches = set()  # {(seq, idx)}
-
+    
     try:
-        response = client.completions.create(
-            model=model,
-            prompt=prompt,
-            stream=True,
-            timeout=3600.0,
-            **kwargs
-        )
+        stream_iter = llm.generate(
+                prompt,
+                sampling_params=SamplingParams(
+                    temperature=kwargs.get("temperature", 0.6),
+                    max_tokens=kwargs.get("max_tokens", 8192),
+                    n=1,
+                ),
+                stream=True,                
+            )
+        
+        last_len = 0
+
+        for step in stream_iter:
+            cur_text = step.outputs[0].text if step.outputs and step.outputs[0] else ""
+
         for chunk in response:
             token = chunk.choices[0].text
             token_buffer.append(token)
@@ -309,7 +314,16 @@ if __name__ == "__main__":
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
     parser.add_argument("--n_samplings",default=2,type=int)
+    parser.add_argument("--dtype", default="float16", type=str)
     args = parser.parse_args()
+
+    available_gpus = os.environ["CUDA_VISIBLE_DEVICES"].split(",")
+    llm = LLM(
+        model=args.model_name_or_path,
+        tensor_parallel_size=len(available_gpus),
+        trust_remote_code=True,
+        dtype=args.dtype
+    )
 
     examples = load_data(data_name=args.data_name,data_path="")
     examples = examples.select(range(min(len(examples),10)))
@@ -349,7 +363,7 @@ if __name__ == "__main__":
             for j in range(args.n_samplings):
                 fut = executor.submit(
                     process_one_sample_and_write,
-                    i, j, sample, args, stop_seqs, match_limit, data_name, output_file, error_file
+                    i, j,llm, sample, args, stop_seqs, match_limit, data_name, output_file, error_file
                 )
                 futures.append(fut)
 
