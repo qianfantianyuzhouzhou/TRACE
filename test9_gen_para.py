@@ -117,9 +117,9 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
             n_sampling=1
         )
         top_probs = get_ans_resp["logits"][0]
-        for i,top in enumerate(top_probs):
+        for prob_idx,top in enumerate(top_probs):
             sorted_top = dict(sorted(top.items(), key=lambda x: x[1], reverse=True)[:5])
-            top_probs[i] = sorted_top
+            top_probs[prob_idx] = sorted_top
         confidence = certainty_from_choice(top_probs)
         baseline_confidence = calculate_certrainty_score(top_probs)
         
