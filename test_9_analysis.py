@@ -20,7 +20,96 @@ from scipy.stats import gaussian_kde
 from statistics import mean
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import numpy as np
 from collections import defaultdict
+
+
+def confidence_by_step_boxplot(
+    log_entrys,
+    output_dir,
+    filename="confidence_by_step_boxplot.png",
+    ylim=(0.0, 1.0),
+    min_count_per_step=2,   # 每个 step 至少多少样本才纳入绘图
+    draw_mean_line=True     # 是否叠加均值折线
+):
+    """
+    从 log_entrys(三层嵌套)中抽取每个 step 的 confidence，画箱形图 + 均值趋势线。
+    结构假设：
+        for samples in log_entrys:
+            for groups in samples:
+                for item in groups:   # item 为一步，按顺序排列
+                    item["confidence"] : float in [0,1]
+                    item["is_equal"]   : bool (可选)
+                    item["llm_judge_equal"] : list/tuple, 第一个元素 "True"/"False" (可选)
+    """
+    os.makedirs(output_dir, exist_ok=True)
+
+    # 1) 按 step 索引聚合
+    step_conf = defaultdict(list)  # step_idx -> [conf, conf, ...]
+    for samples in log_entrys:
+        for groups in samples:
+            # 这一题/这一条轨迹的步骤序列
+            for step_idx, item in enumerate(groups, start=1):
+                conf = item.get("confidence", None)
+                if conf is None:
+                    continue
+                step_conf[step_idx].append(float(conf))
+
+    if not step_conf:
+        print("没有可用的 confidence 数据，无法绘图。")
+        return
+
+    # 2) 过滤掉样本太少的 step，并排序
+    steps = sorted(k for k, v in step_conf.items() if len(v) >= min_count_per_step)
+    if not steps:
+        print("每个 step 的样本数都不足，无法绘制箱形图。")
+        return
+    data = [step_conf[s] for s in steps]
+
+    # 3) 计算均值用于趋势线
+    means = [mean(vals) for vals in data]
+
+    # 4) 画图（箱形图 + 可选均值折线）
+    plt.figure(figsize=(10, 5))
+    # 箱形图
+    bp = plt.boxplot(
+        data,
+        positions=steps,       # x 轴为 step 索引
+        widths=0.6,
+        patch_artist=True,     # 允许填充颜色
+        showmeans=False,
+        showfliers=True,       # 显示离群点
+        whis=1.5               # 箱线图须髯长度
+    )
+
+    # 统一配色与边框
+    for patch in bp['boxes']:
+        patch.set(facecolor="#cfe8cf", edgecolor="#2e7d32", linewidth=1.2)  # 绿色系填充
+    for element in ['whiskers', 'caps', 'medians', 'fliers']:
+        for line in bp[element]:
+            line.set(color="#2e7d32", linewidth=1.2)
+    # 离群点外观
+    for flier in bp['fliers']:
+        flier.set(marker='o', markersize=3, markerfacecolor="#66bb6a", alpha=0.6, markeredgecolor="#2e7d32")
+
+    # 均值折线（趋势）
+    if draw_mean_line:
+        plt.plot(steps, means, marker="o", linewidth=2, alpha=0.9, label="Mean confidence")
+
+    plt.xlabel("Step Index")
+    plt.ylabel("Confidence Score")
+    plt.ylim(*ylim)
+    plt.xlim(min(steps) - 0.5, max(steps) + 0.5)
+    plt.grid(True, linestyle="--", linewidth=0.4, alpha=0.6)
+    plt.title("Confidence Distribution per Step (Boxplot) with Mean Trend")
+    if draw_mean_line:
+        plt.legend()
+
+    plt.tight_layout()
+    out_path = os.path.join(output_dir, filename)
+    plt.savefig(out_path, dpi=300)
+    plt.close()
+    print(f"✅ 已保存：{out_path}")
 
 def confidence_statistics(log_entrys,output_dir):
     os.makedirs(output_dir, exist_ok=True)
@@ -70,10 +159,33 @@ def confidence_statistics(log_entrys,output_dir):
         plt.legend()
         plt.grid(True)
         plt.tight_layout()
-        plt.savefig(f"{output_dir}/confidence_histogram.png", dpi=300)
+        plt.savefig(f"{output_dir}/confidence_KDE.png", dpi=300)
         plt.close()
     else:
         print("⚠ 样本不足，无法绘制 KDE 图(至少每类2个数据)")
+    if len(true_confidences) >= 2 and len(false_confidences) >= 2:
+        plt.figure(figsize=(6, 4))
+
+        bins = np.linspace(0.5, 1.0, 25)
+        plt.hist(
+            true_confidences, bins=bins, density=True, alpha=0.6,
+            color="green", label="Correct", edgecolor="white", linewidth=0.5
+        )
+        plt.hist(
+            false_confidences, bins=bins, density=True, alpha=0.6,
+            color="red", label="Incorrect", edgecolor="white", linewidth=0.5
+        )
+        plt.xlabel("Confidence Score")
+        plt.ylabel("Density")
+        plt.title("Confidence Distribution (Correct vs Incorrect)")
+        plt.legend(frameon=True, framealpha=0.9, loc="upper left")
+        plt.grid(True, linestyle="--", alpha=0.4)
+        plt.tight_layout()
+
+        plt.savefig(f"{output_dir}/confidence_histogram.png", dpi=300)
+        plt.close()
+    else:
+        print("⚠ 样本不足，无法绘制图 (至少每类2个数据)")
 
 
 def check_hit_rate(log_entrys, args, output_path):
@@ -339,10 +451,10 @@ if __name__ == "__main__":
     output_path = Path("llm_output") / f"{data_name}/{model_name}"
     output_path.mkdir(parents=True, exist_ok=True)
 
-    # check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
-
     confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
-
+    confidence_by_step_boxplot(log_entrys=log_entrys,output_dir=output_path)
+    check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
+    
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
 
 

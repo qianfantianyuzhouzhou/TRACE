@@ -1,171 +1,212 @@
-# file: test_vllm_stream.py
-import asyncio
-import sys
+import os
+import json
+import numpy as np
+import argparse
 import time
+from vllm import LLM, SamplingParams
+from transformers import AutoTokenizer
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.cluster import KMeans
 
-MODEL_PATH = "/home/lijiakun25/models/Qwen3-8b"
-PROMPT = "用一句话介绍你自己，并继续输出几句。"
 
-def test_llm_generate_stream():
-    """
-    尝试：llm.generate(..., stream=True)
-    如果当前 vLLM 版本支持，会逐步打印增量文本；
-    如果不支持，要么抛 TypeError，要么只返回一次性完整文本。
-    """
-    print("\n[TEST 1] LLM.generate(stream=True) ...")
+def softmax(x):
+    x = np.array(x)
+    e_x = np.exp(x - np.max(x))
+    return e_x / e_x.sum()
+
+
+def setup_model(model_path, gpu_memory_utilization=0.9):
+    model = LLM(model=model_path, tensor_parallel_size=1, max_model_len=8096*2,
+                trust_remote_code=True, gpu_memory_utilization=gpu_memory_utilization)
+    tokenizer = AutoTokenizer.from_pretrained(
+        model_path, trust_remote_code=True)
+    if not tokenizer.pad_token:
+        tokenizer.pad_token = tokenizer.eos_token
+    return model, tokenizer, tokenizer.eos_token
+
+
+def get_system_prompt(data_path):
+    path = data_path.lower()
+    if any(x in path for x in ['aime']):
+        return 'You are a helpful math assistant.'
+    elif any(x in path for x in ['math']):
+        return ''
+    elif any(x in path for x in ['reclor', 'gpqa', 'logiqa']):
+        return 'You are a helpful assistant. Please answer "A", "B", "C", or "D".'
+    elif 'strategyqa' in path:
+        return 'You are a helpful assistant. Please answer "Yes" or "No".'
+    return ''
+
+
+def build_prompt(tokenizer, question, traj, step_idx, stop_token):
+    chat = [{'role': 'user', 'content': f"Q: {question}\nAlways end your solution with the phrase 'the answer is' followed by your final answer. Start your solution with 'Step{step_idx}:'\n"}]
+    prompt = tokenizer.apply_chat_template(
+        chat, tokenize=False, enable_thinking=False, add_generation_prompt=True)
+    prompt = prompt.replace(stop_token, "").strip()
+    if step_idx > 0:
+        prompt += '\n' + '\n'.join(traj) + f'\nStep{step_idx}:'
+    else:
+        prompt += '\nStep0:'
+    return prompt
+
+
+def foresight_rerank(policy_model, tokenizer, base_prompt, step_candidates, current_traj, step_idx, cluster_num):
+    foresight_inputs = [base_prompt + '\n'.join(
+        current_traj[:-1]) + f'\nStep{step_idx}:' + cand for cand in step_candidates]
+    sampling_params = SamplingParams(
+        max_tokens=2048, temperature=0.6, stop=["Step"], logprobs=1)
+    foresight_outputs = policy_model.generate(
+        foresight_inputs, sampling_params)
+
+    foresight_texts, foresight_scores = [], []
+    for output in foresight_outputs:
+        text = output.outputs[0].text.strip()
+        if text:
+            foresight_texts.append(text)
+            foresight_scores.append(
+                output.outputs[0].cumulative_logprob / (len(output.outputs[0].token_ids) + 1e-8))
+
+    if not foresight_texts:
+        return None, None
+
     try:
-        from vllm import LLM, SamplingParams
+        X = TfidfVectorizer().fit_transform(foresight_texts)
+        kmeans = KMeans(n_clusters=cluster_num, n_init='auto').fit(X)
+        labels = kmeans.labels_
+
+        cluster_sizes = [list(labels).count(i) for i in labels]
+        cluster_probs = softmax(cluster_sizes)
+        foresight_probs = softmax(foresight_scores)
+        combined_probs = [(foresight_probs[i] + cluster_probs[i]) /
+                          2 for i in range(len(foresight_scores))]
+
+        best_idx = np.random.choice(
+            range(len(foresight_texts)), p=combined_probs)
+        return best_idx, foresight_texts[best_idx]
     except Exception as e:
-        print(f"[TEST 1] vLLM import failed: {e}")
-        return False
-
-    try:
-        llm = LLM(model=MODEL_PATH, tensor_parallel_size=2,trust_remote_code=True, dtype="half")
-        sp = SamplingParams(temperature=0.6, max_tokens=128)
-
-        started = time.time()
-        # 关键：尝试 stream=True
-        stream_iter = llm.generate(PROMPT, sampling_params=sp, stream=True)
-        last_len = 0
-        got_any_delta = False
-
-        for step in stream_iter:
-            # vLLM 大多数版本 step.outputs[0].text 是“当前累计文本”
-            cur_text = step.outputs[0].text if step.outputs and step.outputs[0] else ""
-            if len(cur_text) > last_len:
-                delta = cur_text[last_len:]
-                last_len = len(cur_text)
-                if delta:
-                    got_any_delta = True
-                    # 增量打印
-                    sys.stdout.write(delta)
-                    sys.stdout.flush()
-
-        print("\n[TEST 1] done in %.2fs" % (time.time() - started))
-        if got_any_delta:
-            print("[TEST 1] ✅ 看起来 `LLM.generate(..., stream=True)` 在此版本下是流式可用的。")
-            return True
-        else:
-            print("[TEST 1] ⚠️ 没有检测到增量（可能是一次性返回或该版本不支持真正的流式）。")
-            return False
-
-    except TypeError as e:
-        # 常见：不支持 stream 参数
-        print(f"[TEST 1] ❌ TypeError（可能此版本不支持 stream 参数）：{e}")
-        return False
-    except Exception as e:
-        print(f"[TEST 1] ❌ 其他异常：{e}")
-        return False
+        print("Clustering failed:", e)
+        fallback_probs = softmax(foresight_scores)
+        best_idx = np.random.choice(
+            range(len(foresight_scores)), p=fallback_probs)
+        return best_idx, foresight_texts[best_idx]
 
 
-async def test_async_engine_stream():
-    """
-    使用 AsyncLLMEngine 做真正的流式增量（官方推荐的离线流式方式）。
-    各版本 API 名称可能略有差异，这里做了兼容尝试：
-    - 优先使用 examples 常见写法：AsyncLLMEngine + engine.generate(..., stream=True)
-    - 若需要 RequestOutputKind.DELTA/部分字段变动，请根据你本地 vLLM 版本微调
-    """
-    print("\n[TEST 2] AsyncLLMEngine streaming ...")
-    try:
-        # 新版本路径
-        from vllm.engine.async_llm_engine import AsyncLLMEngine, AsyncEngineArgs
-        engine_args = AsyncEngineArgs(
-            model=MODEL_PATH,
-            tensor_parallel_size=2,
-            trust_remote_code=True,
-            dtype="half",
-        )
-        engine = AsyncLLMEngine.from_engine_args(engine_args)
+def main(args):
+    os.environ['CUDA_VISIBLE_DEVICES'] = str(args.aim_gpu)
 
-        started = time.time()
-        request_id = "stream-test-1"
+    policy_model, policy_tokenizer, policy_stop_token = setup_model(
+        args.policy)
+    system_prompt = get_system_prompt(args.data_path)
 
-        # 大多数版本提供 stream=True 的异步生成；
-        # 某些版本需要指定 output_kind=...，或者 await engine.add_request(...) 后 async for engine.get_request_output(...)
-        # 这里优先尝试较新/常见的接口：
-        try:
-            # 方式 A：直接 generate
-            agen = engine.generate(
-                prompt=PROMPT,
-                sampling_params={"temperature": 0.6, "max_tokens": 128},
-                request_id=request_id,
-                stream=True,
-            )
-            got_any = False
-            async for out in agen:
-                # 有的版本 out.text_delta / out.outputs[0].text_delta；有的用累计文本
-                delta = None
-                # 尝试多种字段名以适配不同版本：
-                for cand in ("text_delta",):
-                    if hasattr(out, cand) and getattr(out, cand):
-                        delta = getattr(out, cand)
-                        break
-                if delta is None:
-                    # 回退到累计文本
-                    if getattr(out, "outputs", None) and out.outputs and hasattr(out.outputs[0], "text"):
-                        delta = out.outputs[0].text  # 可能是累计；即使是累计也能看到在不断变长
-                if delta:
-                    got_any = True
-                    sys.stdout.write(delta)
-                    sys.stdout.flush()
+    with open(args.data_path, encoding='utf-8') as f:
+        test_data = json.load(f)
 
-            print("\n[TEST 2] done in %.2fs" % (time.time() - started))
-            if got_any:
-                print("[TEST 2] ✅ AsyncLLMEngine 流式可用。")
-                return True
-            else:
-                print("[TEST 2] ⚠️ 没拿到增量，请根据你本地 vLLM 版本调整字段（text_delta / outputs[0].text 等）。")
-                return False
+    all_res = []
+    total_policy_tokens = 0
+    start_time = time.time()
 
-        except TypeError:
-            # 方式 B：老版本需要 add_request/get_request_output
-            print("[TEST 2] Fallback to add_request/get_request_output API...")
-            request_id = await engine.add_request(
-                prompt=PROMPT,
-                sampling_params={"temperature": 0.6, "max_tokens": 128},
-            )
-            got_any = False
-            while True:
-                out = await engine.get_request_output(request_id)
-                if out is None:
-                    await asyncio.sleep(0.01)
-                    continue
-                if out.finished:
+    for idx, item in enumerate(test_data):
+        print(f"Processing {idx + 1} / {len(test_data)}")
+        question = item['input']
+        current_traj = []
+        momentum_uncertainty = 0
+        get_answer = False
+
+        for step_idx in range(args.max_steps):
+            try:
+                prompt = build_prompt(
+                    policy_tokenizer, question, current_traj, step_idx, policy_stop_token)
+                outputs = policy_model.generate(prompt, SamplingParams(
+                    max_tokens=2048, temperature=0.6, stop=["Step"], logprobs=1))
+                output = outputs[0].outputs[0]
+                total_policy_tokens += len(output.token_ids)
+
+                step_text = output.text.strip()
+                cur_logp = output.cumulative_logprob / \
+                    (len(output.token_ids) + 1e-8)
+                current_traj.append(f"Step{step_idx}: {step_text}")
+
+                if "the answer is" in ''.join(current_traj).lower():
+                    get_answer = True
                     break
-                # 同样尝试 text_delta / 累计文本
-                delta = getattr(out, "text_delta", None)
-                if delta is None and getattr(out, "outputs", None) and out.outputs and hasattr(out.outputs[0], "text"):
-                    delta = out.outputs[0].text
-                if delta:
-                    got_any = True
-                    sys.stdout.write(delta)
-                    sys.stdout.flush()
+                # We should notice that the implementation of momentum_uncertainty and cur_signal is different from those in paper, but is equivalent in math.
+                if np.exp(cur_logp) < np.exp(momentum_uncertainty) * args.scaling_rate and step_idx > 0 and step_text:
+                    print("Sampling due to uncertainty at step:", step_idx)
 
-            print("\n[TEST 2] done in %.2fs" % (time.time() - started))
-            if got_any:
-                print("[TEST 2] ✅ AsyncLLMEngine 流式可用（老接口）。")
-                return True
-            else:
-                print("[TEST 2] ⚠️ 仍未检测到增量，请确认本地 vLLM 版本的 API。")
-                return False
+                    # Generate step candidates
+                    base_prompt = build_prompt(
+                        policy_tokenizer, question, current_traj[:-1], step_idx, policy_stop_token)
+                    outputs = policy_model.generate(base_prompt, SamplingParams(
+                        max_tokens=2048, temperature=0.6, stop=["Step"], logprobs=1, n=args.candidate_num))
+                    candidates = [o.text.strip() for o in outputs[0].outputs]
+                    all_logps = [
+                        o.cumulative_logprob / (len(o.token_ids) + 1e-8) for o in outputs[0].outputs]
+                    total_policy_tokens += sum(len(o.token_ids)
+                                               for o in outputs[0].outputs)
 
-    except Exception as e:
-        print(f"[TEST 2] ❌ 异常：{e}")
-        return False
+                    best_idx, best_text = foresight_rerank(
+                        policy_model, policy_tokenizer, base_prompt, candidates, current_traj, step_idx, args.cluster_num)
+
+                    if best_idx is not None:
+                        current_traj[-1] = f"Step{step_idx}: {candidates[best_idx]}"
+                        cur_logp = all_logps[best_idx]
+                    else:
+                        print("Foresight fallback triggered.")
+
+                momentum_uncertainty = args.momentum_rate * \
+                    momentum_uncertainty + (1 - args.momentum_rate) * cur_logp
+
+            except Exception as e:
+                print(f"Error at step {step_idx}: {e}")
+                continue
+
+        # Final fallback if no answer found
+        if not get_answer:
+            try:
+                fallback_prompt = build_prompt(
+                    policy_tokenizer, question, current_traj, step_idx, policy_stop_token)
+                outputs = policy_model.generate(fallback_prompt, SamplingParams(
+                    max_tokens=2048, temperature=0.6, logprobs=1))
+                output = outputs[0].outputs[0]
+                current_traj.append(output.text.strip())
+                total_policy_tokens += len(output.token_ids)
+            except Exception as e:
+                print("Final fallback failed:", e)
+
+        all_res.append({
+            'question': question,
+            'ground_truth': item['target'],
+            'current_traj': '\n'.join(current_traj),
+            'final_answer': current_traj[-1] if current_traj else 'No answer'
+        })
+
+        with open(f"res/{args.file_name}.json", 'w') as f:
+            json.dump(all_res, f, indent=4)
+
+    total_time = time.time() - start_time
+    print(f"Total time taken: {total_time:.2f} seconds")
+
+    with open(f"res/time/{args.file_name}.txt", 'w') as f:
+        f.write(f"\n{args.file_name} time: {total_time:.2f} seconds\n")
+        f.write(f"Total policy output tokens: {total_policy_tokens}\n")
 
 
-def main():
-    ok1 = test_llm_generate_stream()
-    try:
-        ok2 = asyncio.run(test_async_engine_stream())
-    except RuntimeError:
-        # 某些环境已有事件循环
-        loop = asyncio.get_event_loop()
-        ok2 = loop.run_until_complete(test_async_engine_stream())
-    print("\n=== SUMMARY ===")
-    print(f"LLM.generate(stream=True) supported? {'YES' if ok1 else 'NO/UNCLEAR'}")
-    print(f"AsyncLLMEngine streaming supported? {'YES' if ok2 else 'NO'}")
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--data_path', type=str,
+                        default='data/math_500_test.json')
+    parser.add_argument('--gpus', type=int, default=1)
+    parser.add_argument('--momentum_rate', type=float, default=0.9)
+    parser.add_argument('--max_steps', type=int, default=20)
+    parser.add_argument('--file_name', type=str,
+                        default='phi_decoding-mur.json')
+    parser.add_argument('--candidate_num', type=int, default=4)
+    parser.add_argument('--verify_num', type=int, default=1)
+    parser.add_argument('--scaling_rate', type=float, default=0.9)
+    parser.add_argument('--aim_gpu', type=int, default=1)
+    parser.add_argument('--policy', type=str, default='Qwen3-4B-FP8')
+    # hyperparameter for phi-decoding
+    parser.add_argument('--cluster_num', type=int, default=2)
+    args = parser.parse_args()
 
-
-if __name__ == "__main__":
-    main()
+    main(args)
