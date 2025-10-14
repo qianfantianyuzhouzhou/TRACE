@@ -162,7 +162,7 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
             "pre_step_answer": copy.deepcopy(answer_list), 
             "pre_step_confidence": copy.deepcopy(confidence_list),
             "can_final_ans_yes_prob": yes_prob,
-            "can_final_ans_yes_prob": no_prob,
+            "can_final_ans_no_prob": no_prob,
         }
         written_rows.append(row)
 

@@ -50,7 +50,7 @@ def confidence_by_step_boxplot(
         for groups in samples:
             # 这一题/这一条轨迹的步骤序列
             for step_idx, item in enumerate(groups, start=1):
-                conf = item.get("confidence", None)
+                conf = item.get("base_conf", None)
                 if conf is None:
                     continue
                 step_conf[step_idx].append(float(conf))
@@ -120,7 +120,7 @@ def confidence_statistics(log_entrys,output_dir):
         for groups in samples:
             for item in groups:
                 if "is_equal" in item:
-                    confidence = item.get("confidence", None)
+                    confidence = item.get("base_conf", None)
                     if confidence is not None:
                         if item["is_equal"] == True or item["llm_judge_equal"][0] == "True":
                             true_confidences.append(confidence)
@@ -453,8 +453,8 @@ if __name__ == "__main__":
 
     confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
     confidence_by_step_boxplot(log_entrys=log_entrys,output_dir=output_path)
-    check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
-    
+    # check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
+
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
 
 
