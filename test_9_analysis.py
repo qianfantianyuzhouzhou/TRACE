@@ -56,7 +56,7 @@ def confidence_by_step_boxplot(
                 continue
 
             for step_idx, item in enumerate(groups, start=1):
-                conf = item.get("base_conf", None)
+                conf = item.get("confidence", None)
                 if conf is None:
                     continue
                 step_conf[step_idx].append(float(conf))
@@ -135,7 +135,7 @@ def confidence_statistics(log_entrys,output_dir):
 
             for item in groups:
                 if "is_equal" in item:
-                    confidence = item.get("base_conf", None)
+                    confidence = item.get("confidence", None)
                     if confidence is not None:
                         if item["is_equal"] == True or item["llm_judge_equal"][0] == "True":
                             true_confidences.append(confidence)
