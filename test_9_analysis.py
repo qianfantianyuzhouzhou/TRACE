@@ -49,6 +49,8 @@ def confidence_by_step_boxplot(
     for samples in log_entrys:
         for groups in samples:
             # 这一题/这一条轨迹的步骤序列
+            if parse_is_true(groups[0]):
+                continue
             for step_idx, item in enumerate(groups, start=1):
                 conf = item.get("base_conf", None)
                 if conf is None:
