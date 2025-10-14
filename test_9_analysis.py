@@ -54,7 +54,7 @@ def confidence_by_step_boxplot(
                 if conf is None:
                     continue
                 step_conf[step_idx].append(float(conf))
-    MIN_COUNT = 80  # 阈值
+    MIN_COUNT = 40  # 阈值
     filtered = {s: vals for s, vals in step_conf.items() if len(vals) >= MIN_COUNT}
     step_conf = filtered
 
@@ -121,6 +121,8 @@ def confidence_statistics(log_entrys,output_dir):
 
     for samples in log_entrys:
         for groups in samples:
+            if parse_is_true(groups[0]):
+                continue
             for item in groups:
                 if "is_equal" in item:
                     confidence = item.get("base_conf", None)
@@ -191,8 +193,7 @@ def confidence_statistics(log_entrys,output_dir):
         print("⚠ 样本不足，无法绘制图 (至少每类2个数据)")
 
 
-def check_hit_rate(log_entrys, args, output_path):
-    def parse_is_true(entry):
+def parse_is_true(entry):
         """
         从 entry 中抽取布尔判定:
         - is_equal: bool
