@@ -54,6 +54,9 @@ def confidence_by_step_boxplot(
                 if conf is None:
                     continue
                 step_conf[step_idx].append(float(conf))
+    MIN_COUNT = 80  # 阈值
+    filtered = {s: vals for s, vals in step_conf.items() if len(vals) >= MIN_COUNT}
+    step_conf = filtered
 
     if not step_conf:
         print("没有可用的 confidence 数据，无法绘图。")
