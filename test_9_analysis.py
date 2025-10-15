@@ -50,10 +50,11 @@ def confidence_by_step_boxplot(
         for groups in samples:
             # 这一题/这一条轨迹的步骤序列
             
-            # if not parse_is_true(groups[0]):
-            #     continue
+            all_true = all(parse_is_true(item) for item in groups)
+            if all_true:
+                continue
             has_any_true = any(parse_is_true(item) for item in groups)
-            if has_any_true:
+            if not has_any_true:
                 continue
 
             for step_idx, item in enumerate(groups, start=1):
@@ -128,10 +129,11 @@ def confidence_statistics(log_entrys,output_dir):
 
     for samples in log_entrys:
         for groups in samples:
-            # if not parse_is_true(groups[0]):
-            #     continue
+            all_true = all(parse_is_true(item) for item in groups)
+            if all_true:
+                continue
             has_any_true = any(parse_is_true(item) for item in groups)
-            if has_any_true:
+            if not has_any_true:
                 continue
 
             for item in groups:
