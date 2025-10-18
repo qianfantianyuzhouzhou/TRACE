@@ -223,7 +223,7 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
         top_probs = get_ans_resp["logits"][0]
         cut_idx = None
         for prob_idx,top in enumerate(top_probs):
-            sorted_top = sorted(top.items(), key=lambda x: x[1], reverse=True)
+            sorted_top = sorted(top.items(), key=lambda x: x[1], reverse=True)[:5]
             for token_idx, (token, _) in enumerate(sorted_top):
                 if '}' in token:
                     cut_idx = token_idx
@@ -234,6 +234,7 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
 
         confidence = certainty_from_choice(top_probs)
         baseline_confidence = calculate_confidence_metrics(top_probs, get_ans_resp["texts"][0][0])
+        baseline_confidence.append({"confidence": confidence})
         
         temp_action = "*** We can get the question's Final Answer: \\boxed" + get_ans_resp["texts"][0][0]
         new_ans = extract_answer(temp_action, data_name=data_name)
@@ -265,11 +266,11 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
             "actions_from_root": generated_output,
             "temp_action": temp_action,
             "answer": new_ans,
-            "confidence": confidence,
-            "base_conf": baseline_confidence,
+            "confidence": baseline_confidence,
             "ans_prob": top_probs,
             "is_equal": is_equal,
             "llm_judge_equal": llm_judge_equal,
+            "cut_idx": cut_idx,
             "model_id": args.model_name_or_path,
             "pre_step_answer": copy.deepcopy(answer_list), 
             "pre_step_confidence": copy.deepcopy(confidence_list),
