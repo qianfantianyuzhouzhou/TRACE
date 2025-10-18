@@ -236,7 +236,7 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
         baseline_confidence = calculate_confidence_metrics(top_probs, get_ans_resp["texts"][0][0])
         baseline_confidence["self_design_conf"] = confidence
 
-        v = confidence.get("pred_conf_6", float("nan"))
+        v = baseline_confidence.get("pred_conf_6", float("nan"))
         if not (isinstance(v, (int, float)) and np.isfinite(v)):
             baseline_confidence = "NAN ERROR"
         
