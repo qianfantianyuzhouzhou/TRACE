@@ -219,15 +219,18 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
             max_tokens=29,
             n_sampling=1
         )
+
         top_probs = get_ans_resp["logits"][0]
         cut_idx = None
         for prob_idx,top in enumerate(top_probs):
-            sorted_top = dict(sorted(top.items(), key=lambda x: x[1], reverse=True))
+            sorted_top = sorted(top.items(), key=lambda x: x[1], reverse=True)
             for token_idx, (token, _) in enumerate(sorted_top):
                 if '}' in token:
                     cut_idx = token_idx
-            top_probs[prob_idx] = sorted_top
-        top_probs = top_probs[:cut_idx] if cut_idx else top_probs  # 清除}后的，并只保留前五个
+            top_probs[prob_idx] = dict(sorted_top)
+
+        if cut_idx is not None:
+            top_probs = top_probs[:cut_idx + 1]
 
         confidence = certainty_from_choice(top_probs)
         baseline_confidence = calculate_confidence_metrics(top_probs, get_ans_resp["texts"][0][0])
