@@ -226,7 +226,7 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
             sorted_top = sorted(top.items(), key=lambda x: x[1], reverse=True)[:5]
             for token_idx, (token, _) in enumerate(sorted_top):
                 if '}' in token:
-                    cut_idx = token_idx
+                    cut_idx = prob_idx
             top_probs[prob_idx] = dict(sorted_top)
 
         if cut_idx is not None:
