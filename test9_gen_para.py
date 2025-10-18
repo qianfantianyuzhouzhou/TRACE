@@ -208,7 +208,7 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
 
         print(f"[Q{i} Solution{n_of_sampling} step{cnt}] yes prob = {yes_prob:.4f}, no prob = {no_prob:.4f}")
 
-        get_answer_prompt = gen_prompt + "*** We can get the question's Final Answer: \\boxed"
+        get_answer_prompt = gen_prompt + "*** ... Oh, I suddenly got the question's Final Answer: \\boxed"
         get_ans_resp = completion_request(
             question=get_answer_prompt,
             args=args,
