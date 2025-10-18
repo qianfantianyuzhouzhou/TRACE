@@ -461,7 +461,7 @@ if __name__ == "__main__":
     llm=0
 
     examples = load_data(data_name=args.data_name,data_path="")
-    examples = examples.select(range(min(len(examples),30)))
+    # examples = examples.select(range(min(len(examples),30)))
     api_model_name = "qwen-plus"
     data_name = args.data_name
     match_limit = 5
