@@ -1,6 +1,6 @@
 # 主要是看小模型是否能成功分未完成的答案
 from openai import OpenAI
-from typing import List, Dict, Any, Union
+from typing import List, Dict, Any, Union,Optional
 from concurrent.futures import ThreadPoolExecutor
 from tenacity import retry, wait_random_exponential, stop_after_attempt
 from tqdm import tqdm
@@ -27,11 +27,114 @@ import re
 from threading import Lock
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import copy
+import numpy as np
 from vllm import LLM, SamplingParams
 import os
 
 
 file_lock = Lock()
+
+def calculate_confidence_metrics(prob_list, text: Optional[str] = None) -> Dict[str, float]:
+    num_tokens = len(prob_list)
+    start_index = 1 if (text and len(text) > 0 and text[0] == "{") else 0
+    end_index = num_tokens
+
+    # Initialize accumulators for different metrics
+    sampled_probs = []
+    sampled_logprobs = []
+    entropies = []
+    top_k_prob_sums = [] # For pred_conf_5
+
+    for i in range(start_index, end_index):
+        # Ensure index is valid and corresponding logprobs entry is not empty
+        if i < len(prob_list) and prob_list[i]:
+            probs = list(prob_list[i].values())
+            logprobs = math.log((p) for p in probs if p > 0)
+            # Extract probabilities from logprobs
+
+            sampled_probs.append(probs)
+            sampled_logprobs.append(logprobs)
+            if probs:
+                # Calculate entropy for the current token
+                entropy = -sum(p * math.log(p) for p in probs if p > 0)
+                entropies.append(entropy)
+
+                # Calculate top-k probability sum (for pred_conf_5)
+                k = min(5, len(probs))
+                top_k_probs = sorted(probs, reverse=True)[:k]
+                top_k_prob_sum = sum(top_k_probs)
+                top_k_prob_sums.append(top_k_prob_sum)
+            else:
+                entropies.append(0.0)  # If no probabilities, entropy is 0
+                top_k_prob_sums.append(0.0)  # If no probabilities, top-k sum is 0
+                     
+    results = {}
+    # pred_conf_0: Arithmetic Mean of Sampled Token Probabilities
+    # Represents the average "certainty" of the model at each step for the token it chose.
+    pred_conf_0 = np.mean([probs[0] for probs in sampled_probs]) if sampled_probs else 0.0
+    # pred_conf_1: Geometric Mean of Sampled Token Probabilities
+    # More sensitive to low values; if any single token has a very low probability,
+    # the geometric mean will be significantly pulled down.
+    # Calculated as exp(average of logprobs).
+    pred_conf_1 = np.exp(np.mean([logprobs[0] for logprobs in sampled_logprobs])) if sampled_logprobs else 0.0
+    # pred_conf_2: Minimum Sampled Token Probability
+    # Directly addresses the "weakest link" problem. A single very uncertain step
+    # will result in a low confidence score.
+    pred_conf_2 = np.min([probs[0] for probs in sampled_probs]) if sampled_probs else 0.0
+    # pred_conf_3: Average Token Entropy (normalized to be a confidence score)
+    # Entropy quantifies uncertainty. Lower entropy means higher certainty.
+    # We normalize it to be between 0 and 1, where 1 is highest confidence.
+    pred_conf_3 = 1 - (np.mean(entropies) / np.log(len(prob_list[0]))) if entropies else 0.0
+
+    # pred_conf_4: Normalized Sequence Log-Likelihood (Raw Average Logprob)
+    # This is the average log-probability of the tokens generated.
+    # Higher (less negative) values indicate a more probable sequence.
+    # This is a fundamental metric in language modeling.
+    pred_conf_4 = np.mean([logprobs[0] for logprobs in sampled_logprobs]) if sampled_logprobs else 0.0
+    # Note: This value will be negative. Higher (closer to 0) indicates higher confidence.
+
+    # pred_conf_5: Average Top-K Probability Sum
+    # Measures how much probability mass is concentrated within the top-K predicted tokens at each step.
+    # If the sum of probabilities for the top-K tokens is high, it means the model is confident
+    # about its top few choices.
+    pred_conf_5 = np.mean(top_k_prob_sums) if top_k_prob_sums else 0.0
+
+    # pred_conf_6: Average Max Probability
+    # This is the average of the maximum probabilities assigned to the top token at each step.
+    pred_conf_6 = np.mean([max(probs) for probs in sampled_probs])
+
+    # pred_conf_7: Average Max Logprob
+    # This is the average of the maximum log probabilities assigned to the top token at each step
+    pred_conf_7 = np.mean([max(logprobs) for logprobs in sampled_logprobs])
+
+    # pred_conf_8: perplexity
+    # Perplexity is a measure of how well a probability distribution predicts a sample.
+    # Lower perplexity indicates better predictive performance.
+    if sampled_logprobs:
+        perplexity = np.exp(-np.mean([logprobs[0] for logprobs in sampled_logprobs]))
+    else:
+        perplexity = float('inf')
+    pred_conf_8 = perplexity
+
+    # pred_conf_9 : UQ
+    # Uncertainty quantification (UQ) can be calculated as the standard deviation of the sampled probabilities.
+    pred_conf_9 = np.std([probs[0] for probs in sampled_probs]) if sampled_probs else 0.0
+
+    results = {
+        "pred_conf_0": pred_conf_0,
+        "pred_conf_1": pred_conf_1,
+        "pred_conf_2": pred_conf_2,
+        "pred_conf_3": pred_conf_3,
+        "pred_conf_4": pred_conf_4,
+        "pred_conf_5": pred_conf_5,
+        "pred_conf_6": pred_conf_6,
+        "pred_conf_7": pred_conf_7,
+        "pred_conf_8": pred_conf_8,
+        "pred_conf_9": pred_conf_9,
+    }
+
+    return results
+
 
 def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs, match_limit, data_name, output_file, error_file):
     """
@@ -117,11 +220,17 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
             n_sampling=1
         )
         top_probs = get_ans_resp["logits"][0]
+        cut_idx = None
         for prob_idx,top in enumerate(top_probs):
-            sorted_top = dict(sorted(top.items(), key=lambda x: x[1], reverse=True)[:5])
+            sorted_top = dict(sorted(top.items(), key=lambda x: x[1], reverse=True))
+            for token_idx, (token, _) in enumerate(sorted_top):
+                if '}' in token:
+                    cut_idx = token_idx
             top_probs[prob_idx] = sorted_top
+        top_probs = top_probs[:cut_idx] if cut_idx else top_probs  # 清除}后的，并只保留前五个
+
         confidence = certainty_from_choice(top_probs)
-        baseline_confidence = calculate_certrainty_score(top_probs)
+        baseline_confidence = calculate_confidence_metrics(top_probs, get_ans_resp["texts"][0][0])
         
         temp_action = "*** We can get the question's Final Answer: \\boxed" + get_ans_resp["texts"][0][0]
         new_ans = extract_answer(temp_action, data_name=data_name)
@@ -136,7 +245,7 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
         )
         llm_judge_equal_print = llm_judge_equal[:3]
         print(
-            f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={confidence:.4f}, base_conf={baseline_confidence:.4f},is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
+            f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={confidence:.4f}, is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
             f"new_ans={new_ans}, gt_ans={sample[2]}"
         )
         # print(top_probs)
@@ -300,7 +409,7 @@ def certainty_from_choice(top_probs):
     C = 1.0 - (sum(H_norm) / len(H_norm))
     return C
 
-import numpy as np
+
 def calculate_certrainty_score(top_probs) -> float:
     for i,top in enumerate(top_probs):
         sorted_top = dict(sorted(top.items(), key=lambda x: x[1], reverse=True)[:5])
@@ -329,7 +438,7 @@ if __name__ == "__main__":
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
-    parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
+    parser.add_argument("--data_name",default="math",type=str)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
     args = parser.parse_args()
