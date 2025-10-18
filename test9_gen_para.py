@@ -234,7 +234,7 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
 
         confidence = certainty_from_choice(top_probs)
         baseline_confidence = calculate_confidence_metrics(top_probs, get_ans_resp["texts"][0][0])
-        baseline_confidence.append({"confidence": confidence})
+        baseline_confidence["self_design_conf"] = confidence
         
         temp_action = "*** We can get the question's Final Answer: \\boxed" + get_ans_resp["texts"][0][0]
         new_ans = extract_answer(temp_action, data_name=data_name)
