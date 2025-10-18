@@ -49,7 +49,7 @@ def calculate_confidence_metrics(prob_list, text: Optional[str] = None) -> Dict[
         # Ensure index is valid and corresponding logprobs entry is not empty
         if i < len(prob_list) and prob_list[i]:
             probs = list(prob_list[i].values())
-            logprobs = math.log((p) for p in probs if p > 0)
+            logprobs = [math.log(p) for p in probs if p > 0]
             # Extract probabilities from logprobs
 
             sampled_probs.append(probs)
