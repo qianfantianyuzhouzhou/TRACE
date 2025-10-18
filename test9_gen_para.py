@@ -235,6 +235,10 @@ def process_one_sample_and_write(i, n_of_sampling, llm, sample, args, stop_seqs,
         confidence = certainty_from_choice(top_probs)
         baseline_confidence = calculate_confidence_metrics(top_probs, get_ans_resp["texts"][0][0])
         baseline_confidence["self_design_conf"] = confidence
+
+        v = confidence.get("pred_conf_6", float("nan"))
+        if not (isinstance(v, (int, float)) and np.isfinite(v)):
+            baseline_confidence = "NAN ERROR"
         
         temp_action = "*** We can get the question's Final Answer: \\boxed" + get_ans_resp["texts"][0][0]
         new_ans = extract_answer(temp_action, data_name=data_name)
