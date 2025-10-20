@@ -50,7 +50,6 @@ def confidence_by_step_boxplot(
     for samples in log_entrys:
         for groups in samples:
             # 这一题/这一条轨迹的步骤序列
-            
             all_true = all(parse_is_true(item) for item in groups)
             if all_true:
                 continue
@@ -59,10 +58,11 @@ def confidence_by_step_boxplot(
                 continue
 
             for step_idx, item in enumerate(groups, start=1):
-                conf = item.get("confidence", None)
-                if conf is None:
+                confidence_dict = item.get("confidence", None)
+                confidence = confidence_dict[confidence_name]
+                if confidence is None:
                     continue
-                step_conf[step_idx].append(float(conf))
+                step_conf[step_idx].append(float(confidence))
     MIN_COUNT = 20  # 阈值
     filtered = {s: vals for s, vals in step_conf.items() if len(vals) >= MIN_COUNT}
     step_conf = filtered
@@ -139,7 +139,8 @@ def confidence_statistics(log_entrys,confidence_name,output_dir):
 
             for item in groups:
                 if "is_equal" in item:
-                    confidence = item.get("confidence", None)
+                    confidence_dict = item.get("confidence", None)
+                    confidence = confidence_dict[confidence_name]
                     if confidence is not None:
                         if item["is_equal"] == True or item["llm_judge_equal"][0] == "True":
                             true_confidences.append(confidence)
