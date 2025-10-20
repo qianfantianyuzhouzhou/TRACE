@@ -490,10 +490,10 @@ if __name__ == "__main__":
         if len(conf_list) != 0:
             break
     
-    for conf_name in conf_list:
-        confidence_statistics(log_entrys=log_entrys,confidence_name=conf_name,output_dir=output_path)
-        confidence_by_step_boxplot(log_entrys=log_entrys,confidence_name=conf_name,output_dir=output_path)
-    # check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
+    # for conf_name in conf_list:
+    #     confidence_statistics(log_entrys=log_entrys,confidence_name=conf_name,output_dir=output_path)
+    #     confidence_by_step_boxplot(log_entrys=log_entrys,confidence_name=conf_name,output_dir=output_path)
+    check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
 
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
 
