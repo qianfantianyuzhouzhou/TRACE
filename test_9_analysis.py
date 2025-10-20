@@ -268,6 +268,10 @@ def check_pass_rate(log_entrys, args, output_path):
             first_idx = None
             for i, e in enumerate(group):
                 conf = e.get("confidence")
+                if isinstance(conf,str):
+                    continue
+                else:
+                    conf = conf["self_design_conf"]
                 if conf is not None and conf >= threshold:
                     first_idx = i
                     break
