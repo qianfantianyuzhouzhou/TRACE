@@ -148,7 +148,7 @@ def confidence_statistics(log_entrys,confidence_name,output_dir):
 
     print("✔ 包含 is_equal 字段的记录总数:", len(true_confidences) + len(false_confidences))
 
-    file_path = os.path.join(output_path, "confidence_analysis.txt")
+    file_path = os.path.join(output_dir, "confidence_analysis.txt")
 
     with open(file_path, "a", encoding="utf-8") as f:
         f.write(f"✔ {confidence_name} is_equal == True:\n")
