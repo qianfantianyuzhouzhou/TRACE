@@ -438,7 +438,7 @@ if __name__ == "__main__":
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
-    parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
+    parser.add_argument("--data_name",default="math",type=str)
     args = parser.parse_args()
 
     examples = load_data(data_name=args.data_name,data_path="")
@@ -469,7 +469,7 @@ if __name__ == "__main__":
 
     data_name = args.data_name
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
-    output_path = Path("llm_output") / f"{data_name}/{model_name}/conf_analysis"
+    output_path = Path("llm_output")/f"{data_name}/{model_name}/conf_analysis/"
     output_path.mkdir(parents=True, exist_ok=True)
 
     conf_list = []
