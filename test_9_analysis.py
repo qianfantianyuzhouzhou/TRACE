@@ -26,8 +26,8 @@ from collections import defaultdict
 
 def confidence_by_step_boxplot(
     log_entrys,
+    confidence_name,
     output_dir,
-    filename="confidence_by_step_boxplot.png",
     ylim=(0.0, 1.0),
     min_count_per_step=2,   # 每个 step 至少多少样本才纳入绘图
     draw_mean_line=True     # 是否叠加均值折线
@@ -43,6 +43,7 @@ def confidence_by_step_boxplot(
                     item["llm_judge_equal"] : list/tuple, 第一个元素 "True"/"False" (可选)
     """
     os.makedirs(output_dir, exist_ok=True)
+    filename = f"{confidence_name}_by_step_boxplot.png"
 
     # 1) 按 step 索引聚合
     step_conf = defaultdict(list)  # step_idx -> [conf, conf, ...]
@@ -122,7 +123,7 @@ def confidence_by_step_boxplot(
     plt.close()
     print(f"✅ 已保存：{out_path}")
 
-def confidence_statistics(log_entrys,output_dir):
+def confidence_statistics(log_entrys,confidence_name,output_dir):
     os.makedirs(output_dir, exist_ok=True)
     true_confidences = []
     false_confidences = []
@@ -147,15 +148,17 @@ def confidence_statistics(log_entrys,output_dir):
 
     print("✔ 包含 is_equal 字段的记录总数:", len(true_confidences) + len(false_confidences))
 
-    print("✔ is_equal == True:")
-    print("  数量:", len(true_confidences))
-    print("  平均 confidence:", mean(true_confidences) if true_confidences else "无数据")
-    print("  分布:", true_confidences)
+    file_path = os.path.join(output_path, "confidence_analysis.txt")
 
-    print("✔ is_equal == False:")
-    print("  数量:", len(false_confidences))
-    print("  平均 confidence:", mean(false_confidences) if false_confidences else "无数据")
-    print("  分布:", false_confidences)
+    with open(file_path, "a", encoding="utf-8") as f:
+        f.write(f"✔ {confidence_name} is_equal == True:\n")
+        f.write(f"  数量: {len(true_confidences)}\n")
+        f.write(f"  平均 {confidence_name}: {mean(true_confidences) if true_confidences else '无数据'}\n")
+
+        f.write(f"✔ {confidence_name} is_equal == False:\n")
+        f.write(f"  数量: {len(false_confidences)}\n")
+        f.write(f"  平均 {confidence_name}: {mean(false_confidences) if false_confidences else '无数据'}\n")
+        f.write("\n")  # 可选：添加一个换行方便区分
 
     if len(true_confidences) >= 2 and len(false_confidences) >= 2:
         kde_true = gaussian_kde(true_confidences)
@@ -177,7 +180,7 @@ def confidence_statistics(log_entrys,output_dir):
         plt.legend()
         plt.grid(True)
         plt.tight_layout()
-        plt.savefig(f"{output_dir}/confidence_KDE.png", dpi=300)
+        plt.savefig(f"{output_dir}/{confidence_name}_KDE.png", dpi=300)
         plt.close()
     else:
         print("⚠ 样本不足，无法绘制 KDE 图(至少每类2个数据)")
@@ -200,10 +203,11 @@ def confidence_statistics(log_entrys,output_dir):
         plt.grid(True, linestyle="--", alpha=0.4)
         plt.tight_layout()
 
-        plt.savefig(f"{output_dir}/confidence_histogram.png", dpi=300)
+        plt.savefig(f"{output_dir}/{confidence_name}_histogram.png", dpi=300)
         plt.close()
     else:
         print("⚠ 样本不足，无法绘制图 (至少每类2个数据)")
+    
 
 
 def parse_is_true(entry):
@@ -465,11 +469,25 @@ if __name__ == "__main__":
 
     data_name = args.data_name
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
-    output_path = Path("llm_output") / f"{data_name}/{model_name}"
+    output_path = Path("llm_output") / f"{data_name}/{model_name}/conf_analysis"
     output_path.mkdir(parents=True, exist_ok=True)
 
-    confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
-    confidence_by_step_boxplot(log_entrys=log_entrys,output_dir=output_path)
+    conf_list = []
+    for samples in log_entrys:
+        for groups in samples:
+            for item in groups:
+                conf = item.get("confidence", None)
+                if isinstance(conf,dict):
+                    conf_list = list(conf.keys())
+                    break
+            if len(conf_list) != 0:
+                break
+        if len(conf_list) != 0:
+            break
+    
+    for conf_name in conf_list:
+        confidence_statistics(log_entrys=log_entrys,confidence_name=conf_name,output_dir=output_path)
+        confidence_by_step_boxplot(log_entrys=log_entrys,confidence_name=conf_name,output_dir=output_path)
     # check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
 
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
