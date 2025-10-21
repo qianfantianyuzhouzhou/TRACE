@@ -54,7 +54,7 @@ def confidence_by_step_boxplot(
             if all_true:
                 continue
             has_any_true = any(parse_is_true(item) for item in groups)
-            if has_any_true:
+            if not has_any_true:
                 continue
 
             for step_idx, item in enumerate(groups, start=1):
