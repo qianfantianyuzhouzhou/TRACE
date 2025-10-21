@@ -51,7 +51,7 @@ def confidence_by_step_boxplot(
         for groups in samples:
             # 这一题/这一条轨迹的步骤序列
             all_true = all(parse_is_true(item) for item in groups)
-            if all_true:
+            if not all_true:
                 continue
             has_any_true = any(parse_is_true(item) for item in groups)
             if not has_any_true:
@@ -496,8 +496,8 @@ if __name__ == "__main__":
     
     # for conf_name in conf_list:
     #     confidence_statistics(log_entrys=log_entrys,confidence_name=conf_name,output_dir=output_path)
-    #     confidence_by_step_boxplot(log_entrys=log_entrys,confidence_name=conf_name,output_dir=output_path)
-    check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
+    confidence_by_step_boxplot(log_entrys=log_entrys,confidence_name=conf_list[-1],output_dir=output_path)
+    # check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
 
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
 
