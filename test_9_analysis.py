@@ -491,11 +491,16 @@ def check_pass_rate(log_entrys, args, output_path):
     pass_any_count = 0
     pass_last_count = 0
     pass_first_count = 0
+    best_step_count = 0
 
     for group in log_entrys:
         # 1) 是否曾经出现过 True
         has_true = any(parse_is_true(entry) for entry in group)
-
+        for has_true_idx,entry in group:
+            if "is_equal" in entry or "llm_judge_equal" in entry:
+                if parse_is_true(entry):
+                    best_step_count += has_true_idx
+                    break
         # 2) 找最后一个带判定字段的 entry
         last_is_true = False
         for entry in reversed(group):
@@ -531,6 +536,7 @@ def check_pass_rate(log_entrys, args, output_path):
         f.write(f"至少一次通过率: {pass_any_rate:.2%}\n")
         f.write(f"最后一次通过率: {pass_last_rate:.2%}\n")
         f.write(f"第一次通过率: {pass_first_rate:.2%}\n")
+        f.write(f"最高优化步数: {best_step_count}\n")
     print(f"总分组数量: {total_groups}\n")
     print(f"至少一次通过数量: {pass_any_count}\n")
     print(f"最后一次通过数量: {pass_last_count}\n")
