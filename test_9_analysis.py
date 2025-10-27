@@ -230,6 +230,104 @@ def parse_is_true(entry):
             return False
         return False
 
+def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2):
+    """
+    功能：
+        对每个样例(group)，检测置信度突然大幅提升的情况。
+        若发现后一个entry的置信度比前一个entry高 jump_threshold 以上，
+        取该entry为关键节点，用 parse_is_true() 判断是否通过；
+        若不存在这样的跃迁，则取最后一个可判定entry判断。
+
+    参数：
+        log_entrys: log_entrys[tree_id][n_of_sampling][step_idx] 结构。
+        args: 预留参数。
+        output_path: 输出分析结果文件夹路径。
+        jump_threshold: 后一项比前一项置信度上升超过该阈值时，视为置信度跃迁（默认0.2）。
+    """
+
+    # ---- 展平结构 ----
+    flattened_groups = []
+    for tree_group in log_entrys:
+        for sampling_group in tree_group:
+            flattened_groups.append(sampling_group)
+    log_entrys = flattened_groups
+
+    total_groups = len(log_entrys)
+    found_count = 0
+    pass_count = 0
+    step_count = 0
+    until_last_pass_count = 0
+
+    for group in log_entrys:
+        if len(group) < 2:
+            # 只有一个entry无法比较
+            for entry in reversed(group):
+                if "is_equal" in entry or "llm_judge_equal" in entry:
+                    if parse_is_true(entry):
+                        until_last_pass_count += 1
+                    break
+            step_count += len(group)
+            continue
+
+        # 提取confidence序列
+        confs = []
+        for e in group:
+            conf = e.get("confidence")
+            if isinstance(conf, str):
+                conf_value = None
+            elif isinstance(conf, dict):
+                conf_value = conf.get("self_design_conf")
+            else:
+                conf_value = conf
+            confs.append(conf_value)
+
+        # 找第一个置信度“跃迁点”
+        jump_idx = None
+        for i in range(1, len(confs)):
+            prev = confs[i - 1]
+            curr = confs[i]
+            if prev is not None and curr is not None:
+                if curr - prev >= jump_threshold:
+                    jump_idx = i
+                    break
+
+        if jump_idx is not None:
+            found_count += 1
+            entry = group[jump_idx]
+            step_count += jump_idx + 1
+            if parse_is_true(entry):
+                pass_count += 1
+        else:
+            # 没有跃迁点，则看最后一个可判定entry
+            for entry in reversed(group):
+                if "is_equal" in entry or "llm_judge_equal" in entry:
+                    if parse_is_true(entry):
+                        until_last_pass_count += 1
+                    break
+            step_count += len(group)
+
+    rate_over_found = (pass_count / found_count) if found_count > 0 else 0.0
+    rate_over_total = ((pass_count + until_last_pass_count) / total_groups) if total_groups > 0 else 0.0
+
+    # ---- 输出结果 ----
+    os.makedirs(output_path, exist_ok=True)
+    output_file = os.path.join(output_path, "analysis.txt")
+    with open(output_file, "a", encoding="utf-8") as f:
+        f.write("\n—— 置信度跃迁（后一个比前一个提升 >= {:.2f}） ——\n".format(jump_threshold))
+        f.write(f"出现跃迁的分组数: {found_count}\n")
+        f.write(f"其中通过的分组数: {pass_count}\n")
+        f.write(f"总步数: {step_count}\n")
+        f.write(f"通过率（以出现数为分母）: {rate_over_found:.2%}\n")
+        f.write(f"通过率（以总组数为分母）: {rate_over_total:.2%}\n")
+
+    print("\n—— 置信度跃迁（后一个比前一个提升 >= {:.2f}） ——".format(jump_threshold))
+    print(f"出现跃迁的分组数: {found_count}")
+    print(f"其中通过的分组数: {pass_count}")
+    print(f"总步数: {step_count}")
+    print(f"通过率（以出现数为分母）: {rate_over_found:.2%}")
+    print(f"通过率（以总组数为分母）: {rate_over_total:.2%}")
+    print(f"分析结果已保存至: {output_file}")
+
 def check_stable_conf_pass_rate(log_entrys, args, output_path, threshold=0.1):
     """
     功能：
@@ -686,7 +784,7 @@ if __name__ == "__main__":
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
     check_first_high_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.75)
     check_stable_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.15)
-
+    check_conf_jump_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,jump_threshold=0.3)
 
 
 
