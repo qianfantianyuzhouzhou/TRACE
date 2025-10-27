@@ -229,7 +229,85 @@ def parse_is_true(entry):
                 return str(llm[0]).strip().lower() == "true"
             return False
         return False
-    
+
+def check_first_high_conf_pass_rate(log_entrys, args, output_path):
+    """
+    功能：
+        对每个样例(group),对第一个entry,若置信度 >= 0.85,
+        将其 answer 与最终答案(最后一个可判定 entry)对比,
+        统计符合数量、总步数和通过率。
+        若该样例中第一个entry不符合,则取最后一个答案进行对比。
+
+    参数：
+        log_entrys: 是 log_entrys[tree_id][n_of_sampling][step_idx] 的结构，
+                    每个 group 是同一 tree_id 的 entry 列表。
+        args: 预留参数（未使用）。
+        output_path: 输出分析结果文件夹路径。
+    """
+    flattened_groups = []
+    for tree_group in log_entrys:
+        for sampling_group in tree_group:
+            flattened_groups.append(sampling_group)
+    log_entrys = flattened_groups
+
+    total_groups = len(log_entrys)
+    matched_count = 0      # 符合的样例数
+    total_steps = 0        # 总步数
+
+    for group in log_entrys:
+        first_idx = None
+        first_entry = None
+        first_conf_value = None
+        # ====== 找第一个置信度 >= 0.85 的 entry ======
+        for i, e in enumerate(group):
+            conf = e.get("confidence")
+            if isinstance(conf, str):
+                continue
+            else:
+                conf = conf.get("self_design_conf") if isinstance(conf, dict) else None
+            if conf is not None:
+                first_idx = i
+                first_entry = e
+                first_conf_value = conf
+                break
+
+        final_entry = None
+        for e in reversed(group):
+            if "is_equal" in e or "llm_judge_equal" in e:
+                final_entry = e
+                break
+        
+
+        # ====== 比较 ======
+        if first_idx is not None and first_conf_value >= 0.85:
+            total_steps += 1
+            if parse_is_true(first_entry):
+                matched_count += 1
+        else:
+            total_steps += len(group)
+            # 若置信度不够，则看最后一个 entry 是否正确
+            if parse_is_true(final_entry):
+                matched_count +=1
+
+    pass_rate = matched_count / total_groups if total_groups > 0 else 0.0
+
+    # ---- 输出结果 ----
+    os.makedirs(output_path, exist_ok=True)
+    output_file = os.path.join(output_path, "analysis.txt")
+    with open(output_file, "a", encoding="utf-8") as f:
+        f.write("—— 第一个entry置信度 >= 0.85 的样例 ——\n")
+        f.write(f"总分组数量: {total_groups}\n")
+        f.write(f"符合数量: {matched_count}\n")
+        f.write(f"总步数: {total_steps}\n")
+        f.write(f"通过率（以总组数为分母）: {pass_rate:.2%}\n")
+
+    print("\n—— 第一个entry置信度 >= 0.85 的样例 ——")
+    print(f"总分组数量: {total_groups}")
+    print(f"符合数量: {matched_count}")
+    print(f"总步数: {total_steps}")
+    print(f"通过率（以总组数为分母）: {pass_rate:.2%}")
+    print(f"分析结果已保存至: {output_file}")
+
 
 def check_pass_rate(log_entrys, args, output_path):
     """
@@ -242,21 +320,6 @@ def check_pass_rate(log_entrys, args, output_path):
         for sampling_group in tree_group:
             flattened_groups.append(sampling_group)
     log_entrys = flattened_groups   # 展成二维结构
-
-    def parse_is_true(entry):
-        """
-        从 entry 中抽取布尔判定:
-        - is_equal: bool
-        - llm_judge_equal: list[str]，取第一个元素，看是不是 "True"
-        """
-        if "is_equal" in entry and "llm_judge_equal" in entry:
-            if entry.get("is_equal") is True:
-                return True
-            llm = entry.get("llm_judge_equal")
-            if isinstance(llm, list) and len(llm) > 0:
-                return str(llm[0]).strip().lower() == "true"
-            return False
-        return False
 
     def check_first_confidence(threshold=0.85):
         found_count = 0
@@ -447,7 +510,7 @@ if __name__ == "__main__":
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
-    parser.add_argument("--data_name",default="math",type=str)
+    parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
     args = parser.parse_args()
 
     examples = load_data(data_name=args.data_name,data_path="")
@@ -496,10 +559,10 @@ if __name__ == "__main__":
     
     # for conf_name in conf_list:
     #     confidence_statistics(log_entrys=log_entrys,confidence_name=conf_name,output_dir=output_path)
-    confidence_by_step_boxplot(log_entrys=log_entrys,confidence_name=conf_list[-1],output_dir=output_path)
-    # check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
-
+    # confidence_by_step_boxplot(log_entrys=log_entrys,confidence_name=conf_list[-1],output_dir=output_path)
+    check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
+    check_first_high_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
 
 
 

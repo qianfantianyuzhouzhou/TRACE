@@ -446,7 +446,7 @@ if __name__ == "__main__":
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
-    parser.add_argument("--data_name",default="math",type=str)
+    parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
     args = parser.parse_args()
@@ -490,7 +490,7 @@ if __name__ == "__main__":
     with open(error_file, "w", encoding="utf-8") as f:
         pass
     
-    
+
     max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = []
