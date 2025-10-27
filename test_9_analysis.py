@@ -264,7 +264,8 @@ def check_first_high_conf_pass_rate(log_entrys, args, output_path):
             if isinstance(conf, str):
                 continue
             else:
-                conf = conf.get("self_design_conf") if isinstance(conf, dict) else None
+                if isinstance(conf,dict):
+                    conf = conf.get("self_design_conf")
             if conf is not None:
                 first_idx = i
                 first_entry = e
@@ -334,7 +335,8 @@ def check_pass_rate(log_entrys, args, output_path):
                 if isinstance(conf,str):
                     continue
                 else:
-                    conf = conf["self_design_conf"]
+                    if isinstance(conf, dict):
+                        conf = conf["self_design_conf"]
                 if conf is not None and conf >= threshold:
                     first_idx = i
                     break
