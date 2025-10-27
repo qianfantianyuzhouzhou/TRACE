@@ -279,10 +279,18 @@ def check_first_high_conf_pass_rate(log_entrys, args, output_path):
             if "is_equal" in e or "llm_judge_equal" in e:
                 final_entry = e
                 break
-        
+
 
         # ====== 比较 ======
-        if first_idx is not None and first_conf_value >= 0.85:
+        if first_idx is not None:
+            if first_idx + 1 == len(log_entrys):
+                strict_judge = True
+            else:
+                strict_judge = math_equal(first_entry.get("answer"),log_entrys[first_idx + 1])
+        else:
+            strict_judge = False
+
+        if first_idx is not None and first_conf_value >= 0.85 and strict_judge:
             total_steps += 1
             first_conf_more_than_count += 1
             if parse_is_true(first_entry):
@@ -292,7 +300,7 @@ def check_first_high_conf_pass_rate(log_entrys, args, output_path):
             total_steps += len(group)
             # 若置信度不够，则看最后一个 entry 是否正确
             if parse_is_true(final_entry):
-                matched_count +=1
+                matched_count += 1
 
     pass_rate = matched_count / total_groups if total_groups > 0 else 0.0
     first_conf_more_than_pass_rate = first_conf_more_than_pass / first_conf_more_than_count if first_conf_more_than_count > 0 else 0.0
@@ -303,9 +311,9 @@ def check_first_high_conf_pass_rate(log_entrys, args, output_path):
     with open(output_file, "a", encoding="utf-8") as f:
         f.write("—— 第一个entry置信度 >= 0.85 的样例 ——\n")
         f.write(f"总分组数量: {total_groups}\n")
-        f.write(f"符合分组的数量：{first_conf_more_than_count}")
-        f.write(f"符合分组的同构数量：{first_conf_more_than_pass}")
-        f.write(f"符合分组的通过率：{first_conf_more_than_pass_rate}")
+        f.write(f"符合分组的数量：{first_conf_more_than_count}\n")
+        f.write(f"符合分组的通过数量：{first_conf_more_than_pass}\n")
+        f.write(f"符合分组的通过率：{first_conf_more_than_pass_rate}\n")
         f.write(f"正确数量: {matched_count}\n")
         f.write(f"总步数: {total_steps}\n")
         f.write(f"通过率（以总组数为分母）: {pass_rate:.2%}\n")
@@ -313,7 +321,7 @@ def check_first_high_conf_pass_rate(log_entrys, args, output_path):
     print("\n—— 第一个entry置信度 >= 0.85 的样例 ——")
     print(f"总分组数量: {total_groups}")
     print(f"符合分组的数量：{first_conf_more_than_count}")
-    print(f"符合分组的同构数量：{first_conf_more_than_pass}")
+    print(f"符合分组的通过数量：{first_conf_more_than_pass}")
     print(f"符合分组的通过率：{first_conf_more_than_pass_rate}")
     print(f"正确数量: {matched_count}")
     print(f"总步数: {total_steps}")
