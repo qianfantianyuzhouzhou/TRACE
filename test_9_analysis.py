@@ -253,6 +253,8 @@ def check_first_high_conf_pass_rate(log_entrys, args, output_path):
     total_groups = len(log_entrys)
     matched_count = 0      # 符合的样例数
     total_steps = 0        # 总步数
+    first_conf_more_than_count = 0
+    first_conf_more_than_pass = 0
 
     for group in log_entrys:
         first_idx = None
@@ -282,8 +284,10 @@ def check_first_high_conf_pass_rate(log_entrys, args, output_path):
         # ====== 比较 ======
         if first_idx is not None and first_conf_value >= 0.85:
             total_steps += 1
+            first_conf_more_than_count += 1
             if parse_is_true(first_entry):
                 matched_count += 1
+                first_conf_more_than_pass += 1
         else:
             total_steps += len(group)
             # 若置信度不够，则看最后一个 entry 是否正确
@@ -291,6 +295,7 @@ def check_first_high_conf_pass_rate(log_entrys, args, output_path):
                 matched_count +=1
 
     pass_rate = matched_count / total_groups if total_groups > 0 else 0.0
+    first_conf_more_than_pass_rate = first_conf_more_than_pass / first_conf_more_than_count if first_conf_more_than_count > 0 else 0.0
 
     # ---- 输出结果 ----
     os.makedirs(output_path, exist_ok=True)
@@ -298,13 +303,19 @@ def check_first_high_conf_pass_rate(log_entrys, args, output_path):
     with open(output_file, "a", encoding="utf-8") as f:
         f.write("—— 第一个entry置信度 >= 0.85 的样例 ——\n")
         f.write(f"总分组数量: {total_groups}\n")
-        f.write(f"符合数量: {matched_count}\n")
+        f.write(f"符合分组的数量：{first_conf_more_than_count}")
+        f.write(f"符合分组的同构数量：{first_conf_more_than_pass}")
+        f.write(f"符合分组的通过率：{first_conf_more_than_pass_rate}")
+        f.write(f"正确数量: {matched_count}\n")
         f.write(f"总步数: {total_steps}\n")
         f.write(f"通过率（以总组数为分母）: {pass_rate:.2%}\n")
 
     print("\n—— 第一个entry置信度 >= 0.85 的样例 ——")
     print(f"总分组数量: {total_groups}")
-    print(f"符合数量: {matched_count}")
+    print(f"符合分组的数量：{first_conf_more_than_count}")
+    print(f"符合分组的同构数量：{first_conf_more_than_pass}")
+    print(f"符合分组的通过率：{first_conf_more_than_pass_rate}")
+    print(f"正确数量: {matched_count}")
     print(f"总步数: {total_steps}")
     print(f"通过率（以总组数为分母）: {pass_rate:.2%}")
     print(f"分析结果已保存至: {output_file}")
