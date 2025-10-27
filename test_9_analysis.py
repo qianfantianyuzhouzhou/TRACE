@@ -678,7 +678,7 @@ if __name__ == "__main__":
     check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
     check_first_high_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.8)
-    check_stable_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.8)
+    check_stable_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.1)
 
 
 
