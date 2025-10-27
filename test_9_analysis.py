@@ -500,6 +500,7 @@ def check_pass_rate(log_entrys, args, output_path):
             if "is_equal" in entry or "llm_judge_equal" in entry:
                 if parse_is_true(entry):
                     best_step_count += has_true_idx
+                    best_step_count += 1
                     break
         # 2) 找最后一个带判定字段的 entry
         last_is_true = False
