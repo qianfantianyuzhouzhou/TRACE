@@ -496,7 +496,7 @@ def check_pass_rate(log_entrys, args, output_path):
     for group in log_entrys:
         # 1) 是否曾经出现过 True
         has_true = any(parse_is_true(entry) for entry in group)
-        for has_true_idx,entry in group:
+        for has_true_idx,entry in enumerate(group):
             if "is_equal" in entry or "llm_judge_equal" in entry:
                 if parse_is_true(entry):
                     best_step_count += has_true_idx
