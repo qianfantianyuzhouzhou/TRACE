@@ -230,7 +230,103 @@ def parse_is_true(entry):
             return False
         return False
 
-def check_first_high_conf_pass_rate(log_entrys, args, output_path):
+def check_stable_conf_pass_rate(log_entrys, args, output_path, threshold=0.1):
+    """
+    功能：
+        对每个样例(group)，检测连续4个entry置信度变化不大的情况（即稳定段）。
+        若存在稳定段，则取该段最后一个entry，用 parse_is_true() 判断是否通过；
+        若不存在稳定段，则取最后一个可判定entry进行判断。
+        统计稳定段出现次数、通过次数、步数和通过率。
+
+    参数：
+        log_entrys: log_entrys[tree_id][n_of_sampling][step_idx] 结构。
+        args: 预留参数。
+        output_path: 输出分析结果文件夹路径。
+        threshold: 连续4步置信度最大最小差小于该阈值时认为稳定（默认0.03）。
+    """
+
+    # 展平
+    flattened_groups = []
+    for tree_group in log_entrys:
+        for sampling_group in tree_group:
+            flattened_groups.append(sampling_group)
+    log_entrys = flattened_groups
+
+    total_groups = len(log_entrys)
+    found_count = 0
+    pass_count = 0
+    step_count = 0
+    until_last_pass_count = 0
+
+    for group in log_entrys:
+        if len(group) < 4:
+            # 不足4个，不可能形成稳定段
+            for entry in reversed(group):
+                if "is_equal" in entry or "llm_judge_equal" in entry:
+                    if parse_is_true(entry):
+                        until_last_pass_count += 1
+                    break
+            step_count += len(group)
+            continue
+
+        # 提取置信度序列
+        confs = []
+        for e in group:
+            conf = e.get("confidence")
+            if isinstance(conf, str):
+                conf_value = None
+            elif isinstance(conf, dict):
+                conf_value = conf.get("self_design_conf")
+            else:
+                conf_value = conf
+            confs.append(conf_value)
+
+        # 找第一个稳定段（连续4步波动小）
+        stable_idx = None
+        for i in range(len(confs) - 3):
+            window = [c for c in confs[i:i+4] if c is not None]
+            if len(window) == 4 and (max(window) - min(window)) <= threshold:
+                stable_idx = i + 3  # 第4个entry索引
+                break
+
+        if stable_idx is not None:
+            found_count += 1
+            entry = group[stable_idx]
+            step_count += stable_idx + 1
+            if parse_is_true(entry):
+                pass_count += 1
+        else:
+            # 没有稳定段，取最后一个可判定entry
+            for entry in reversed(group):
+                if "is_equal" in entry or "llm_judge_equal" in entry:
+                    if parse_is_true(entry):
+                        until_last_pass_count += 1
+                    break
+            step_count += len(group)
+
+    rate_over_found = (pass_count / found_count) if found_count > 0 else 0.0
+    rate_over_total = ((pass_count + until_last_pass_count) / total_groups) if total_groups > 0 else 0.0
+
+    # ---- 输出结果 ----
+    os.makedirs(output_path, exist_ok=True)
+    output_file = os.path.join(output_path, "analysis.txt")
+    with open(output_file, "a", encoding="utf-8") as f:
+        f.write("\n—— 连续4步置信度稳定（阈值 <= {:.3f}） ——\n".format(threshold))
+        f.write(f"出现稳定段的分组数: {found_count}\n")
+        f.write(f"其中通过的分组数: {pass_count}\n")
+        f.write(f"总步数: {step_count}\n")
+        f.write(f"通过率（以出现数为分母）: {rate_over_found:.2%}\n")
+        f.write(f"通过率（以总组数为分母）: {rate_over_total:.2%}\n")
+
+    print("\n—— 连续4步置信度稳定（阈值 <= {:.3f}） ——".format(threshold))
+    print(f"出现稳定段的分组数: {found_count}")
+    print(f"其中通过的分组数: {pass_count}")
+    print(f"总步数: {step_count}")
+    print(f"通过率（以出现数为分母）: {rate_over_found:.2%}")
+    print(f"通过率（以总组数为分母）: {rate_over_total:.2%}")
+    print(f"分析结果已保存至: {output_file}")
+
+def check_first_high_conf_pass_rate(log_entrys, args, output_path, threshold=0.85):
     """
     功能：
         对每个样例(group),对第一个entry,若置信度 >= 0.85,
@@ -288,7 +384,7 @@ def check_first_high_conf_pass_rate(log_entrys, args, output_path):
             else:
                 strict_judge = math_equal(first_entry.get("answer"),group[first_idx + 1].get("answer"))
 
-        if first_idx is not None and first_conf_value >= 0.85 and strict_judge:
+        if first_idx is not None and first_conf_value >= threshold and strict_judge:
             total_steps += 1
             first_conf_more_than_count += 1
             if parse_is_true(first_entry):
@@ -307,7 +403,7 @@ def check_first_high_conf_pass_rate(log_entrys, args, output_path):
     os.makedirs(output_path, exist_ok=True)
     output_file = os.path.join(output_path, "analysis.txt")
     with open(output_file, "a", encoding="utf-8") as f:
-        f.write("—— 第一个entry置信度 >= 0.85 的样例 ——\n")
+        f.write("\n—— 第一个entry置信度 >= {:.3f} ——".format(threshold))
         f.write(f"总分组数量: {total_groups}\n")
         f.write(f"符合分组的数量：{first_conf_more_than_count}\n")
         f.write(f"符合分组的通过数量：{first_conf_more_than_pass}\n")
@@ -316,7 +412,7 @@ def check_first_high_conf_pass_rate(log_entrys, args, output_path):
         f.write(f"总步数: {total_steps}\n")
         f.write(f"通过率（以总组数为分母）: {pass_rate:.2%}\n")
 
-    print("\n—— 第一个entry置信度 >= 0.85 的样例 ——")
+    print("\n—— 第一个entry置信度 >= {:.3f} ——".format(threshold))
     print(f"总分组数量: {total_groups}")
     print(f"符合分组的数量：{first_conf_more_than_count}")
     print(f"符合分组的通过数量：{first_conf_more_than_pass}")
@@ -581,7 +677,8 @@ if __name__ == "__main__":
     # confidence_by_step_boxplot(log_entrys=log_entrys,confidence_name=conf_list[-1],output_dir=output_path)
     check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
-    check_first_high_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
+    check_first_high_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.8)
+    check_stable_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.8)
 
 
 
