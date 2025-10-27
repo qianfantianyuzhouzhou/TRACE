@@ -313,14 +313,17 @@ def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2,
     os.makedirs(output_path, exist_ok=True)
     output_file = os.path.join(output_path, "analysis.txt")
     with open(output_file, "a", encoding="utf-8") as f:
-        f.write("\n—— 置信度跃迁（后一个比前一个提升 >= {:.2f}） ——\n".format(jump_threshold))
+        f.write(
+            "\n—— 置信度跃迁检测 ——\n"
+            f"条件: 后一个entry的置信度比前一个提升 ≥ {jump_threshold:.2f} 且后一个置信度 ≥ {confidence_threshold:.2f}\n"
+        )
         f.write(f"出现跃迁的分组数: {found_count}\n")
         f.write(f"其中通过的分组数: {pass_count}\n")
         f.write(f"总步数: {step_count}\n")
         f.write(f"通过率（以出现数为分母）: {rate_over_found:.2%}\n")
         f.write(f"通过率（以总组数为分母）: {rate_over_total:.2%}\n")
-
-    print("\n—— 置信度跃迁（后一个比前一个提升 >= {:.2f}） ——".format(jump_threshold))
+    print("\n—— 置信度跃迁检测 ——")
+    print(f"条件: 后一个entry的置信度比前一个提升 ≥ {jump_threshold:.2f} 且后一个置信度 ≥ {confidence_threshold:.2f}")
     print(f"出现跃迁的分组数: {found_count}")
     print(f"其中通过的分组数: {pass_count}")
     print(f"总步数: {step_count}")
