@@ -230,7 +230,7 @@ def parse_is_true(entry):
             return False
         return False
 
-def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2, confidence_threshold=0.7):
+def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2, confidence_threshold=0.7, save_entry=True):
     """
     功能：
         对每个样例(group)，检测置信度突然大幅提升的情况。
@@ -257,6 +257,11 @@ def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2,
     pass_count = 0
     step_count = 0
     until_last_pass_count = 0
+
+
+    os.makedirs(output_path, exist_ok=True)
+    save_jsonl_path = os.path.join(output_path, "conf_jump_cases.jsonl")
+    save_jsonl_file = open(save_jsonl_path, "w", encoding="utf-8")
 
     for group in log_entrys:
         if len(group) < 2:
@@ -297,6 +302,8 @@ def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2,
             step_count += jump_idx + 1
             if parse_is_true(entry):
                 pass_count += 1
+            if save_entry:
+                save_jsonl_file.write(json.dumps(group, ensure_ascii=False) + "\n")
         else:
             # 没有跃迁点，则看最后一个可判定entry
             for entry in reversed(group):
