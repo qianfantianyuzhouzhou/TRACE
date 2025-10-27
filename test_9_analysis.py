@@ -684,8 +684,8 @@ if __name__ == "__main__":
     # confidence_by_step_boxplot(log_entrys=log_entrys,confidence_name=conf_list[-1],output_dir=output_path)
     check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
-    check_first_high_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.8)
-    check_stable_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.1)
+    check_first_high_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.75)
+    check_stable_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.15)
 
 
 
