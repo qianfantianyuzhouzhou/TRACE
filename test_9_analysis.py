@@ -280,15 +280,13 @@ def check_first_high_conf_pass_rate(log_entrys, args, output_path):
                 final_entry = e
                 break
 
-
         # ====== 比较 ======
+        strict_judge = False
         if first_idx is not None:
             if first_idx + 1 == len(log_entrys):
                 strict_judge = True
             else:
                 strict_judge = math_equal(first_entry.get("answer"),log_entrys[first_idx + 1])
-        else:
-            strict_judge = False
 
         if first_idx is not None and first_conf_value >= 0.85 and strict_judge:
             total_steps += 1
