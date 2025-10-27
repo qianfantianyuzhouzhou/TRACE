@@ -230,7 +230,7 @@ def parse_is_true(entry):
             return False
         return False
 
-def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2):
+def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2, confidence_threshold=0.7):
     """
     功能：
         对每个样例(group)，检测置信度突然大幅提升的情况。
@@ -287,7 +287,7 @@ def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2)
             prev = confs[i - 1]
             curr = confs[i]
             if prev is not None and curr is not None:
-                if curr - prev >= jump_threshold:
+                if curr - prev >= jump_threshold and curr >= confidence_threshold:
                     jump_idx = i
                     break
 
@@ -784,7 +784,7 @@ if __name__ == "__main__":
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
     check_first_high_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.75)
     check_stable_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.15)
-    check_conf_jump_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,jump_threshold=0.3)
+    check_conf_jump_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,jump_threshold=0.3, confidence_threshold=0.8)
 
 
 
