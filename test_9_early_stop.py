@@ -288,7 +288,7 @@ def check_stable_conf_pass_rate(log_entrys, args, output_path, threshold=0.1, sa
     print(f"分析结果已保存至: {output_file}")
 
     # ✅ 返回：未出现稳定段的样例索引 + 出现数 + 通过数 + 出现稳定段的步数
-    return no_stable_idx_list, check_count, pass_count, check_step_count, until_last_pass_count, until_last_pass_count, no_check_step_count
+    return no_stable_idx_list, check_count, pass_count, check_step_count, len(no_stable_idx_list), until_last_pass_count, no_check_step_count
 
 def check_entry0_high_conf_pass_rate(
     log_entrys, args, output_path, threshold=0.85, save_entry=True, check_idx_list=None
@@ -411,7 +411,7 @@ def check_entry0_high_conf_pass_rate(
     print(f"分析结果已保存至: {output_file}")
 
     # ✅ 返回：未满足高置信度条件的索引 + 出现数 + 通过数 + 步数
-    return no_high_conf_idx_list, first_conf_more_than_count, first_conf_more_than_pass, check_step_count, until_last_pass_count, until_last_pass_count, no_check_step_count
+    return no_high_conf_idx_list, first_conf_more_than_count, first_conf_more_than_pass, check_step_count, len(no_high_conf_idx_list), until_last_pass_count, no_check_step_count
 
 
 def check_pass_rate(log_entrys, args, output_path):
