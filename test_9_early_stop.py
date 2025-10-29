@@ -669,7 +669,13 @@ if __name__ == "__main__":
                 break
         if len(conf_list) != 0:
             break
-    
+
+    output_file = os.path.join(output_path, "analysis.txt")
+    with open(output_file, "w", encoding="utf-8") as f:
+        pass
+    output_file = os.path.join(output_path, "check_pipelines_analysis.txt")
+    with open(output_file, "w", encoding="utf-8") as f:
+        pass
     # for conf_name in conf_list:
     #     confidence_statistics(log_entrys=log_entrys,confidence_name=conf_name,output_dir=output_path)
     # confidence_by_step_boxplot(log_entrys=log_entrys,confidence_name=conf_list[-1],output_dir=output_path)
@@ -698,7 +704,7 @@ if __name__ == "__main__":
         total_check_pass_count += pass_count
         total_step_count = total_check_step_count + no_check_step_count
         total_count = no_check_count + total_check_count
-        total_pass_count = total_check_count + until_last_pass_count
+        total_pass_count = total_check_pass_count + until_last_pass_count
         with open(check_pipelines_output_file, "a", encoding="utf-8") as f:
              f.write(
             f"\n—— 分析函数: {check_pipeline} ——\n"
@@ -709,7 +715,7 @@ if __name__ == "__main__":
             f"当前总步数 (total_step_count): {total_step_count}\n"
             f"当前总样例数 (total_count): {total_count}\n"
             f"当前总通过数 (total_pass_count): {total_pass_count}\n"
-            f"当前通过率: {(total_pass_count / total_count * 100) if total_count else 0}%\n"
+            f"当前通过率: {(total_pass_count / total_count * 100) if total_count else 0:.2f}%\n"
         )
     print(f"\n✅ 全部分析完成，结果已保存至：{check_pipelines_output_file}")
     # check_stable_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.15)
