@@ -816,7 +816,7 @@ if __name__ == "__main__":
                 check_conf_jump_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,jump_threshold=0.3, confidence_threshold=0.8, check_idx_list=check_idx_list)
         elif check_pipeline == "check_first_high_conf_pass_rate":
             check_idx_list, check_count, pass_count, check_step_count, no_check_count, until_last_pass_count, no_check_step_count = \
-                check_first_high_conf_pass_rate(log_entrys=log_entry,args=args,output_path=output_path,confidence_threshold=0.9,check_idx_list=check_idx_list)
+                check_first_high_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,confidence_threshold=0.9,check_idx_list=check_idx_list)
         total_check_step_count += check_step_count
         total_check_count += check_count
         total_check_pass_count += pass_count
