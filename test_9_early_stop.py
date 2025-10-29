@@ -52,6 +52,122 @@ def flattern_log_entrys(log_entrys, check_idx_list):
                 idx_mapping.append((tree_idx, sampling_idx))
     return flattened_groups, idx_mapping
 
+def check_first_high_conf_pass_rate(
+    log_entrys, args, output_path, confidence_threshold=0.8, save_entry=True, check_idx_list=None
+):
+    """
+    功能：
+        对每个样例(group)，检测第一个置信度超过阈值的情况。
+        若发现第一个entry置信度 >= confidence_threshold，
+        取该entry为关键节点，用 parse_is_true() 判断是否通过；
+        若不存在这样的entry，则取最后一个可判定entry判断。
+
+    参数：
+        log_entrys: log_entrys[tree_id][n_of_sampling][step_idx] 结构。
+        args: 预留参数。
+        output_path: 输出分析结果文件夹路径。
+        confidence_threshold: 判定阈值（默认0.8）。
+    """
+
+    # ---- 展平结构 ----
+    log_entrys, idx_mapping = flattern_log_entrys(log_entrys=log_entrys, check_idx_list=check_idx_list)
+
+    total_groups = len(log_entrys)
+    check_count = 0
+    pass_count = 0
+    check_step_count = 0
+    no_check_step_count = 0
+    until_last_pass_count = 0
+    final_pass_rate_for_high_conf_groups = 0
+    no_high_conf_idx_list = []
+
+    os.makedirs(output_path, exist_ok=True)
+    save_jsonl_path = os.path.join(output_path, "first_high_conf_cases.jsonl")
+    save_jsonl_file = open(save_jsonl_path, "w", encoding="utf-8")
+
+    for idx, group in enumerate(log_entrys):
+        (tree_idx, sampling_idx) = idx_mapping[idx]
+        if len(group) == 0:
+            continue
+
+        # 提取confidence序列
+        confs = []
+        for e in group:
+            conf = e.get("confidence")
+            if isinstance(conf, str):
+                try:
+                    conf_value = float(conf)
+                except ValueError:
+                    conf_value = None
+            elif isinstance(conf, dict):
+                conf_value = conf.get("self_design_conf")
+            else:
+                conf_value = conf
+            confs.append(conf_value)
+
+        # 找第一个置信度 >= threshold 的 entry
+        first_high_idx = None
+        for i, conf in enumerate(confs):
+            if conf is not None and conf >= confidence_threshold:
+                first_high_idx = i
+                break
+
+        if first_high_idx is not None:
+            check_count += 1
+            entry = group[first_high_idx]
+            check_step_count += first_high_idx + 1
+            if parse_is_true(entry):
+                pass_count += 1
+            if parse_is_true(group[-1]):
+                final_pass_rate_for_high_conf_groups += 1
+            if save_entry:
+                save_jsonl_file.write(json.dumps(group, ensure_ascii=False) + "\n")
+        else:
+            # 没有置信度 >= threshold 的entry
+            no_high_conf_idx_list.append((tree_idx, sampling_idx))
+            for entry in reversed(group):
+                if "is_equal" in entry or "llm_judge_equal" in entry:
+                    if parse_is_true(entry):
+                        until_last_pass_count += 1
+                    break
+            no_check_step_count += len(group)
+
+    if save_jsonl_file:
+        save_jsonl_file.close()
+
+    # ---- 计算统计结果 ----
+    rate_over_check = (pass_count / check_count) if check_count > 0 else 0.0
+    rate_until_last_check = (final_pass_rate_for_high_conf_groups / check_count) if check_count > 0 else 0.0
+    rate_over_total = ((pass_count + until_last_pass_count) / total_groups) if total_groups > 0 else 0.0
+
+    # ---- 输出结果 ----
+    os.makedirs(output_path, exist_ok=True)
+    output_file = os.path.join(output_path, "analysis.txt")
+    with open(output_file, "a", encoding="utf-8") as f:
+        f.write(
+            "\n—— 第一个高置信度检测 ——\n"
+            f"条件: 第一个entry的置信度 ≥ {confidence_threshold:.2f}\n"
+        )
+        f.write(f"符合条件的分组数: {check_count}\n")
+        f.write(f"其中通过的分组数: {pass_count}\n")
+        f.write(f"符合条件分组最后一个entry通过率: {rate_until_last_check:.2%}\n")
+        f.write(f"总步数: {no_check_step_count + check_step_count}\n")
+        f.write(f"符合条件分组步数: {check_step_count}\n")
+        f.write(f"通过率（以符合数为分母）: {rate_over_check:.2%}\n")
+        f.write(f"通过率（以总组数为分母）: {rate_over_total:.2%}\n")
+
+    print("\n—— 第一个高置信度检测 ——")
+    print(f"条件: 第一个entry的置信度 ≥ {confidence_threshold:.2f}")
+    print(f"符合条件的分组数: {check_count}")
+    print(f"其中通过的分组数: {pass_count}")
+    print(f"总步数: {no_check_step_count + check_step_count}")
+    print(f"通过率（以符合数为分母）: {rate_over_check:.2%}")
+    print(f"通过率（以总组数为分母）: {rate_over_total:.2%}")
+    print(f"分析结果已保存至: {output_file}")
+
+    return no_high_conf_idx_list, check_count, pass_count, check_step_count, len(no_high_conf_idx_list), until_last_pass_count, no_check_step_count
+
+
 def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2, confidence_threshold=0.7, save_entry=True, check_idx_list=None):
     """
     功能：
@@ -698,7 +814,9 @@ if __name__ == "__main__":
         elif check_pipeline == "check_conf_jump_pass_rate":
             check_idx_list, check_count, pass_count, check_step_count, no_check_count, until_last_pass_count, no_check_step_count = \
                 check_conf_jump_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,jump_threshold=0.3, confidence_threshold=0.8, check_idx_list=check_idx_list)
-            
+        elif check_pipeline == "check_first_high_conf_pass_rate":
+            check_idx_list, check_count, pass_count, check_step_count, no_check_count, until_last_pass_count, no_check_step_count = \
+                check_first_high_conf_pass_rate(log_entrys=log_entry,args=args,output_path=output_path,confidence_threshold=0.9,check_idx_list=check_idx_list)
         total_check_step_count += check_step_count
         total_check_count += check_count
         total_check_pass_count += pass_count
@@ -724,4 +842,3 @@ if __name__ == "__main__":
         for group in no_check_entrys:
             f.write(json.dumps(group, ensure_ascii=False) + "\n")
     # check_stable_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.15)
-
