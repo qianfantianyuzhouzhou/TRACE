@@ -71,10 +71,10 @@ def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2,
     log_entrys, idx_mapping = flattern_log_entrys(log_entrys=log_entrys,check_idx_list=check_idx_list)
 
     total_groups = len(log_entrys)
-    found_count = 0
+    check_count = 0
     pass_count = 0
-    found_step_count = 0
-    no_found_step_count = 0
+    check_step_count = 0
+    no_check_step_count = 0
     until_last_pass_count = 0
     final_pass_rate_for_jump_groups = 0
     no_jump_idx_list = []
@@ -93,7 +93,7 @@ def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2,
                     if parse_is_true(entry):
                         until_last_pass_count += 1
                     break
-            no_found_step_count += len(group)
+            no_check_step_count += len(group)
             no_jump_idx_list.append((tree_idx, sampling_idx))
             continue
 
@@ -120,9 +120,9 @@ def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2,
                     break
 
         if jump_idx is not None:
-            found_count += 1
+            check_count += 1
             entry = group[jump_idx]
-            found_step_count += jump_idx + 1
+            check_step_count += jump_idx + 1
             if parse_is_true(entry):
                 pass_count += 1
             if parse_is_true(group[-1]):
@@ -137,12 +137,12 @@ def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2,
                     if parse_is_true(entry):
                         until_last_pass_count += 1
                     break
-            no_found_step_count += len(group)
+            no_check_step_count += len(group)
     
 
 
-    rate_over_found = (pass_count / found_count) if found_count > 0 else 0.0
-    rate_until_last_found = (final_pass_rate_for_jump_groups / found_count) if found_count > 0 else 0.0
+    rate_over_check = (pass_count / check_count) if check_count > 0 else 0.0
+    rate_until_last_check = (final_pass_rate_for_jump_groups / check_count) if check_count > 0 else 0.0
     rate_over_total = ((pass_count + until_last_pass_count) / total_groups) if total_groups > 0 else 0.0
 
     if save_jsonl_file:
@@ -155,23 +155,23 @@ def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2,
             "\n—— 置信度跃迁检测 ——\n"
             f"条件: 后一个entry的置信度比前一个提升 ≥ {jump_threshold:.2f} 且后一个置信度 ≥ {confidence_threshold:.2f}\n"
         )
-        f.write(f"出现跃迁的分组数: {found_count}\n")
+        f.write(f"出现跃迁的分组数: {check_count}\n")
         f.write(f"其中通过的分组数: {pass_count}\n")
-        f.write(f"出现跃迁的分组数最后一个entry通过率: {rate_until_last_found}\n")
-        f.write(f"总步数: {no_found_step_count + found_step_count}\n")
-        f.write(f"出现跃迁的分组数步数: {found_step_count}\n")
-        f.write(f"通过率（以出现数为分母）: {rate_over_found:.2%}\n")
+        f.write(f"出现跃迁的分组数最后一个entry通过率: {rate_until_last_check}\n")
+        f.write(f"总步数: {no_check_step_count + check_step_count}\n")
+        f.write(f"出现跃迁的分组数步数: {check_step_count}\n")
+        f.write(f"通过率（以出现数为分母）: {rate_over_check:.2%}\n")
         f.write(f"通过率（以总组数为分母）: {rate_over_total:.2%}\n")
     print("\n—— 置信度跃迁检测 ——")
     print(f"条件: 后一个entry的置信度比前一个提升 ≥ {jump_threshold:.2f} 且后一个置信度 ≥ {confidence_threshold:.2f}")
-    print(f"出现跃迁的分组数: {found_count}")
+    print(f"出现跃迁的分组数: {check_count}")
     print(f"其中通过的分组数: {pass_count}")
-    print(f"总步数: {no_found_step_count + found_step_count}")
-    print(f"通过率（以出现数为分母）: {rate_over_found:.2%}")
+    print(f"总步数: {no_check_step_count + check_step_count}")
+    print(f"通过率（以出现数为分母）: {rate_over_check:.2%}")
     print(f"通过率（以总组数为分母）: {rate_over_total:.2%}")
     print(f"分析结果已保存至: {output_file}")
 
-    return no_jump_idx_list, found_count, pass_count, found_step_count
+    return no_jump_idx_list, check_count, pass_count, check_step_count, until_last_pass_count, until_last_pass_count, no_check_step_count
 
 def check_stable_conf_pass_rate(log_entrys, args, output_path, threshold=0.1, save_entry=True, check_idx_list=None):
     """
@@ -190,12 +190,12 @@ def check_stable_conf_pass_rate(log_entrys, args, output_path, threshold=0.1, sa
     log_entrys, idx_mapping = flattern_log_entrys(log_entrys=log_entrys,check_idx_list=check_idx_list)
 
     total_groups = len(log_entrys)
-    found_count = 0
+    check_count = 0
     pass_count = 0
-    found_step_count = 0
-    no_found_step_count = 0
+    check_step_count = 0
+    no_check_step_count = 0
     until_last_pass_count = 0
-    found_until_last_pass_count = 0
+    check_until_last_pass_count = 0
     no_stable_idx_list = []
 
     os.makedirs(output_path, exist_ok=True)
@@ -213,7 +213,7 @@ def check_stable_conf_pass_rate(log_entrys, args, output_path, threshold=0.1, sa
                     if parse_is_true(entry):
                         until_last_pass_count += 1
                     break
-            no_found_step_count += len(group)
+            no_check_step_count += len(group)
             continue
 
         # 提取置信度序列
@@ -237,13 +237,13 @@ def check_stable_conf_pass_rate(log_entrys, args, output_path, threshold=0.1, sa
                 break
 
         if stable_idx is not None:
-            found_count += 1
+            check_count += 1
             entry = group[stable_idx]
-            found_step_count += stable_idx + 1
+            check_step_count += stable_idx + 1
             if parse_is_true(entry):
                 pass_count += 1
             if parse_is_true(group[-1]):
-                found_until_last_pass_count += 1
+                check_until_last_pass_count += 1
             if save_entry:
                 save_jsonl_file.write(json.dumps(group, ensure_ascii=False) + "\n")
         else:
@@ -254,13 +254,13 @@ def check_stable_conf_pass_rate(log_entrys, args, output_path, threshold=0.1, sa
                     if parse_is_true(entry):
                         until_last_pass_count += 1
                     break
-            no_found_step_count += len(group)
+            no_check_step_count += len(group)
 
     if save_jsonl_file:
         save_jsonl_file.close()
 
-    rate_over_found = (pass_count / found_count) if found_count > 0 else 0.0
-    rate_until_last_found = (found_until_last_pass_count / found_count) if found_count > 0 else 0.0
+    rate_over_check = (pass_count / check_count) if check_count > 0 else 0.0
+    rate_until_last_check = (check_until_last_pass_count / check_count) if check_count > 0 else 0.0
     rate_over_total = ((pass_count + until_last_pass_count) / total_groups) if total_groups > 0 else 0.0
 
     # ---- 输出结果 ----
@@ -271,32 +271,32 @@ def check_stable_conf_pass_rate(log_entrys, args, output_path, threshold=0.1, sa
             "\n—— 连续4步置信度稳定检测 ——\n"
             f"条件: 连续4步置信度最大最小差 ≤ {threshold:.3f}\n"
         )
-        f.write(f"出现稳定段的分组数: {found_count}\n")
+        f.write(f"出现稳定段的分组数: {check_count}\n")
         f.write(f"其中通过的分组数: {pass_count}\n")
-        f.write(f"出现稳定段的分组数最后一个entry通过率: {rate_until_last_found}\n")
-        f.write(f"总步数: {no_found_step_count + found_step_count}\n")
-        f.write(f"出现稳定段的分组数步数: {found_step_count}\n")
-        f.write(f"通过率（以出现数为分母）: {rate_over_found:.2%}\n")
+        f.write(f"出现稳定段的分组数最后一个entry通过率: {rate_until_last_check}\n")
+        f.write(f"总步数: {no_check_step_count + check_step_count}\n")
+        f.write(f"出现稳定段的分组数步数: {check_step_count}\n")
+        f.write(f"通过率（以出现数为分母）: {rate_over_check:.2%}\n")
         f.write(f"通过率（以总组数为分母）: {rate_over_total:.2%}\n")
     print("\n—— 连续4步置信度稳定检测 ——")
     print(f"条件: 连续4步置信度最大最小差 ≤ {threshold:.3f}")
-    print(f"出现稳定段的分组数: {found_count}")
+    print(f"出现稳定段的分组数: {check_count}")
     print(f"其中通过的分组数: {pass_count}")
-    print(f"总步数: {no_found_step_count + found_step_count}")
-    print(f"通过率（以出现数为分母）: {rate_over_found:.2%}")
+    print(f"总步数: {no_check_step_count + check_step_count}")
+    print(f"通过率（以出现数为分母）: {rate_over_check:.2%}")
     print(f"通过率（以总组数为分母）: {rate_over_total:.2%}")
     print(f"分析结果已保存至: {output_file}")
 
     # ✅ 返回：未出现稳定段的样例索引 + 出现数 + 通过数 + 出现稳定段的步数
-    return no_stable_idx_list, found_count, pass_count, found_step_count
+    return no_stable_idx_list, check_count, pass_count, check_step_count, until_last_pass_count, until_last_pass_count, no_check_step_count
 
 def check_entry0_high_conf_pass_rate(
     log_entrys, args, output_path, threshold=0.85, save_entry=True, check_idx_list=None
 ):
     """
     功能：
-        对每个样例 (group)，取第一个 entry：
-            若置信度 >= threshold，则将其 answer 与最终答案 (最后一个可判定 entry) 对比；
+        对每个样例 (group)，取第一个有置信度的entry：
+            若置信度 >= threshold，则将其 answer 与后一个answer对比；
             若第一个 entry 不符合条件，则视为未满足。
         统计符合条件的数量、通过数量、步数与通过率。
         若样例中第一个 entry 不符合条件，则加入 idx_list 返回，用于后续分析。
@@ -314,10 +314,10 @@ def check_entry0_high_conf_pass_rate(
     total_groups = len(log_entrys)
     first_conf_more_than_count = 0
     first_conf_more_than_pass = 0
-    found_step_count = 0
-    no_found_step_count = 0
+    check_step_count = 0
+    no_check_step_count = 0
     until_last_pass_count = 0
-    found_until_last_pass_count = 0
+    check_until_last_pass_count = 0
     no_high_conf_idx_list = []
 
     # ---- 文件路径 ----
@@ -359,16 +359,16 @@ def check_entry0_high_conf_pass_rate(
                 strict_judge = math_equal(first_entry.get("answer"),group[first_idx + 1].get("answer"))
 
         if first_idx is not None and first_conf_value >= threshold and strict_judge:
-            found_step_count += 2
+            check_step_count += 2
             first_conf_more_than_count += 1
             if parse_is_true(first_entry):
                 first_conf_more_than_pass += 1
             if parse_is_true(final_entry):
-                found_until_last_pass_count += 1
+                check_until_last_pass_count += 1
             if save_entry:
                 save_jsonl_file.write(json.dumps(group, ensure_ascii=False) + "\n")
         else:
-            no_found_step_count += len(group)
+            no_check_step_count += len(group)
             no_high_conf_idx_list.append((tree_idx, sampling_idx))
             # 若置信度不够，则看最后一个 entry 是否正确
             if parse_is_true(final_entry):
@@ -377,9 +377,9 @@ def check_entry0_high_conf_pass_rate(
     if save_jsonl_file:
         save_jsonl_file.close()
 
-    rate_over_found = (first_conf_more_than_pass / first_conf_more_than_count) if first_conf_more_than_count > 0 else 0.0
-    rate_until_last_found = (
-        found_until_last_pass_count / first_conf_more_than_count if first_conf_more_than_count > 0 else 0.0
+    rate_over_check = (first_conf_more_than_pass / first_conf_more_than_count) if first_conf_more_than_count > 0 else 0.0
+    rate_until_last_check = (
+        check_until_last_pass_count / first_conf_more_than_count if first_conf_more_than_count > 0 else 0.0
     )
     rate_over_total = (
         (first_conf_more_than_pass + until_last_pass_count) / total_groups if total_groups > 0 else 0.0
@@ -395,23 +395,23 @@ def check_entry0_high_conf_pass_rate(
         )
         f.write(f"符合条件的分组数: {first_conf_more_than_count}\n")
         f.write(f"其中通过的分组数: {first_conf_more_than_pass}\n")
-        f.write(f"符合条件分组最后一个entry通过率: {rate_until_last_found:.2%}\n")
-        f.write(f"总步数: {no_found_step_count + found_step_count}\n")
-        f.write(f"符合条件分组步数: {found_step_count}\n")
-        f.write(f"通过率（以符合数为分母）: {rate_over_found:.2%}\n")
+        f.write(f"符合条件分组最后一个entry通过率: {rate_until_last_check:.2%}\n")
+        f.write(f"总步数: {no_check_step_count + check_step_count}\n")
+        f.write(f"符合条件分组步数: {check_step_count}\n")
+        f.write(f"通过率（以符合数为分母）: {rate_over_check:.2%}\n")
         f.write(f"通过率（以总组数为分母）: {rate_over_total:.2%}\n")
 
     print("\n—— 第一个entry置信度检测 ——")
     print(f"条件: 第一个entry置信度 ≥ {threshold:.3f}")
-    print(f"符合条件的分组数: {no_found_step_count + found_step_count}")
-    print(f"其中通过的分组数: {found_step_count}")
-    print(f"总步数: {no_found_step_count + found_step_count}")
-    print(f"通过率（以符合数为分母）: {rate_over_found:.2%}")
+    print(f"符合条件的分组数: {first_conf_more_than_count}")
+    print(f"其中通过的分组数: {first_conf_more_than_pass}")
+    print(f"总步数: {no_check_step_count + check_step_count}")
+    print(f"通过率（以符合数为分母）: {rate_over_check:.2%}")
     print(f"通过率（以总组数为分母）: {rate_over_total:.2%}")
     print(f"分析结果已保存至: {output_file}")
 
     # ✅ 返回：未满足高置信度条件的索引 + 出现数 + 通过数 + 步数
-    return no_high_conf_idx_list, first_conf_more_than_count, first_conf_more_than_pass, found_step_count
+    return no_high_conf_idx_list, first_conf_more_than_count, first_conf_more_than_pass, check_step_count, until_last_pass_count, until_last_pass_count, no_check_step_count
 
 
 def check_pass_rate(log_entrys, args, output_path):
@@ -427,7 +427,7 @@ def check_pass_rate(log_entrys, args, output_path):
     log_entrys = flattened_groups   # 展成二维结构
 
     def check_first_confidence(threshold=0.85):
-        found_count = 0
+        check_count = 0
         pass_count = 0
         step_count = 0
         until_last_pass_count = 0
@@ -448,7 +448,7 @@ def check_pass_rate(log_entrys, args, output_path):
             if first_idx is not None:
                 entry = group[first_idx]
                 step_count += (first_idx + 1)
-                found_count += 1
+                check_count += 1
                 if parse_is_true(entry):
                     pass_count += 1
             else:
@@ -460,22 +460,22 @@ def check_pass_rate(log_entrys, args, output_path):
                         break
                 step_count += len(group)
 
-        rate_over_found = (pass_count / found_count) if found_count > 0 else 0.0
+        rate_over_check = (pass_count / check_count) if check_count > 0 else 0.0
         rate_over_total = ((pass_count + until_last_pass_count) / len(log_entrys)) if len(log_entrys) > 0 else 0.0
 
         # 写入分析文件
         with open(output_file, "a", encoding="utf-8") as f:
             f.write(f"\n—— 首个 confidence >= {threshold} ——\n")
-            f.write(f"出现该节点的分组数: {found_count}\n")
+            f.write(f"出现该节点的分组数: {check_count}\n")
             f.write(f"其中通过的分组数: {pass_count}\n")
             f.write(f"总步数: {step_count}\n")
-            f.write(f"通过率（以出现数为分母）: {rate_over_found:.2%}\n")
+            f.write(f"通过率（以出现数为分母）: {rate_over_check:.2%}\n")
             f.write(f"通过率（以总组数为分母）: {rate_over_total:.2%}\n")
         print(f"\n—— 首个 confidence >= {threshold} ——\n")
-        print(f"出现该节点的分组数: {found_count}\n")
+        print(f"出现该节点的分组数: {check_count}\n")
         print(f"其中通过的分组数: {pass_count}\n")
         print(f"总步数: {step_count}\n")
-        print(f"通过率（以出现数为分母）: {rate_over_found:.2%}\n")
+        print(f"通过率（以出现数为分母）: {rate_over_check:.2%}\n")
         print(f"通过率（以总组数为分母）: {rate_over_total:.2%}\n")
 
     total_groups = len(log_entrys)
@@ -543,7 +543,7 @@ def check_pass_rate(log_entrys, args, output_path):
     check_first_confidence(0.9)
 
     # 新增：连续三次相同答案（首个满足处）
-    three_same_found_count = 0
+    three_same_check_count = 0
     three_same_pass_count  = 0
     three_same_step_count = 0
     three_same_until_last_pass_count = 0
@@ -574,7 +574,7 @@ def check_pass_rate(log_entrys, args, output_path):
                     break
 
         if first_seq_idx is not None:
-            three_same_found_count += 1
+            three_same_check_count += 1
             three_same_step_count = three_same_step_count + first_seq_idx + 1
             entry_i = group[first_seq_idx]
             if parse_is_true(entry_i):
@@ -588,22 +588,22 @@ def check_pass_rate(log_entrys, args, output_path):
             three_same_step_count += len(group)
 
 
-    three_same_rate_over_found = (three_same_pass_count / three_same_found_count) if three_same_found_count > 0 else 0.0
+    three_same_rate_over_check = (three_same_pass_count / three_same_check_count) if three_same_check_count > 0 else 0.0
     three_same_rate_over_total = ((three_same_pass_count + three_same_until_last_pass_count) / total_groups) if total_groups > 0 else 0.0
 
     # ===== 追加写入到 analysis.txt（严格按你要的字段顺序）=====
     with open(output_file, "a", encoding="utf-8") as f:
         f.write("\n—— 连续三次答案相同 ——\n")
-        f.write(f"出现该节点的分组数: {three_same_found_count}\n")
+        f.write(f"出现该节点的分组数: {three_same_check_count}\n")
         f.write(f"其中通过的分组数: {three_same_pass_count}\n")
         f.write(f"总步数: {three_same_step_count}\n")
-        f.write(f"通过率（以出现数为分母）: {three_same_rate_over_found:.2%}\n")
+        f.write(f"通过率（以出现数为分母）: {three_same_rate_over_check:.2%}\n")
         f.write(f"通过率（以总组数为分母）: {three_same_rate_over_total:.2%}\n")
     print("\n—— 连续三次答案相同 ——\n")
-    print(f"出现该节点的分组数: {three_same_found_count}\n")
+    print(f"出现该节点的分组数: {three_same_check_count}\n")
     print(f"其中通过的分组数: {three_same_pass_count}\n")
     print(f"总步数: {three_same_step_count}\n")
-    print(f"通过率（以出现数为分母）: {three_same_rate_over_found:.2%}\n")
+    print(f"通过率（以出现数为分母）: {three_same_rate_over_check:.2%}\n")
     print(f"通过率（以总组数为分母）: {three_same_rate_over_total:.2%}\n")
 
             
@@ -673,9 +673,44 @@ if __name__ == "__main__":
     # for conf_name in conf_list:
     #     confidence_statistics(log_entrys=log_entrys,confidence_name=conf_name,output_dir=output_path)
     # confidence_by_step_boxplot(log_entrys=log_entrys,confidence_name=conf_list[-1],output_dir=output_path)
-    check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
+    # check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
     # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
-    check_first_high_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.75)
-    check_stable_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.15)
-    check_conf_jump_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,jump_threshold=0.3, confidence_threshold=0.8)
+    check_idx_list = None
+    total_check_step_count = 0
+    total_check_count = 0
+    total_check_pass_count = 0
+    
+    
+    check_pipelines = ["check_entry0_high_conf_pass_rate","check_conf_jump_pass_rate"]
+    os.makedirs(output_path, exist_ok=True)
+    check_pipelines_output_file = os.path.join(output_path, "check_pipelines_analysis.txt")
+
+    for check_pipeline in check_pipelines:
+        if check_pipeline == "check_entry0_high_conf_pass_rate":
+            check_idx_list, check_count, pass_count, check_step_count, until_last_pass_count, until_last_pass_count, no_check_step_count = \
+                check_entry0_high_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.75, check_idx_list=check_idx_list)
+        elif check_pipeline == "check_conf_jump_pass_rate":
+            check_idx_list, check_count, pass_count, check_step_count, until_last_pass_count, until_last_pass_count, no_check_step_count = \
+                check_conf_jump_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,jump_threshold=0.3, confidence_threshold=0.8)
+            
+        total_check_step_count += check_step_count
+        total_check_count += check_count
+        total_check_pass_count += pass_count
+        total_step_count = total_check_step_count + no_check_step_count
+        total_count = until_last_pass_count + total_check_count
+        total_pass_count = total_check_count + until_last_pass_count
+        with open(check_pipelines_output_file, "a", encoding="utf-8") as f:
+             f.write(
+            f"\n—— 分析函数: {check_pipeline} ——\n"
+            f"样例数 (check_count): {check_count}\n"
+            f"通过数 (pass_count): {pass_count}\n"
+            f"分析步数 (check_step_count): {check_step_count}\n\n\n"
+            f"未检测步数 (no_check_step_count): {no_check_step_count}\n"
+            f"当前总步数 (total_step_count): {total_step_count}\n"
+            f"当前总样例数 (total_count): {total_count}\n"
+            f"当前总通过数 (total_pass_count): {total_pass_count}\n"
+            f"当前通过率: {(total_pass_count / total_count * 100) if total_count else 0}%\n"
+        )
+        
+    # check_stable_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.15)
 
