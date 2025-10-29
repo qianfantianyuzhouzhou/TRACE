@@ -171,7 +171,7 @@ def check_conf_jump_pass_rate(log_entrys, args, output_path, jump_threshold=0.2,
     print(f"通过率（以总组数为分母）: {rate_over_total:.2%}")
     print(f"分析结果已保存至: {output_file}")
 
-    return no_jump_idx_list, check_count, pass_count, check_step_count, until_last_pass_count, until_last_pass_count, no_check_step_count
+    return no_jump_idx_list, check_count, pass_count, check_step_count, len(no_jump_idx_list), until_last_pass_count, no_check_step_count
 
 def check_stable_conf_pass_rate(log_entrys, args, output_path, threshold=0.1, save_entry=True, check_idx_list=None):
     """
@@ -687,17 +687,17 @@ if __name__ == "__main__":
 
     for check_pipeline in check_pipelines:
         if check_pipeline == "check_entry0_high_conf_pass_rate":
-            check_idx_list, check_count, pass_count, check_step_count, until_last_pass_count, until_last_pass_count, no_check_step_count = \
+            check_idx_list, check_count, pass_count, check_step_count, no_check_count, until_last_pass_count, no_check_step_count = \
                 check_entry0_high_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.75, check_idx_list=check_idx_list)
         elif check_pipeline == "check_conf_jump_pass_rate":
-            check_idx_list, check_count, pass_count, check_step_count, until_last_pass_count, until_last_pass_count, no_check_step_count = \
-                check_conf_jump_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,jump_threshold=0.3, confidence_threshold=0.8)
+            check_idx_list, check_count, pass_count, check_step_count, no_check_count, until_last_pass_count, no_check_step_count = \
+                check_conf_jump_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,jump_threshold=0.3, confidence_threshold=0.8, check_idx_list=check_idx_list)
             
         total_check_step_count += check_step_count
         total_check_count += check_count
         total_check_pass_count += pass_count
         total_step_count = total_check_step_count + no_check_step_count
-        total_count = until_last_pass_count + total_check_count
+        total_count = no_check_count + total_check_count
         total_pass_count = total_check_count + until_last_pass_count
         with open(check_pipelines_output_file, "a", encoding="utf-8") as f:
              f.write(
@@ -711,6 +711,6 @@ if __name__ == "__main__":
             f"当前总通过数 (total_pass_count): {total_pass_count}\n"
             f"当前通过率: {(total_pass_count / total_count * 100) if total_count else 0}%\n"
         )
-        
+    print(f"\n✅ 全部分析完成，结果已保存至：{check_pipelines_output_file}")
     # check_stable_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.15)
 
