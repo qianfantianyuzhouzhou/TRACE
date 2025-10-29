@@ -82,7 +82,7 @@ def check_first_high_conf_pass_rate(
     no_high_conf_idx_list = []
 
     os.makedirs(output_path, exist_ok=True)
-    save_jsonl_path = os.path.join(output_path, "first_high_conf_cases.jsonl")
+    save_jsonl_path = os.path.join(output_path, "first_high_conf_entry.jsonl")
     save_jsonl_file = open(save_jsonl_path, "w", encoding="utf-8")
 
     for idx, group in enumerate(log_entrys):
@@ -438,7 +438,7 @@ def check_entry0_high_conf_pass_rate(
 
     # ---- 文件路径 ----
     os.makedirs(output_path, exist_ok=True)
-    save_jsonl_path = os.path.join(output_path, "first_high_conf_cases.jsonl")
+    save_jsonl_path = os.path.join(output_path, "first_entry_is_high_conf_cases.jsonl")
     save_jsonl_file = open(save_jsonl_path, "w", encoding="utf-8") if save_entry else None
 
     for idx, group in enumerate(log_entrys):
@@ -803,7 +803,7 @@ if __name__ == "__main__":
     total_check_pass_count = 0
     
     
-    check_pipelines = ["check_entry0_high_conf_pass_rate","check_conf_jump_pass_rate"]
+    check_pipelines = ["check_entry0_high_conf_pass_rate","check_conf_jump_pass_rate","check_first_high_conf_pass_rate"]
     os.makedirs(output_path, exist_ok=True)
     check_pipelines_output_file = os.path.join(output_path, "check_pipelines_analysis.txt")
 
