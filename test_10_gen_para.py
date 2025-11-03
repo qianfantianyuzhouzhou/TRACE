@@ -22,7 +22,7 @@ import copy
 import numpy as np
 
 from test_10_tools import *
-from utils import certainty_from_choice,calculate_confidence_metrics, cgrs_certrainty_score
+from utils.confidence_calculate import certainty_from_choice,calculate_confidence_metrics, cgrs_certrainty_score
 
 file_lock = Lock()
 def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, output_file, error_file):
@@ -277,7 +277,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     examples = load_data(data_name=args.data_name,data_path="")
-    # examples = examples.select(range(min(len(examples),30)))
+    examples = examples.select(range(min(len(examples),30)))
     data_name = args.data_name
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
   
