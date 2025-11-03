@@ -1,4 +1,3 @@
-# 主要是看小模型是否能成功分未完成的答案
 from openai import OpenAI
 from typing import List, Dict, Any, Union,Optional
 from concurrent.futures import ThreadPoolExecutor

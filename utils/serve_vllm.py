@@ -469,7 +469,6 @@ def completion_request(
         "logits": logits_out,
         "tokens_logits": tokens_logits_out,
         "usage":  usage,
-        
     }  # all of texts are list[list[str]], logits are list[list[dict]]
 
 
