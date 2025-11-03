@@ -128,6 +128,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         if not early_stop and not have_searched:
             need_search = False
             if len(step_rows) > 3:
+                need_search = True #TODO:调试
                 pre_1_step = step_rows[-1]
                 pre_2_step = step_rows[-2]
                 pre_3_step = step_rows[-3]
@@ -148,7 +149,6 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
                     valid = all(isinstance(c, (int, float)) and math.isfinite(c) for c in confs)
                     if valid and (max(confs) - min(confs) < 0.17):  # “低于” -> 使用 <
                         need_search = True
-
             if need_search: #TODO:搜索的条件还需要进一步思考，在什么情况下需要进行搜索
                 have_searched = True
                 best_child_list = []
