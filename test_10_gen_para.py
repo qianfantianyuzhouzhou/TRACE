@@ -118,6 +118,9 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
             if my_confidence >= 0.9:
                 early_stop = True
                 early_stop_reason = f"conf_very_high_at_{len(step_rows)}"
+        
+        if early_stop:
+            print(f"[Q{i} Solution{n_of_sampling} step{cnt}] early stop {early_stop_reason}")
 
         # 探索条件
         best_child_list = None
@@ -153,6 +156,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
 
                 search_base_prompt = gen_prompt + "*** ...Wait, let me find another solution to verify."
                 for search_idx in range(args.search_depth):
+                    print(f"[Q{i} Solution{n_of_sampling} step{cnt}] Search begin {search_idx} !")
                     have_searched_text = ""
                     for best_child in best_child_list:
                         have_searched_text = have_searched_text + best_child[3]
