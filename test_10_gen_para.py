@@ -128,7 +128,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         if not early_stop and not have_searched:
             need_search = False
             if len(step_rows) > 3:
-                need_search = True #TODO:调试
+                # need_search = True #TODO:调试
                 pre_1_step = step_rows[-1]
                 pre_2_step = step_rows[-2]
                 pre_3_step = step_rows[-3]
@@ -281,7 +281,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     examples = load_data(data_name=args.data_name,data_path="")
-    examples = examples.select(range(min(len(examples),30)))
+    # examples = examples.select(range(min(len(examples),30)))
     data_name = args.data_name
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
   
