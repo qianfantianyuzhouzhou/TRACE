@@ -109,9 +109,11 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         if not early_stop:
             if len(step_rows) >= 1:
                 pre_step = step_rows[-1]
-                if my_confidence - pre_step.get("my_confidence") >= 0.3 and my_confidence >= 0.8:
-                    early_stop = True
-                    early_stop_reason = f"conf_jump_at_{len(step_rows)}"
+                pre_2_step = step_rows[-2]
+                if pre_step.get("my_confidence") - pre_step.get("my_confidence") >= 0.3 and pre_step.get("my_confidence"):
+                    if math_equal(pre_step.get("answer"), new_ans):
+                        early_stop = True
+                        early_stop_reason = f"conf_jump_at_{len(step_rows) - 1}"
         
         # 截断之单个step置信度极高
         if not early_stop:
@@ -132,22 +134,19 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
                 pre_1_step = step_rows[-1]
                 pre_2_step = step_rows[-2]
                 pre_3_step = step_rows[-3]
-                pre_4_step = step_rows[-4]
                 same_answer = (
                     math_equal(pre_1_step.get("answer"), pre_2_step.get("answer")) and
-                    math_equal(pre_2_step.get("answer"), pre_3_step.get("answer")) and
-                    math_equal(pre_3_step.get("answer"), pre_4_step.get("answer"))
+                    math_equal(pre_2_step.get("answer"), pre_3_step.get("answer"))
                 )
                 if same_answer:
                     confs = [
                         pre_1_step.get("my_confidence"),
                         pre_2_step.get("my_confidence"),
-                        pre_3_step.get("my_confidence"),
-                        pre_4_step.get("my_confidence")
+                        pre_3_step.get("my_confidence")
                     ]
                     # 确保都是有限数值（排除 None/NaN/inf）
                     valid = all(isinstance(c, (int, float)) and math.isfinite(c) for c in confs)
-                    if valid and (max(confs) - min(confs) < 0.17):  # “低于” -> 使用 <
+                    if valid and (max(confs) - min(confs) < 0.2):  # “低于” -> 使用 <
                         need_search = True
             if need_search: #TODO:搜索的条件还需要进一步思考，在什么情况下需要进行搜索
                 have_searched = True
@@ -274,7 +273,7 @@ if __name__ == "__main__":
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
-    parser.add_argument("--match_limit", default=17, type=int)
+    parser.add_argument("--match_limit", default=13, type=int)
     parser.add_argument("--search_depth", type=int, default=2)
     parser.add_argument("--num_of_search_branch", type=int, default=6)
     parser.add_argument("--search_token_budget", type=int, default=256)
