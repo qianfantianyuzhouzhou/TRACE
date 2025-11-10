@@ -107,7 +107,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         
         # 截断判断之置信度jump
         if not early_stop:
-            if len(step_rows) >= 1:
+            if len(step_rows) >= 2:
                 pre_step = step_rows[-1]
                 pre_2_step = step_rows[-2]
                 if pre_step.get("my_confidence") - pre_step.get("my_confidence") >= 0.3 and pre_step.get("my_confidence"):
@@ -117,9 +117,11 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         
         # 截断之单个step置信度极高
         if not early_stop:
-            if my_confidence >= 0.9:
-                early_stop = True
-                early_stop_reason = f"conf_very_high_at_{len(step_rows)}"
+            if len(step_rows) >= 1:
+                pre_step = step_rows[-1]
+                if pre_step.get("my_confidence") >= 0.9 and math_equal(pre_step.get("answer"),new_ans):
+                    early_stop = True
+                    early_stop_reason = f"conf_very_high_at_{len(step_rows)}"
         
         if early_stop:
             print(f"[Q{i} Solution{n_of_sampling} step{cnt}] early stop {early_stop_reason}")
@@ -225,7 +227,6 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
             "search_result_list": search_result_list
         }
         step_rows.append(step_row)
-    
 
         cnt += 1
         print(f"[Q{i} Solution{n_of_sampling}] finished step {cnt}.")
@@ -274,7 +275,7 @@ if __name__ == "__main__":
     parser.add_argument("--data_splition",default=1,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
-    parser.add_argument("--match_limit", default=13, type=int)
+    parser.add_argument("--match_limit", default=9, type=int)
     parser.add_argument("--search_depth", type=int, default=2)
     parser.add_argument("--num_of_search_branch", type=int, default=6)
     parser.add_argument("--search_token_budget", type=int, default=256)
@@ -284,6 +285,7 @@ if __name__ == "__main__":
     mid = len(examples) // 2
     dataset1 = examples.select(range(0, mid))
     dataset2 = examples.select(range(mid, len(examples)))
+    start_index = None
     if args.data_splition == 1:
         examples = dataset1
         start_index = 0

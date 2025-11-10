@@ -101,16 +101,9 @@ def get_answer_response(tree_id, generate_prompt, sample, args):
         if gen_tokens < 24 or all_token_usage >= target_len:
             break
     top_probs = all_logits
-    cut_idx = None
     for prob_idx,top in enumerate(top_probs):
         sorted_top = sorted(top.items(), key=lambda x: x[1], reverse=True)[:5]
-        for token_idx, (token, _) in enumerate(sorted_top):
-            if '}' in token:
-                cut_idx = prob_idx
         top_probs[prob_idx] = dict(sorted_top)
-
-    if cut_idx is not None:
-        top_probs = top_probs[:cut_idx + 1]
 
     return all_text, top_probs
 
