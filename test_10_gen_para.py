@@ -286,8 +286,10 @@ if __name__ == "__main__":
     dataset2 = examples.select(range(mid, len(examples)))
     if args.data_splition == 1:
         examples = dataset1
+        start_index = 0
     elif args.data_splition == 2:
         examples = dataset2
+        start_index = mid
     else:
         raise KeyError
 
@@ -296,11 +298,12 @@ if __name__ == "__main__":
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
   
     samples = []
-    for i,example in enumerate(tqdm(examples,total=len(examples),disable=False)):
+    for local_i,example in enumerate(tqdm(examples,total=len(examples),disable=False)):
+        global_i = start_index + local_i
         question = parse_question(example,data_name)
         gt_cot, gt_ans = parse_ground_truth(example, data_name)
         prompt = construct_prompt(question=question)
-        samples.append((question,prompt,gt_ans,gt_cot))
+        samples.append((question,prompt,gt_ans,gt_cot, global_i))
 
     stop_seqs = ["Wait","But","Let me think","</think>"]
     output_file, error_file = clear_files(data_name=data_name, model_name=model_name, args=args)
@@ -312,7 +315,7 @@ if __name__ == "__main__":
             for j in range(args.n_samplings):
                 fut = executor.submit(
                     process_one_sample,
-                    i, j, sample, args, stop_seqs, data_name, output_file, error_file
+                    sample[-1], j, sample, args, stop_seqs, data_name, output_file, error_file
                 )
                 futures.append(fut)
 
