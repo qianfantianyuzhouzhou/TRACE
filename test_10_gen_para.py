@@ -146,7 +146,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
                     ]
                     # 确保都是有限数值（排除 None/NaN/inf）
                     valid = all(isinstance(c, (int, float)) and math.isfinite(c) for c in confs)
-                    if valid and (max(confs) - min(confs) < 0.2):  # “低于” -> 使用 <
+                    if valid and (max(confs) - min(confs) < 0.3):  # “低于” -> 使用 <
                         need_search = True
             if need_search: #TODO:搜索的条件还需要进一步思考，在什么情况下需要进行搜索
                 have_searched = True
@@ -252,13 +252,13 @@ def construct_prompt(question):
     return full_prompt.strip(" ")
 
 
-def clear_files(data_name, model_name):
+def clear_files(data_name, model_name, args):
     output_path = Path("llm_output") / f"{data_name}/{model_name}"
     output_path.mkdir(parents=True, exist_ok=True)
-    output_file = output_path / "split_steps.jsonl"
+    output_file = output_path / f"split_steps_{str(args.data_splition)}.jsonl"
     with open(output_file, "w", encoding="utf-8") as f:
         pass
-    error_file = output_path / "error.txt"
+    error_file = output_path / f"error_{str(args.data_splition)}.txt"
     with open(error_file, "w", encoding="utf-8") as f:
         pass
     return output_file, error_file
@@ -271,6 +271,7 @@ if __name__ == "__main__":
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
+    parser.add_argument("--data_splition",default=1,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
     parser.add_argument("--match_limit", default=13, type=int)
@@ -280,6 +281,16 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     examples = load_data(data_name=args.data_name,data_path="")
+    mid = len(examples) // 2
+    dataset1 = examples.select(range(0, mid))
+    dataset2 = examples.select(range(mid, len(examples)))
+    if args.data_splition == 1:
+        examples = dataset1
+    elif args.data_splition == 2:
+        examples = dataset2
+    else:
+        raise KeyError
+
     # examples = examples.select(range(min(len(examples),30)))
     data_name = args.data_name
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
@@ -292,7 +303,7 @@ if __name__ == "__main__":
         samples.append((question,prompt,gt_ans,gt_cot))
 
     stop_seqs = ["Wait","But","Let me think","</think>"]
-    output_file, error_file = clear_files(data_name=data_name, model_name=model_name)
+    output_file, error_file = clear_files(data_name=data_name, model_name=model_name, args=args)
 
     max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
