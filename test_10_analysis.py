@@ -357,7 +357,38 @@ def check_search(log_entrys, args, output_path):
         with open(output_file, "w", encoding="utf-8") as f:
             for group in searched_groups:
                 f.write(json.dumps(group, ensure_ascii=False) + "\n")
-            
+
+
+def merge_inputs(path1, path2, output_path):
+    # 用于存储所有的日志条目
+    log_entries = []
+
+    # 读取第一个文件
+    with open(path1, "r", encoding="utf-8") as f1:
+        for line in f1:
+            try:
+                log_entry = json.loads(line)  # 解析每一行 JSON
+                log_entries.append(log_entry)  # 添加到日志列表中
+            except json.JSONDecodeError as e:
+                print(f"读取错误 (文件 {path1}): {e}")
+    
+    # 读取第二个文件
+    with open(path2, "r", encoding="utf-8") as f2:
+        for line in f2:
+            try:
+                log_entry = json.loads(line)  # 解析每一行 JSON
+                log_entries.append(log_entry)  # 添加到日志列表中
+            except json.JSONDecodeError as e:
+                print(f"读取错误 (文件 {path2}): {e}")
+
+    # 将合并的日志条目写入输出文件
+    with open(output_path, "w", encoding="utf-8") as output_file:
+        for log_entry in log_entries:
+            json.dump(log_entry, output_file, ensure_ascii=False)
+            output_file.write("\n")  # 每个 JSON 对象占一行
+
+    print(f"文件已成功合并并保存至 {output_path}")
+
 from utils.data_loader import load_data
 
 if __name__ == "__main__":
@@ -377,6 +408,11 @@ if __name__ == "__main__":
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
     args = parser.parse_args()
 
+    path1 = '/home/lijiakun25/math-inference/llm_output/olympiadbench_maths_en/Qwen3-8b/split_steps_1.jsonl'
+    path2 = '/home/lijiakun25/math-inference/llm_output/olympiadbench_maths_en/Qwen3-8b/split_steps_2.jsonl'
+    output_path = '/home/lijiakun25/math-inference/llm_output/olympiadbench_maths_en/Qwen3-8b/split_steps.jsonl'
+    merge_inputs(path1, path2, output_path)
+    
     examples = load_data(data_name=args.data_name,data_path="")
     examples = examples.select(range(min(len(examples),200)))
     args = parser.parse_args()
