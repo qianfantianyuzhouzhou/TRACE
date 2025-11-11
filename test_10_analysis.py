@@ -219,6 +219,7 @@ def check_pass_rate(log_entrys, args, output_path):
             for first_stop_idx, entry in enumerate(group):
                 if entry.get("early_stop"):
                     first_early_stop = first_stop_idx
+                    break
                 early_stop_reason = entry.get("early_stop_reason")
 
                 if "step0_high_conf" in early_stop_reason:
@@ -362,6 +363,7 @@ def check_search(log_entrys, args, output_path):
             for first_stop_idx, entry in enumerate(group):
                 if entry.get("have_searched"):
                     first_have_searched = first_stop_idx
+                    break
             
             search_count += 1
             search_idx_list.append(group_idx)
