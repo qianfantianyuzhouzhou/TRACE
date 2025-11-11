@@ -287,7 +287,11 @@ def check_pass_rate(log_entrys, args, output_path):
     print(f"早停错且最终错率: {early_stop_final_wrong_rate:.2%}\n")
     print(f"早停步骤数累计: {early_stop_step_count}\n")
     print(f"分析结果已保存至: {output_file}")
-        
+    
+    pass_any_count = 0
+    pass_last_count = 0
+    pass_first_count = 0
+    best_step_count = 0
     
     for group in log_entrys:
         # 1) 是否曾经出现过 True
