@@ -412,7 +412,7 @@ if __name__ == "__main__":
     path2 = '/home/lijiakun25/math-inference/llm_output/olympiadbench_maths_en/Qwen3-8b/split_steps_2.jsonl'
     output_path = '/home/lijiakun25/math-inference/llm_output/olympiadbench_maths_en/Qwen3-8b/split_steps.jsonl'
     merge_inputs(path1, path2, output_path)
-    
+
     examples = load_data(data_name=args.data_name,data_path="")
     examples = examples.select(range(min(len(examples),200)))
     args = parser.parse_args()
@@ -444,25 +444,8 @@ if __name__ == "__main__":
     output_path = Path("llm_output")/f"{data_name}/{model_name}/conf_analysis/"
     output_path.mkdir(parents=True, exist_ok=True)
 
-    conf_list = []
-    for samples in log_entrys:
-        for groups in samples:
-            for item in groups:
-                conf = item.get("confidence", None)
-                if isinstance(conf,dict):
-                    conf_list = list(conf.keys())
-                    break
-            if len(conf_list) != 0:
-                break
-        if len(conf_list) != 0:
-            break
     
-    # for conf_name in conf_list:
-    #     confidence_statistics(log_entrys=log_entrys,confidence_name=conf_name,output_dir=output_path)
-    # confidence_by_step_boxplot(log_entrys=log_entrys,confidence_name=conf_list[-1],output_dir=output_path)
+    confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
+    confidence_by_step_boxplot(log_entrys=log_entrys,output_dir=output_path)
     check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
-    # recheck_errs(log_entrys=log_entrys,args=args,output_path=output_path)
-    check_first_high_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.75)
-    check_stable_conf_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,threshold=0.15)
-    check_conf_jump_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path,jump_threshold=0.3, confidence_threshold=0.8)
-
+    check_search(log_entrys=log_entrys,args=args,output_path=output_path)
