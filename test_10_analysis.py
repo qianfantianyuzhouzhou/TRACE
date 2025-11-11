@@ -31,6 +31,12 @@ def confidence_by_step_boxplot(
     min_count_per_step=2,   # 每个 step 至少多少样本才纳入绘图
     draw_mean_line=True     # 是否叠加均值折线
 ):
+    flattened_groups = []
+    for tree_group in log_entrys:
+        for sampling_group in tree_group:
+            flattened_groups.append(sampling_group)
+    log_entrys = flattened_groups   # 展成二维结构
+
     os.makedirs(output_dir, exist_ok=True)
     filename = f"my_confidence_by_step_boxplot.png"
 
@@ -110,6 +116,12 @@ def confidence_by_step_boxplot(
     print(f"✅ 已保存：{out_path}")
 
 def confidence_statistics(log_entrys,output_dir):
+    flattened_groups = []
+    for tree_group in log_entrys:
+        for sampling_group in tree_group:
+            flattened_groups.append(sampling_group)
+    log_entrys = flattened_groups   # 展成二维结构
+
     os.makedirs(output_dir, exist_ok=True)
     true_confidences = []
     false_confidences = []
@@ -444,7 +456,6 @@ if __name__ == "__main__":
     output_path = Path("llm_output")/f"{data_name}/{model_name}/conf_analysis/"
     output_path.mkdir(parents=True, exist_ok=True)
 
-    
     confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
     confidence_by_step_boxplot(log_entrys=log_entrys,output_dir=output_path)
     check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
