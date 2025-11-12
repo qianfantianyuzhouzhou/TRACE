@@ -87,10 +87,10 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
             tree_id=i
         )
         llm_judge_equal_print = llm_judge_equal[:3]
-        print(
-            f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={my_confidence:.4f}, is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
-            f"new_ans={new_ans}, gt_ans={sample[2]}"
-        )
+        # print(
+            # f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={my_confidence:.4f}, is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
+            # f"new_ans={new_ans}, gt_ans={sample[2]}"
+        # )
         # print(top_probs)
         answer_list.append(new_ans)
         confidence_list.append(my_confidence)
@@ -101,7 +101,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
             if len(step_rows) == 1: # 第二步时判断第一步的confidence
                 first_step = step_rows[0]
                 strict_judge = math_equal(first_step.get("answer"),new_ans)
-                if first_step.get("my_confidence") >= 0.8 and strict_judge:
+                if first_step.get("my_confidence") >= 0.85 and strict_judge:
                     early_stop = True
                     early_stop_reason = "step0_high_conf"
         
@@ -110,7 +110,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
             if len(step_rows) >= 2:
                 pre_step = step_rows[-1]
                 pre_2_step = step_rows[-2]
-                if pre_step.get("my_confidence") - pre_step.get("my_confidence") >= 0.3 and pre_step.get("my_confidence"):
+                if pre_step.get("my_confidence") - pre_2_step.get("my_confidence") >= 0.3 and pre_step.get("my_confidence") > 0.8:
                     if math_equal(pre_step.get("answer"), new_ans):
                         early_stop = True
                         early_stop_reason = f"conf_jump_at_{len(step_rows) - 1}"
@@ -123,15 +123,14 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
                     early_stop = True
                     early_stop_reason = f"conf_very_high_at_{len(step_rows)}"
         
-        if early_stop:
-            print(f"[Q{i} Solution{n_of_sampling} step{cnt}] early stop {early_stop_reason}")
+        # print(f"[Q{i} Solution{n_of_sampling} step{cnt}] early stop {early_stop_reason}")
 
         # 探索条件
         best_child_list = None
         search_result_list = None
         if not early_stop and not have_searched:
             need_search = False
-            if len(step_rows) > 3:
+            if len(step_rows) >= 3:
                 # need_search = True #TODO:调试
                 pre_1_step = step_rows[-1]
                 pre_2_step = step_rows[-2]
@@ -157,7 +156,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
 
                 search_base_prompt = gen_prompt + "*** ...Wait, let me find another solution to verify."
                 for search_idx in range(args.search_depth):
-                    print(f"[Q{i} Solution{n_of_sampling} step{cnt}] Search begin {search_idx} !")
+                    # print(f"[Q{i} Solution{n_of_sampling} step{cnt}] Search begin {search_idx} !")
                     have_searched_text = ""
                     for best_child in best_child_list:
                         have_searched_text = have_searched_text + best_child[3]
@@ -229,14 +228,15 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         step_rows.append(step_row)
 
         cnt += 1
-        print(f"[Q{i} Solution{n_of_sampling}] finished step {cnt}.")
+        # print(f"[Q{i} Solution{n_of_sampling}] finished step {cnt}.")
         if len(stop_matches) < args.match_limit:
             break
+        
     with file_lock:
         with open(output_file, "a", encoding="utf-8") as f:
             for row in step_rows:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    print(f"[Q{i} Solution{n_of_sampling} step{cnt}] finished.")
+    print(f"[Q{i} Solution{n_of_sampling}] finished.")
 
 
 def construct_prompt(question):
