@@ -51,10 +51,18 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
             temperature=0.6,
             max_tokens=8192
         )
-        if cut_resp == "token_limit":
+        if cut_resp == "context_overflow":
             with file_lock:
                 with open(error_file, "a", encoding="utf-8") as f:
                     f.write(f"question: {i}, error type: {stop_matches}\n")
+            with open(output_file, "a", encoding="utf-8") as f:
+                f.write(json.dumps({
+                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+                    "tree_id": i, "n_of_samplings": n_of_sampling,
+                    "question": sample[0], "gt_ans": sample[2],
+                    "model_id": args.model_name_or_path,
+                    "status": "context_overflow", "detail": stop_matches
+                }, ensure_ascii=False) + "\n")
             break
         if stop_matches and stop_matches[-1] == "</think>":
             cut_resp += stop_matches[-1]
@@ -267,7 +275,7 @@ if __name__ == "__main__":
     parser.add_argument("--num_of_models", type=int, default=1)
     parser.add_argument("--max_func_call", type=int, default=1)
     parser.add_argument("--debug", type=bool, default=False)
-    parser.add_argument("--max_generate_workers", type=int, default=32)
+    parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
     parser.add_argument("--data_splition",default=2,type=int)
@@ -319,5 +327,5 @@ if __name__ == "__main__":
                 )
                 futures.append(fut)
 
-        for _ in tqdm(as_completed(futures), total=len(futures), desc="Processing", disable=False):
+        for fut in tqdm(as_completed(futures), total=len(futures), desc="Processing", disable=False):
             fut.result()

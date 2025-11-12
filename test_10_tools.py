@@ -2,6 +2,12 @@ from openai import OpenAI
 import random
 from utils.serve_vllm import completion_request,chat_completion_request
 
+def _is_ctx_overflow_error(e: Exception) -> bool:
+    msg = str(e).lower()
+    # 兼容 vLLM/OpenAI 的常见报文
+    return ("maximum context length" in msg) and ("requested" in msg and "tokens" in msg)
+
+
 def batched_stream_completion_cut_before_match(
     seqs: list[str],
     args,
@@ -67,8 +73,10 @@ def batched_stream_completion_cut_before_match(
 
                 token_buffer = []  # 清空 buffer，继续流式收集
     except Exception as e:
-        print("Error during stream:", e)
-        return "token_limit", str(e)
+        # 只有“上下文超长”被吞掉并用哨兵值返回；其余异常全部抛出
+        if _is_ctx_overflow_error(e):
+            return "context_overflow", str(e)
+        raise  # 其它错误让主线程在 fut.result() 处直接中断
 
     return full_output, [s for s, _ in match_positions]
 
