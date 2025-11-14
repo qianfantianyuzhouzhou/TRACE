@@ -234,7 +234,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
 
         cnt += 1
         # print(f"[Q{i} Solution{n_of_sampling}] finished step {cnt}.")
-        if len(stop_matches) < args.match_limit:
+        if len(stop_matches) < args.match_limit and batch_finish_reason != "length":
             break
         
     with file_lock:
