@@ -40,10 +40,10 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
     
     early_stop = False
     early_stop_reason = ""
-    have_searched = False
+    need_search = False
 
     while True:
-        cut_resp, stop_matches = batched_stream_completion_cut_before_match(
+        cut_resp, stop_matches, batch_finish_reason = batched_stream_completion_cut_before_match(
             seqs=stop_seqs,
             args=args,
             prompt=gen_prompt,
@@ -134,7 +134,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         # 探索条件
         best_child_list = None
         search_result_list = None
-        if not early_stop and not have_searched:
+        if not early_stop:
             need_search = False
             if len(step_rows) >= 3:
                 # need_search = True #TODO:调试
@@ -155,55 +155,55 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
                     valid = all(isinstance(c, (int, float)) and math.isfinite(c) for c in confs)
                     if valid and (max(confs) - min(confs) < 0.3):  # “低于” -> 使用 <
                         need_search = True
-            if need_search: #TODO:搜索的条件还需要进一步思考，在什么情况下需要进行搜索
-                have_searched = True
-                best_child_list = []
-                search_result_list = []
+            # if need_search: #TODO:搜索的条件还需要进一步思考，在什么情况下需要进行搜索
+                # have_searched = True
+                # best_child_list = []
+                # search_result_list = []
 
-                search_base_prompt = gen_prompt + "*** ...Wait, let me find another solution to verify."
-                for search_idx in range(args.search_depth):
-                    # print(f"[Q{i} Solution{n_of_sampling} step{cnt}] Search begin {search_idx} !")
-                    have_searched_text = ""
-                    for best_child in best_child_list:
-                        have_searched_text = have_searched_text + best_child[3]
-                    search_prompt = search_base_prompt + have_searched_text
+                # search_base_prompt = gen_prompt + "*** ...Wait, let me find another solution to verify."
+                # for search_idx in range(args.search_depth):
+                #     # print(f"[Q{i} Solution{n_of_sampling} step{cnt}] Search begin {search_idx} !")
+                #     have_searched_text = ""
+                #     for best_child in best_child_list:
+                #         have_searched_text = have_searched_text + best_child[3]
+                #     search_prompt = search_base_prompt + have_searched_text
 
-                    search_outputs = completion_request(question=search_prompt,args=args,tree_id=i,n_sampling=args.num_of_search_branch, temp=1.0, max_tokens=args.search_token_budget)
-                    search_outputs = search_outputs["texts"][0]
+                #     search_outputs = completion_request(question=search_prompt,args=args,tree_id=i,n_sampling=args.num_of_search_branch, temp=1.0, max_tokens=args.search_token_budget)
+                #     search_outputs = search_outputs["texts"][0]
 
-                    search_result = []
-                    for search_output in search_outputs:
-                        search_get_ans_prompt = search_prompt + search_output
-                        search_response, search_probs = get_answer_response(tree_id=i,generate_prompt=search_get_ans_prompt,sample=sample,args=args)
-                        search_ans_extract_text = "*** We can get the question's Final Answer: \\boxed" + search_response
-                        search_ans = extract_answer(search_ans_extract_text, data_name=data_name)
-                        search_conf = certainty_from_choice(search_probs)
-                        search_math_equal = math_equal(search_ans, sample[2])
-                        search_llm_judge_equal = llm_judge_once(
-                            question=sample[0],
-                            ground_truth=sample[2],
-                            partial_response=search_ans_extract_text,
-                            args=args,
-                            tree_id=i
-                        )
-                        search_is_equal = (search_llm_judge_equal[0]).strip().lower() == "true" or search_math_equal
-                        search_result.append((search_ans,search_conf,search_is_equal,search_output))
-                    search_result_list.append(copy.deepcopy(search_result))
+                #     search_result = []
+                #     for search_output in search_outputs:
+                #         search_get_ans_prompt = search_prompt + search_output
+                #         search_response, search_probs = get_answer_response(tree_id=i,generate_prompt=search_get_ans_prompt,sample=sample,args=args)
+                #         search_ans_extract_text = "*** We can get the question's Final Answer: \\boxed" + search_response
+                #         search_ans = extract_answer(search_ans_extract_text, data_name=data_name)
+                #         search_conf = certainty_from_choice(search_probs)
+                #         search_math_equal = math_equal(search_ans, sample[2])
+                #         search_llm_judge_equal = llm_judge_once(
+                #             question=sample[0],
+                #             ground_truth=sample[2],
+                #             partial_response=search_ans_extract_text,
+                #             args=args,
+                #             tree_id=i
+                #         )
+                #         search_is_equal = (search_llm_judge_equal[0]).strip().lower() == "true" or search_math_equal
+                #         search_result.append((search_ans,search_conf,search_is_equal,search_output))
+                #     search_result_list.append(copy.deepcopy(search_result))
 
-                    best_child = None
-                    best_search_value = None
-                    for search_res in search_result:
-                        cur_search_value = 0
-                        search_ans,search_conf,_,_ = search_res
-                        if not math_equal(new_ans,search_ans):
-                            cur_search_value -= 1
-                        cur_search_value = cur_search_value + search_conf
-                        if best_child is None:
-                            best_child = copy.deepcopy(search_res)
-                            best_search_value = cur_search_value
-                        elif best_search_value > cur_search_value:
-                            best_child = copy.deepcopy(search_res)
-                            best_search_value = cur_search_value
+                #     best_child = None
+                #     best_search_value = None
+                #     for search_res in search_result:
+                #         cur_search_value = 0
+                #         search_ans,search_conf,_,_ = search_res
+                #         if not math_equal(new_ans,search_ans):
+                #             cur_search_value -= 1
+                #         cur_search_value = cur_search_value + search_conf
+                #         if best_child is None:
+                #             best_child = copy.deepcopy(search_res)
+                #             best_search_value = cur_search_value
+                #         elif best_search_value > cur_search_value:
+                #             best_child = copy.deepcopy(search_res)
+                #             best_search_value = cur_search_value
                                         
 # TODO:这个search是有问题的，在循环之后好像没有加到主内容中，可能是
         step_row = {
@@ -227,9 +227,8 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
             "pre_step_confidence": copy.deepcopy(confidence_list),
             "early_stop": early_stop,
             "early_stop_reason": early_stop_reason,
-            "have_searched": have_searched,
-            "best_search_child": best_child_list,
-            "search_result_list": search_result_list
+            "have_searched": need_search,
+            "batch_finish_reason": batch_finish_reason,
         }
         step_rows.append(step_row)
 

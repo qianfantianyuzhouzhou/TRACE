@@ -31,54 +31,76 @@ def batched_stream_completion_cut_before_match(
     last_scan_from = 0
     seen_matches = set()  # {(seq, idx)}
 
+    last_finish_reason = None
+
     try:
         response = client.completions.create(
             model=model,
             prompt=prompt,
             stream=True,
-            timeout=3600.0,
+            timeout=7200.0,
             **kwargs
         )
-        for chunk in response:
-            token = chunk.choices[0].text
-            token_buffer.append(token)
-            full_output += token
-            # print(f"[TOKEN]: {token}", end="", flush=True)
+        try:
+            for chunk in response:
+                token = chunk.choices[0].text
+                token_buffer.append(token)
+                full_output += token
+                # print(f"[TOKEN]: {token}", end="", flush=True)
 
-            if len(token_buffer) >= check_every_n_tokens:
-                # print("\n[DEBUG] Checking for matches...")
-                # 检查 seqs 是否在 full_output 中
-                start = max(last_scan_from - (max_seq_len - 1), 0)
-                slice_text = full_output[start:]
-                for seq in seqs:
-                    search_pos = 0
-                    while True:
-                        idx_rel = slice_text.find(seq, search_pos)
-                        if idx_rel == -1:
-                            break
+                fr = getattr(chunk.choices[0], "finish_reason", None)
+                if fr:
+                    last_finish_reason = f"f{fr}"
 
-                        idx_abs = start + idx_rel
-                        if (seq, idx_abs) not in seen_matches:
-                            match_positions.append((seq, idx_abs))
-                            seen_matches.add((seq, idx_abs))
-                        search_pos = idx_rel + len(seq)
-                
-                last_scan_from = len(full_output)
-                
-                if len(match_positions) >= match_limit:
-                    # 保留内容到第 n-1 次匹配词的开始位置
-                    seq_to_cut, match_index = match_positions[match_limit - 1]
-                    final_output = full_output[:match_index]  # 截断在最后一个匹配词前
-                    return final_output, [s for s, _ in match_positions[:match_limit]]
+                if len(token_buffer) >= check_every_n_tokens:
+                    # print("\n[DEBUG] Checking for matches...")
+                    # 检查 seqs 是否在 full_output 中
+                    start = max(last_scan_from - (max_seq_len - 1), 0)
+                    slice_text = full_output[start:]
+                    for seq in seqs:
+                        search_pos = 0
+                        while True:
+                            idx_rel = slice_text.find(seq, search_pos)
+                            if idx_rel == -1:
+                                break
 
-                token_buffer = []  # 清空 buffer，继续流式收集
+                            idx_abs = start + idx_rel
+                            if (seq, idx_abs) not in seen_matches:
+                                match_positions.append((seq, idx_abs))
+                                seen_matches.add((seq, idx_abs))
+                            search_pos = idx_rel + len(seq)
+                    
+                    last_scan_from = len(full_output)
+                    
+                    if len(match_positions) >= match_limit:
+                        break
+                        
+
+                    token_buffer = []  # 清空 buffer，继续流式收集
+        
+        finally:
+            if hasattr(response, "close"):
+                try:
+                    response.close()
+                except Exception:
+                    pass
+        
+        if len(match_positions) >= match_limit:
+            seq_to_cut, match_index = match_positions[match_limit - 1]
+            final_output = full_output[:match_index]  # 截断在最后一个匹配词前
+            finish_reason = "match_limit_reached"
+            return final_output, [s for s, _ in match_positions[:match_limit]], finish_reason
+        
+        finish_reason = last_finish_reason or "unknown"
+        return full_output, [s for s, _ in match_positions], finish_reason
+        
     except Exception as e:
         # 只有“上下文超长”被吞掉并用哨兵值返回；其余异常全部抛出
         if _is_ctx_overflow_error(e):
-            return "context_overflow", str(e)
+            finish_reason = "token_max_reached"
+            return "context_overflow", str(e), finish_reason
         raise  # 其它错误让主线程在 fut.result() 处直接中断
 
-    return full_output, [s for s, _ in match_positions]
 
 def get_answer_response(tree_id, generate_prompt, sample, args):
     get_answer_prompt = generate_prompt + "*** ... Oh, I suddenly got the question's Final Answer: \\boxed"
