@@ -232,8 +232,8 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         }
         step_rows.append(step_row)
 
+        print(f"[Q{i} Solution{n_of_sampling} step{cnt}] len of stop is {len(stop_matches)}, batch_finish_reason is {batch_finish_reason}")
         cnt += 1
-        print(f"len of stop is {len(stop_matches)}, batch_finish_reason is {batch_finish_reason}")
         if len(stop_matches) < args.match_limit and batch_finish_reason != "length":
             break
         
