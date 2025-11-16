@@ -50,7 +50,7 @@ def batched_stream_completion_cut_before_match(
 
                 fr = getattr(chunk.choices[0], "finish_reason", None)
                 if fr:
-                    last_finish_reason = f"f{fr}"
+                    last_finish_reason = f"{fr}"
 
                 if len(token_buffer) >= check_every_n_tokens:
                     # print("\n[DEBUG] Checking for matches...")
@@ -97,6 +97,7 @@ def batched_stream_completion_cut_before_match(
     except Exception as e:
         # 只有“上下文超长”被吞掉并用哨兵值返回；其余异常全部抛出
         if _is_ctx_overflow_error(e):
+            response.close()
             finish_reason = "token_max_reached"
             return "context_overflow", str(e), finish_reason
         raise  # 其它错误让主线程在 fut.result() 处直接中断
