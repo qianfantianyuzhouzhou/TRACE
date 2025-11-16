@@ -93,10 +93,10 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
             tree_id=i
         )
         llm_judge_equal_print = llm_judge_equal[:3]
-        # print(
-            # f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={my_confidence:.4f}, is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
-            # f"new_ans={new_ans}, gt_ans={sample[2]}"
-        # )
+        print(
+            f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={my_confidence:.4f}, is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
+            f"new_ans={new_ans}, gt_ans={sample[2]}"
+        )
         # print(top_probs)
         answer_list.append(new_ans)
         confidence_list.append(my_confidence)
@@ -233,7 +233,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         step_rows.append(step_row)
 
         cnt += 1
-        # print(f"[Q{i} Solution{n_of_sampling}] finished step {cnt}.")
+        print(f"[Q{i} Solution{n_of_sampling}] finished step {cnt}.")
         if len(stop_matches) < args.match_limit and batch_finish_reason != "length":
             break
         
