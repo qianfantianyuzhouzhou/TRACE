@@ -31,11 +31,6 @@ def confidence_by_step_boxplot(
     min_count_per_step=2,   # 每个 step 至少多少样本才纳入绘图
     draw_mean_line=True     # 是否叠加均值折线
 ):
-    flattened_groups = []
-    for tree_group in log_entrys:
-        for sampling_group in tree_group:
-            flattened_groups.append(sampling_group)
-    log_entrys = flattened_groups   # 展成二维结构
 
     os.makedirs(output_dir, exist_ok=True)
     filename = f"my_confidence_by_step_boxplot.png"
@@ -116,11 +111,6 @@ def confidence_by_step_boxplot(
     print(f"✅ 已保存：{out_path}")
 
 def confidence_statistics(log_entrys,output_dir):
-    flattened_groups = []
-    for tree_group in log_entrys:
-        for sampling_group in tree_group:
-            flattened_groups.append(sampling_group)
-    log_entrys = flattened_groups   # 展成二维结构
 
     os.makedirs(output_dir, exist_ok=True)
     true_confidences = []
@@ -196,11 +186,6 @@ def check_pass_rate(log_entrys, args, output_path):
                 每个 group 是同一 tree_id 的 entry 列表
     """
 
-    flattened_groups = []
-    for tree_group in log_entrys:
-        for sampling_group in tree_group:
-            flattened_groups.append(sampling_group)
-    log_entrys = flattened_groups   # 展成二维结构
 
     total_groups = len(log_entrys)
     early_stop_count = [0,0,0,0] # 第一个代表早停对，最终对，第二个代表早停错，最终对，第三个代表早停对，最终错，第四个代表早停错，最终错
@@ -346,35 +331,6 @@ def check_pass_rate(log_entrys, args, output_path):
     print(f"第一次通过率: {pass_first_rate:.2%}\n")
     print(f"分析结果已保存至: {output_file}")
 
-def check_search(log_entrys, args, output_path):
-    flattened_groups = []
-    for tree_group in log_entrys:
-        for sampling_group in tree_group:
-            flattened_groups.append(sampling_group)
-    log_entrys = flattened_groups   # 展成二维结构
-
-    search_count = 0
-    search_idx_list = []
-    searched_groups = []
-    for group_idx,group in enumerate(log_entrys):
-        have_searched = group[-1].get("have_searched")
-        if have_searched:
-            first_have_searched = None
-            for first_stop_idx, entry in enumerate(group):
-                if entry.get("have_searched"):
-                    first_have_searched = first_stop_idx
-                    break
-            
-            search_count += 1
-            search_idx_list.append(group_idx)
-            searched_groups.append(group)
-
-    if searched_groups:
-        os.makedirs(output_path, exist_ok=True)
-        output_file = os.path.join(output_path, "searched_groups.jsonl")
-        with open(output_file, "w", encoding="utf-8") as f:
-            for group in searched_groups:
-                f.write(json.dumps(group, ensure_ascii=False) + "\n")
 
 
 def merge_inputs(path1, path2, output_path):
@@ -407,6 +363,34 @@ def merge_inputs(path1, path2, output_path):
 
     print(f"文件已成功合并并保存至 {output_path}")
 
+def deal_early_stop(log_entrys, early_stop_name_list, args):
+
+    total_steps = 0
+    early_stop_count = [0,0,0,0] # 第一个代表早停对，最终对，第二个代表早停错，最终对，第三个代表早停对，最终错，第四个代表早停错，最终错
+    early_stop_idx_list = [[],[],[],[]]
+    for group_idx, group in enumerate(log_entrys):
+        early_stop_dict = group[-1].get("early_stop_dict")
+        first_early_stop = -1
+        for early_stop_name in early_stop_name_list:
+            early_stop_step = early_stop_dict.get(early_stop_name, -1)
+            if first_early_stop == -1:
+                first_early_stop = early_stop_step
+            elif first_early_stop > early_stop_step:
+                first_early_stop = early_stop_step
+        
+        cur_group_step = first_early_stop + 1 if first_early_stop >= 0 else len(group)
+        total_steps += cur_group_step
+
+        early_stop_is_true = parse_is_true(group[first_early_stop])
+        last_is_true = parse_is_true(group[-1])
+        a_index = 0 if last_is_true else 2
+        b_index = 0 if early_stop_is_true else 1
+        early_stop_count[a_index + b_index] = early_stop_count[a_index + b_index] + 1
+        early_stop_idx_list[a_index + b_index].append(group_idx)
+    
+    return early_stop_count, early_stop_idx_list, total_steps
+
+
 from utils.data_loader import load_data
 
 if __name__ == "__main__":
@@ -429,7 +413,7 @@ if __name__ == "__main__":
     path1 = '/home/lijiakun25/math-inference/llm_output/olympiadbench_maths_en/Qwen3-8b/split_steps_1.jsonl'
     path2 = '/home/lijiakun25/math-inference/llm_output/olympiadbench_maths_en/Qwen3-8b/split_steps_2.jsonl'
     output_path = '/home/lijiakun25/math-inference/llm_output/olympiadbench_maths_en/Qwen3-8b/split_steps.jsonl'
-    merge_inputs(path1, path2, output_path)
+    # merge_inputs(path1, path2, output_path)
 
     examples = load_data(data_name=args.data_name,data_path="")
     examples = examples.select(range(min(len(examples),200)))
@@ -446,17 +430,18 @@ if __name__ == "__main__":
             except json.JSONDecodeError as e:
                 print(f"读取错误：{e}")
 
-    grouped = defaultdict(lambda: defaultdict(list))
-    for entry in log_entrys:
-        tree_id = entry.get("tree_id")
-        n_of_sampling = entry.get("n_of_samplings")
-        grouped[tree_id][n_of_sampling].append(entry)
+    sorted_log_entrys = sorted(log_entrys, key=lambda x: x[0]['tree_id'])
+    log_entrys = sorted_log_entrys
 
-    log_entrys = [
-        [grouped[tree_id][n] for n in sorted(grouped[tree_id])]
-        for tree_id in sorted(grouped)
-    ]
-
+    early_stop_key_list = []
+    for log_entry in log_entrys:
+        last_row = log_entry[-1]
+        early_stop_dict = last_row.get("early_stop_dict")
+        for key in early_stop_dict.keys():
+            if key not in early_stop_key_list:
+                early_stop_key_list.append(key)
+    
+    
     data_name = args.data_name
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
     output_path = Path("llm_output")/f"{data_name}/{model_name}/conf_analysis/"
@@ -465,4 +450,3 @@ if __name__ == "__main__":
     confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
     confidence_by_step_boxplot(log_entrys=log_entrys,output_dir=output_path)
     check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
-    check_search(log_entrys=log_entrys,args=args,output_path=output_path)

@@ -127,14 +127,15 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
 
         # 机制1：当第一步的confidence大于threshold1的时候早停
         # 停止条件：1. 第一步confidence大于threshold1。 2. 第二步的答案和第一步的答案相同。
-        if len(step_rows) == 2: 
+
+        if len(step_rows) >= 2: 
             threshold1_list = [0.8, 0.85, 0.9]
-            first_step = step_rows[0]
-            second_step = step_rows[1]
+            first_step = step_rows[-2]
+            second_step = step_rows[-1]
             strict_judge = math_equal(first_step.get("answer"),second_step.get("answer"))
             for threshold in threshold1_list:
                 if first_step.get("my_confidence") >= threshold and strict_judge:
-                    early_stop_step = 1
+                    early_stop_step = len(step_rows) - 1
                     early_stop_reason = f"step_0_high_conf_over_{threshold}"
                     if early_stop_reason not in early_stop_dict:
                         early_stop_dict[early_stop_reason] = early_stop_step
@@ -390,15 +391,26 @@ def construct_prompt(question):
 
 
 def clear_files(data_name, model_name, args):
-    output_path = Path("llm_output") / f"{data_name}/{model_name}"
-    output_path.mkdir(parents=True, exist_ok=True)
-    output_file = output_path / f"split_steps_{str(args.data_splition)}.jsonl"
-    with open(output_file, "w", encoding="utf-8") as f:
-        pass
-    error_file = output_path / f"error_{str(args.data_splition)}.txt"
-    with open(error_file, "w", encoding="utf-8") as f:
-        pass
-    return output_file, error_file
+    if args.data_splition > 0:
+        output_path = Path("llm_output") / f"{data_name}/{model_name}"
+        output_path.mkdir(parents=True, exist_ok=True)
+        output_file = output_path / f"split_steps_{str(args.data_splition)}.jsonl"
+        with open(output_file, "w", encoding="utf-8") as f:
+            pass
+        error_file = output_path / f"error_{str(args.data_splition)}.txt"
+        with open(error_file, "w", encoding="utf-8") as f:
+            pass
+        return output_file, error_file
+    else:
+        output_path = Path("llm_output") / f"{data_name}/{model_name}"
+        output_path.mkdir(parents=True, exist_ok=True)
+        output_file = output_path / f"split_steps.jsonl"
+        with open(output_file, "w", encoding="utf-8") as f:
+            pass
+        error_file = output_path / f"error_.txt"
+        with open(error_file, "w", encoding="utf-8") as f:
+            pass
+        return output_file, error_file
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -428,6 +440,8 @@ if __name__ == "__main__":
     elif args.data_splition == 2:
         examples = dataset2
         start_index = mid
+    elif args.data_splition == 0:
+        start_index = 0
     else:
         raise KeyError
 
