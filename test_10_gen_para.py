@@ -233,7 +233,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         step_rows.append(step_row)
 
         cnt += 1
-        print(f"[Q{i} Solution{n_of_sampling}] finished step {cnt}.")
+        print(f"len of stop is {len(stop_matches)}, batch_finish_reason is {batch_finish_reason}")
         if len(stop_matches) < args.match_limit and batch_finish_reason != "length":
             break
         
@@ -241,7 +241,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         with open(output_file, "a", encoding="utf-8") as f:
             for row in step_rows:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    print(f"[Q{i} Solution{n_of_sampling}] finished.")
+    print(f"[Q{i} Solution{n_of_sampling}] finished........................................................................")
 
 
 def construct_prompt(question):
