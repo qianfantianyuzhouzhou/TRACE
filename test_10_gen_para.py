@@ -407,7 +407,7 @@ def clear_files(data_name, model_name, args):
         output_file = output_path / f"split_steps.jsonl"
         with open(output_file, "w", encoding="utf-8") as f:
             pass
-        error_file = output_path / f"error_.txt"
+        error_file = output_path / f"error.txt"
         with open(error_file, "w", encoding="utf-8") as f:
             pass
         return output_file, error_file

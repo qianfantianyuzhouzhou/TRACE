@@ -466,7 +466,7 @@ if __name__ == "__main__":
     early_stop_metrics = []
 
     all_acc_count, _ , all_steps = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[], args=args)
-    all_acc = all_acc_count[4] / all_acc_count[5]
+    all_acc = all_acc_count[4] / (all_acc_count[5] + all_acc_count[4])
 
     for key in early_stop_key_list:
 
@@ -480,7 +480,7 @@ if __name__ == "__main__":
         total_count = sum(early_stop_count)
         total_acc = total_correct / total_count
 
-        early_stop_recall = early_stop_count[0] + early_stop_count[2] / early_stop_count[0] + early_stop_count[1]
+        early_stop_recall = (early_stop_count[0] + early_stop_count[2]) / (early_stop_count[0] + early_stop_count[1])
 
         early_stop_metrics.append({
             'key': key,
