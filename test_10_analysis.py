@@ -496,8 +496,9 @@ if __name__ == "__main__":
     
     # 按照 total_early_stops, total_acc, correct_drop_rate, total_steps 进行排序
     sorted_metrics = sorted(early_stop_metrics, key=lambda x: (
-        x['total_early_stops'],  # 按早停的总次数升序排序
-        -x['total_acc'],         # 按总体准确率降序排序
+        -x['early_stop_recall'],
+        x['total_acc'],  # 按早停的总次数升序排序
+        -x['total_early_stops'], # 按总体准确率降序排序
         -x['correct_drop_rate'],# 按正确下降率降序排序
         x['total_steps']         # 按步数升序排序
     ))
