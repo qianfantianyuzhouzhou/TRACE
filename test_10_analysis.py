@@ -22,7 +22,7 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np
 from collections import defaultdict
-
+import copy
 
 def confidence_by_step_boxplot(
     log_entrys,
@@ -37,19 +37,19 @@ def confidence_by_step_boxplot(
 
     # 1) 按 step 索引聚合
     step_conf = defaultdict(list)  # step_idx -> [conf, conf, ...]
-    for samples in log_entrys:
-        for groups in samples:
-            # 这一题/这一条轨迹的步骤序列
-            all_true = all(parse_is_true(item) for item in groups)
-            if all_true:
-                continue
-            has_any_true = any(parse_is_true(item) for item in groups)
-            if not has_any_true:
-                continue
+    for groups in log_entrys:
+        # 这一题/这一条轨迹的步骤序列
+        all_true = all(parse_is_true(item) for item in groups)
+        if all_true:
+            continue
+        has_any_true = any(parse_is_true(item) for item in groups)
+        if not has_any_true:
+            continue
 
-            for step_idx, item in enumerate(groups, start=1):
-                confidence = item.get("my_confidence", None)
-                step_conf[step_idx].append(float(confidence))
+        for step_idx, item in enumerate(groups):
+            confidence = item.get("my_confidence", None)
+            # print(confidence)
+            step_conf[step_idx].append(float(confidence))
     MIN_COUNT = 20  # 阈值
     filtered = {s: vals for s, vals in step_conf.items() if len(vals) >= MIN_COUNT}
     step_conf = filtered
@@ -119,11 +119,11 @@ def confidence_statistics(log_entrys,output_dir):
     for samples in log_entrys:
         for item in samples:
             if "is_equal" in item:
-                confidence = item.get("confidence", None)
+                confidence = item.get("my_confidence", None)
                 if confidence is not None:
-                    if item["is_equal"] == True or item["llm_judge_equal"][0] == "True":
+                    if parse_is_true(item):
                         true_confidences.append(confidence)
-                    elif item["is_equal"] == False:
+                    else:
                         false_confidences.append(confidence)
 
     print("✔ 包含 is_equal 字段的记录总数:", len(true_confidences) + len(false_confidences))
@@ -464,6 +464,10 @@ if __name__ == "__main__":
                 early_stop_key_list.append(key)
 
     early_stop_metrics = []
+
+    all_acc_count, _ , all_steps = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[], args=args)
+    all_acc = all_acc_count[4] / all_acc_count[5]
+
     for key in early_stop_key_list:
 
         early_stop_count, early_stop_idx_list, total_steps = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[key], args=args)
@@ -476,12 +480,18 @@ if __name__ == "__main__":
         total_count = sum(early_stop_count)
         total_acc = total_correct / total_count
 
+        early_stop_recall = early_stop_count[0] + early_stop_count[2] / early_stop_count[0] + early_stop_count[1]
+
         early_stop_metrics.append({
             'key': key,
             'total_early_stops': total_early_stops,
             'total_acc': total_acc,
             'correct_drop_rate': correct_drop_rate,
-            'total_steps': total_steps
+            'total_steps': total_steps,
+            'early_stop_recall': early_stop_recall,
+            'early_stop_count': copy.deepcopy(early_stop_count),
+            'all_acc': all_acc,
+            'all_steps': all_steps
         })
     
     # 按照 total_early_stops, total_acc, correct_drop_rate, total_steps 进行排序
@@ -499,6 +509,12 @@ if __name__ == "__main__":
                    f"Total Accuracy: {metric['total_acc']:.4f}, Correct Drop Rate: {metric['correct_drop_rate']:.4f}, " \
                    f"Total Steps: {metric['total_steps']}\n"
             f.write(line)
+    
+    jsonl_output_path = output_path / "early_stop_diff_strategy_detailed.jsonl"
+    with open(jsonl_output_path, "w", encoding="utf-8") as f:
+        for metric in sorted_metrics:
+            # 将每个 metric 写入文件
+            f.write(json.dumps(metric, ensure_ascii=False) + "\n")
         
         
 
