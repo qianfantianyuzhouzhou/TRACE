@@ -506,9 +506,12 @@ if __name__ == "__main__":
     # 保存排序后的结果到文件
     with open(output_path / "early_stop_diff_strategy.txt", "w", encoding="utf-8") as f:
         for metric in sorted_metrics:
-            line = f"Key: {metric['key']}, Total Early Stops: {metric['total_early_stops']}, " \
-                   f"Total Accuracy: {metric['total_acc']:.4f}, Correct Drop Rate: {metric['correct_drop_rate']:.4f}, " \
-                   f"Total Steps: {metric['total_steps']}\n"
+            line = f"Key: {metric['key']:<45} " \
+                   f"Total Early Stops: {metric['total_early_stops']:>5} " \
+                   f"Total Accuracy: {metric['total_acc']:>7.4f} " \
+                   f"Correct Drop Rate: {metric['correct_drop_rate']:>7.4f} " \
+                   f"Early Stop Recall: {metric['early_stop_recall']:>7.4f} " \
+                   f"Total Steps: {metric['total_steps']:>6}\n"
             f.write(line)
     
     jsonl_output_path = output_path / "early_stop_diff_strategy_detailed.jsonl"
