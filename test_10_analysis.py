@@ -366,8 +366,8 @@ def merge_inputs(path1, path2, output_path):
 def deal_early_stop(log_entrys, early_stop_name_list, args):
 
     total_steps = 0
-    early_stop_count = [0,0,0,0] # 第一个代表早停对，最终对，第二个代表早停错，最终对，第三个代表早停对，最终错，第四个代表早停错，最终错
-    early_stop_idx_list = [[],[],[],[]]
+    early_stop_count = [0,0,0,0,0,0] # 第一个代表早停对，最终对，第二个代表早停错，最终对，第三个代表早停对，最终错，第四个代表早停错，最终错,第五个代表无早停，最终对，第六个代表无早停，最终错
+    early_stop_idx_list = [[],[],[],[],[],[]]
     for group_idx, group in enumerate(log_entrys):
         early_stop_dict = group[-1].get("early_stop_dict")
         first_early_stop = -1
@@ -378,16 +378,29 @@ def deal_early_stop(log_entrys, early_stop_name_list, args):
             elif first_early_stop > early_stop_step:
                 first_early_stop = early_stop_step
         
-        cur_group_step = first_early_stop + 1 if first_early_stop >= 0 else len(group)
-        total_steps += cur_group_step
+        if first_early_stop >= 0:
+            cur_group_step = first_early_stop + 1
+            total_steps += cur_group_step
 
-        early_stop_is_true = parse_is_true(group[first_early_stop])
-        last_is_true = parse_is_true(group[-1])
-        a_index = 0 if last_is_true else 2
-        b_index = 0 if early_stop_is_true else 1
-        early_stop_count[a_index + b_index] = early_stop_count[a_index + b_index] + 1
-        early_stop_idx_list[a_index + b_index].append(group_idx)
-    
+            early_stop_is_true = parse_is_true(group[first_early_stop])
+            last_is_true = parse_is_true(group[-1])
+            a_index = 0 if last_is_true else 2
+            b_index = 0 if early_stop_is_true else 1
+            early_stop_count[a_index + b_index] = early_stop_count[a_index + b_index] + 1
+            early_stop_idx_list[a_index + b_index].append(group_idx)
+        
+        else:
+            last_is_true = parse_is_true(group[-1])
+            total_steps += len(group)
+            if last_is_true:
+                early_stop_count[-2] = early_stop_count[-2] + 1
+                early_stop_idx_list[-2].append(group_idx)
+            else:
+                early_stop_count[-1] = early_stop_count[-1] + 1
+                early_stop_idx_list[-1].append(group_idx)
+        
+
+
     return early_stop_count, early_stop_idx_list, total_steps
 
 
@@ -432,15 +445,6 @@ if __name__ == "__main__":
 
     sorted_log_entrys = sorted(log_entrys, key=lambda x: x[0]['tree_id'])
     log_entrys = sorted_log_entrys
-
-    early_stop_key_list = []
-    for log_entry in log_entrys:
-        last_row = log_entry[-1]
-        early_stop_dict = last_row.get("early_stop_dict")
-        for key in early_stop_dict.keys():
-            if key not in early_stop_key_list:
-                early_stop_key_list.append(key)
-    
     
     data_name = args.data_name
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
@@ -449,4 +453,53 @@ if __name__ == "__main__":
 
     confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
     confidence_by_step_boxplot(log_entrys=log_entrys,output_dir=output_path)
-    check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
+    # check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
+
+    early_stop_key_list = []
+    for log_entry in log_entrys:
+        last_row = log_entry[-1]
+        early_stop_dict = last_row.get("early_stop_dict")
+        for key in early_stop_dict.keys():
+            if key not in early_stop_key_list:
+                early_stop_key_list.append(key)
+
+    early_stop_metrics = []
+    for key in early_stop_key_list:
+
+        early_stop_count, early_stop_idx_list, total_steps = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[key], args=args)
+        # 第一个代表早停对，最终对，第二个代表早停错，最终对，第三个代表早停对，最终错，第四个代表早停错，最终错,第五个代表无早停，最终对，第六个代表无早停，最终错
+        correct_early_stops = early_stop_count[0] + early_stop_count[2]  # 正确的早停次数
+        total_early_stops = sum(early_stop_count[:4])  # 只计算早停的总次数，忽略无早停的部分
+        correct_drop_rate = correct_early_stops / total_early_stops if total_early_stops > 0 else 0
+
+        total_correct = early_stop_count[0] + early_stop_count[2] + early_stop_count[4]
+        total_count = sum(early_stop_count)
+        total_acc = total_correct / total_count
+
+        early_stop_metrics.append({
+            'key': key,
+            'total_early_stops': total_early_stops,
+            'total_acc': total_acc,
+            'correct_drop_rate': correct_drop_rate,
+            'total_steps': total_steps
+        })
+    
+    # 按照 total_early_stops, total_acc, correct_drop_rate, total_steps 进行排序
+    sorted_metrics = sorted(early_stop_metrics, key=lambda x: (
+        x['total_early_stops'],  # 按早停的总次数升序排序
+        -x['total_acc'],         # 按总体准确率降序排序
+        -x['correct_drop_rate'],# 按正确下降率降序排序
+        x['total_steps']         # 按步数升序排序
+    ))
+
+    # 保存排序后的结果到文件
+    with open(output_path / "early_stop_diff_strategy.txt", "w", encoding="utf-8") as f:
+        for metric in sorted_metrics:
+            line = f"Key: {metric['key']}, Total Early Stops: {metric['total_early_stops']}, " \
+                   f"Total Accuracy: {metric['total_acc']:.4f}, Correct Drop Rate: {metric['correct_drop_rate']:.4f}, " \
+                   f"Total Steps: {metric['total_steps']}\n"
+            f.write(line)
+        
+        
+
+    
