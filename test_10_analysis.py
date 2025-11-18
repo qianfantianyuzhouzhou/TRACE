@@ -431,8 +431,9 @@ if __name__ == "__main__":
     examples = load_data(data_name=args.data_name,data_path="")
     examples = examples.select(range(min(len(examples),200)))
     args = parser.parse_args()
+    model_name = args.model_name_or_path.strip("/").split("/")[-1]
 
-    train_dataset_path = f"/home/lijiakun25/math-inference/llm_output/{args.data_name}/Qwen3-8b/split_steps.jsonl"
+    train_dataset_path = f"/home/lijiakun25/math-inference/llm_output/{args.data_name}/{model_name}/split_steps.jsonl"
 
     log_entrys = []
     with open(train_dataset_path, "r", encoding="utf-8") as f:
