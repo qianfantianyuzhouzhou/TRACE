@@ -3,9 +3,21 @@ import random
 from utils.serve_vllm import completion_request,chat_completion_request
 
 def _is_ctx_overflow_error(e: Exception) -> bool:
-    msg = str(e).lower()
-    # 兼容 vLLM/OpenAI 的常见报文
-    return ("maximum context length" in msg) and ("requested" in msg and "tokens" in msg)
+    try:
+        # 尝试从 OpenAI 异常中提取 message
+        if hasattr(e, 'response') and hasattr(e.response, 'json'):
+            error_info = e.response.json()
+            msg = error_info.get("message", "").lower()
+        else:
+            msg = str(e).lower()
+
+        return (
+            "maximum context length" in msg and
+            "requested" in msg and
+            "tokens" in msg
+        )
+    except Exception:
+        return False
 
 
 def batched_stream_completion_cut_before_match(
@@ -99,7 +111,8 @@ def batched_stream_completion_cut_before_match(
         if _is_ctx_overflow_error(e):
             finish_reason = "token_max_reached"
             return "context_overflow", str(e), finish_reason
-        raise  # 其它错误让主线程在 fut.result() 处直接中断
+        return "unknown_error", str(e), "unknown_error"
+        #raise 
 
 
 def get_answer_response(tree_id, generate_prompt, sample, args):
