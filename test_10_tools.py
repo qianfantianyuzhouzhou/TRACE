@@ -118,7 +118,10 @@ def batched_stream_completion_cut_before_match(
 def get_answer_response(tree_id, generate_prompt, sample, args):
     get_answer_prompt = generate_prompt + "*** ... Oh, I suddenly got the question's Final Answer: \\boxed"
 
-    target_len = max(len(sample[2]), 29)
+    if isinstance(sample[2], str):
+        target_len = max(len(sample[2]), 29)
+    else:
+        target_len = 29
     all_text = ""
     all_logits = []
     all_token_usage = 0

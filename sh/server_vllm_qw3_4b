@@ -1,0 +1,61 @@
+export NCCL_P2P_DISABLE=1
+CUDA_VISIBLE_DEVICES=0,1 \
+python -m vllm.entrypoints.openai.api_server \
+  --model /home/lijiakun25/models/Qwen3-4b \
+  --tensor-parallel-size 2 \
+  --host 0.0.0.0 \
+  --port 8000 \
+  --dtype half \
+  --max-model-len 32768 \
+  --max-num-batched-tokens 32768 \
+  --trust-remote-code \
+  --disable-custom-all-reduce \
+  --enforce-eager \
+  --enable-chunked-prefill=False
+
+export NCCL_P2P_DISABLE=1
+CUDA_VISIBLE_DEVICES=2,3 \
+python -m vllm.entrypoints.openai.api_server \
+  --model /home/lijiakun25/models/Qwen3-4b \
+  --tensor-parallel-size 2 \
+  --host 0.0.0.0 \
+  --port 8001 \
+  --dtype half \
+  --max-model-len 32768 \
+  --max-num-batched-tokens 32768 \
+  --trust-remote-code \
+  --disable-custom-all-reduce \
+  --enforce-eager \
+  --enable-chunked-prefill=False
+
+export NCCL_P2P_DISABLE=1
+CUDA_VISIBLE_DEVICES=4,5 \
+python -m vllm.entrypoints.openai.api_server \
+  --model /home/lijiakun25/models/Qwen3-8b \
+  --tensor-parallel-size 2 \
+  --host 0.0.0.0 \
+  --port 8002 \
+  --dtype half \
+  --max-model-len 32768 \
+  --max-num-batched-tokens 32768 \
+  --trust-remote-code \
+  --disable-custom-all-reduce \
+  --enforce-eager \
+  --enable-chunked-prefill=False
+
+
+export NCCL_P2P_DISABLE=1
+CUDA_VISIBLE_DEVICES=6,7 \
+python -m vllm.entrypoints.openai.api_server \
+  --model /home/lijiakun25/models/Qwen3-8b \
+  --tensor-parallel-size 2 \
+  --host 0.0.0.0 \
+  --port 8003 \
+  --dtype half \
+  --max-model-len 32768 \
+  --max-num-batched-tokens 32768 \
+  --trust-remote-code \
+  --disable-custom-all-reduce \
+  --enforce-eager \
+  --enable-chunked-prefill=False
+  
