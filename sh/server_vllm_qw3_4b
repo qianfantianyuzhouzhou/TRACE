@@ -1,8 +1,8 @@
 export NCCL_P2P_DISABLE=1
-CUDA_VISIBLE_DEVICES=0,1 \
+CUDA_VISIBLE_DEVICES=0 \
 python -m vllm.entrypoints.openai.api_server \
   --model /home/lijiakun25/models/Qwen3-4b \
-  --tensor-parallel-size 2 \
+  --tensor-parallel-size 1 \
   --host 0.0.0.0 \
   --port 8000 \
   --dtype half \
@@ -14,10 +14,10 @@ python -m vllm.entrypoints.openai.api_server \
   --enable-chunked-prefill=False
 
 export NCCL_P2P_DISABLE=1
-CUDA_VISIBLE_DEVICES=2,3 \
+CUDA_VISIBLE_DEVICES=1 \
 python -m vllm.entrypoints.openai.api_server \
   --model /home/lijiakun25/models/Qwen3-4b \
-  --tensor-parallel-size 2 \
+  --tensor-parallel-size 1 \
   --host 0.0.0.0 \
   --port 8001 \
   --dtype half \
@@ -29,10 +29,10 @@ python -m vllm.entrypoints.openai.api_server \
   --enable-chunked-prefill=False
 
 export NCCL_P2P_DISABLE=1
-CUDA_VISIBLE_DEVICES=4,5 \
+CUDA_VISIBLE_DEVICES=2 \
 python -m vllm.entrypoints.openai.api_server \
-  --model /home/lijiakun25/models/Qwen3-8b \
-  --tensor-parallel-size 2 \
+  --model /home/lijiakun25/models/Qwen3-4b \
+  --tensor-parallel-size 1 \
   --host 0.0.0.0 \
   --port 8002 \
   --dtype half \
@@ -45,10 +45,10 @@ python -m vllm.entrypoints.openai.api_server \
 
 
 export NCCL_P2P_DISABLE=1
-CUDA_VISIBLE_DEVICES=6,7 \
+CUDA_VISIBLE_DEVICES=3 \
 python -m vllm.entrypoints.openai.api_server \
-  --model /home/lijiakun25/models/Qwen3-8b \
-  --tensor-parallel-size 2 \
+  --model /home/lijiakun25/models/Qwen3-4b \
+  --tensor-parallel-size 1 \
   --host 0.0.0.0 \
   --port 8003 \
   --dtype half \
