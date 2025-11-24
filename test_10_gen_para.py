@@ -463,7 +463,7 @@ if __name__ == "__main__":
     output_file, error_file = clear_files(data_name=data_name, model_name=model_name, args=args)
 
     max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
-    if args.model_name_or_path == "o1-mini":
+    if "home" not in args.model_name_or_path:
         max_workers = args.max_generate_workers
 
     with ThreadPoolExecutor(max_workers=max_workers) as executor:

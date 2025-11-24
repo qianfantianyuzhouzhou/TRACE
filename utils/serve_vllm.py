@@ -123,7 +123,7 @@ def chat_completion_request(
     base_url = random.choice(urls)
     api_key="EMPTY"
 
-    if model_id == "o1-mini":
+    if "home" not in model_id:
         base_url = "https://api.chatanywhere.tech/v1"
         api_key = "sk-wQe1R9mTFuEFdlpHR6ijP1ISNSqbws6eQ35i7o1h1LVZyNmV"
         
@@ -372,7 +372,7 @@ def completion_request(
     urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
     base_url = random.choice(urls)
     api_key="EMPTY"
-    if args.model_name_or_path == "o1-mini":
+    if "home" not in args.model_name_or_path:
         base_url = "https://api.chatanywhere.tech/v1"
         api_key = "sk-wQe1R9mTFuEFdlpHR6ijP1ISNSqbws6eQ35i7o1h1LVZyNmV"
 
