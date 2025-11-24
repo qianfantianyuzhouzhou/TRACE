@@ -119,7 +119,17 @@ def chat_completion_request(
     ports = [BASE_PORT + i for i in range(num_of_models)]
     urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
     base_url = random.choice(urls)
-    client = OpenAI(api_key="EMPTY", base_url=base_url)
+    api_key="EMPTY"
+
+    if args.model_name_or_path == "o1-mini":
+        base_url = "https://api.chatanywhere.tech/v1"
+        api_key = "sk-wQe1R9mTFuEFdlpHR6ijP1ISNSqbws6eQ35i7o1h1LVZyNmV"
+    client = OpenAI(
+        api_key=api_key,
+        base_url=base_url,
+    )
+
+
 
     def _call_with_retry(create_kwargs: dict, max_retry: int = 5):
         for attempt in range(1, max_retry + 1):
@@ -359,8 +369,13 @@ def completion_request(
     ports = [BASE_PORT + i for i in range(num_of_models)]
     urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
     base_url = random.choice(urls)
+    api_key="EMPTY"
+    if args.model_name_or_path == "o1-mini":
+        base_url = "https://api.chatanywhere.tech/v1"
+        api_key = "sk-wQe1R9mTFuEFdlpHR6ijP1ISNSqbws6eQ35i7o1h1LVZyNmV"
+
     client = OpenAI(
-        api_key="EMPTY",
+        api_key=api_key,
         base_url=base_url,
     )
 

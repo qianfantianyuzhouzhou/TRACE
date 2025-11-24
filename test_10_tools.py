@@ -32,8 +32,14 @@ def batched_stream_completion_cut_before_match(
     ports = [8000 + i for i in range(num_of_models)]
     urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
     base_url = random.choice(urls) 
-    client = OpenAI(api_key="EMPTY", base_url=base_url)
+    api_key = "EMPTY"
     match_limit = args.match_limit
+
+    if args.model_name_or_path == "o1-mini":
+        base_url = "https://api.chatanywhere.tech/v1"
+        api_key = "sk-wQe1R9mTFuEFdlpHR6ijP1ISNSqbws6eQ35i7o1h1LVZyNmV"
+
+    client = OpenAI(api_key=api_key, base_url=base_url)
 
     full_output = ""
     token_buffer = []

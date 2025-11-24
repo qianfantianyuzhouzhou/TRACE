@@ -127,8 +127,8 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         }
         step_rows.append(step_row)
 
-        # 机制1：当第一步的confidence大于threshold1的时候早停
-        # 停止条件：1. 第一步confidence大于threshold1。 2. 第二步的答案和第一步的答案相同。
+        # 机制1：当某一步的confidence大于threshold1的时候早停
+        # 停止条件：1. 某一步confidence大于threshold1。 2. 第二步的答案和第一步的答案相同。
 
         if len(step_rows) >= 2: 
             threshold1_list = [0.8, 0.85, 0.9]
@@ -255,8 +255,6 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         
         # 机制8：序列平滑度（Smoothness Index）
         # 停止条件：定义s_k=第k步的confidence-第k-1步的confidence的绝对值，若连续k步的s_k相加小于threshold1，则停止
-                # 机制8：序列平滑度（Smoothness Index）
-        # 停止条件：若连续k步的s_k相加小于threshold1，则early stop
         if len(step_rows) >= 3:  # 至少需要3步才能计算2个s_k
             k_list = [3, 4, 5, 6, 7]
             smooth_thresholds = [0.2, 0.4, 0.6]
@@ -422,7 +420,7 @@ if __name__ == "__main__":
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
-    parser.add_argument("--data_splition",default=1,type=int)
+    parser.add_argument("--data_splition",default=0,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
     parser.add_argument("--match_limit", default=9, type=int)
@@ -430,6 +428,9 @@ if __name__ == "__main__":
     parser.add_argument("--num_of_search_branch", type=int, default=6)
     parser.add_argument("--search_token_budget", type=int, default=256)
     args = parser.parse_args()
+
+    if args.model_name_or_path == "o1-mini":
+        args.num_of_models = 1
 
     examples = load_data(data_name=args.data_name,data_path="")
     mid = len(examples) // 2
@@ -447,7 +448,7 @@ if __name__ == "__main__":
     else:
         raise KeyError
 
-    # examples = examples.select(range(min(len(examples),30)))
+    examples = examples.select(range(min(len(examples),30)))
     data_name = args.data_name
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
   
