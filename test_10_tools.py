@@ -228,7 +228,7 @@ def llm_judge_once(question: str,
     )
 
     try:
-        chat_resp = chat_completion_request(**kwargs)
+        chat_resp = chat_completion_request(is_judge=True,**kwargs)
     except Exception as e:
         # 调用失败一律视作 Error
         return "Error", 0.0, 0.0, {"error": str(e)}

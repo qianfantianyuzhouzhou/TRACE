@@ -419,6 +419,7 @@ if __name__ == "__main__":
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
+    parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
     parser.add_argument("--data_splition",default=0,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
@@ -429,8 +430,6 @@ if __name__ == "__main__":
     parser.add_argument("--search_token_budget", type=int, default=256)
     args = parser.parse_args()
 
-    if args.model_name_or_path == "o1-mini":
-        args.num_of_models = 1
 
     examples = load_data(data_name=args.data_name,data_path="")
     mid = len(examples) // 2
@@ -464,6 +463,9 @@ if __name__ == "__main__":
     output_file, error_file = clear_files(data_name=data_name, model_name=model_name, args=args)
 
     max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
+    if args.model_name_or_path == "o1-mini":
+        max_workers = args.max_generate_workers
+
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = []
         for i, sample in enumerate(samples):

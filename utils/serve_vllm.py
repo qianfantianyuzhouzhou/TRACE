@@ -85,6 +85,7 @@ def chat_completion_request(
     need_get_next_token_prob: bool = False,
     temp: float = 0.6,
     timeout_sec: float = 300,
+    is_judge: bool = False
 ):
     """
     Chat 版的请求函数：
@@ -92,7 +93,6 @@ def chat_completion_request(
     - 与 completion_request 的返回结构保持一致
     """
     # ---- 1) 归一化 questions -> list[ messages:list[dict] ] ----
-    model_id = args.model_name_or_path
     if isinstance(question, str):
         questions = [[{"role": "user", "content": question}]]
     elif isinstance(question,list):
@@ -116,20 +116,22 @@ def chat_completion_request(
 
     # 多模型本地路由与客户端
     num_of_models = args.num_of_models
+    model_id = args.verify_model_name_or_path if is_judge else args.model_name_or_path
+    
     ports = [BASE_PORT + i for i in range(num_of_models)]
     urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
     base_url = random.choice(urls)
     api_key="EMPTY"
 
-    if args.model_name_or_path == "o1-mini":
+    if model_id == "o1-mini":
         base_url = "https://api.chatanywhere.tech/v1"
         api_key = "sk-wQe1R9mTFuEFdlpHR6ijP1ISNSqbws6eQ35i7o1h1LVZyNmV"
+        
     client = OpenAI(
         api_key=api_key,
         base_url=base_url,
     )
-
-
+    
 
     def _call_with_retry(create_kwargs: dict, max_retry: int = 5):
         for attempt in range(1, max_retry + 1):
