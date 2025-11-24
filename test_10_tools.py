@@ -36,6 +36,7 @@ def batched_stream_completion_cut_before_match(
     match_limit = args.match_limit
 
     if "home" not in args.model_name_or_path:
+        print("aaaaa")
         base_url = "https://api.chatanywhere.tech/v1"
         api_key = "sk-wQe1R9mTFuEFdlpHR6ijP1ISNSqbws6eQ35i7o1h1LVZyNmV"
 
