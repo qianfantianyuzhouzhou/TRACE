@@ -1,6 +1,7 @@
 from openai import OpenAI
 import random
 from utils.serve_vllm import completion_request,chat_completion_request
+import copy
 
 def _is_ctx_overflow_error(e: Exception) -> bool:
     try:
@@ -19,9 +20,83 @@ def _is_ctx_overflow_error(e: Exception) -> bool:
     except Exception:
         return False
 
+def batched_gpt_chatcompletion_cut_before_match(
+    stop_tokens: list[str],
+    args,
+    prompt: str,
+    check_every_n_tokens: int = 10,
+    **kwargs
+):
+    model = args.model_name_or_path
+    match_limit = args.match_limit
+
+    base_url = "https://api.chatanywhere.tech/v1"
+    api_key = "sk-wQe1R9mTFuEFdlpHR6ijP1ISNSqbws6eQ35i7o1h1LVZyNmV"
+
+    if "home" not in args.model_name_or_path:
+        raise ValueError("only gpt can be used with batched_gpt_chatcompletion_cut_before_match.")
+
+    client = OpenAI(api_key=api_key, base_url=base_url)
+
+    full_output = ""
+    token_buffer = []
+    match_positions = []
+
+    seen_matches = set()  # {(seq, idx)}
+
+    messages = [{"role": "system", "content": prompt}]
+
+    full_output = ""
+    match_positions = []
+    current_position = 0  # 跟踪当前位置
+
+    response = client.chat_completions.create(
+        model=model,
+        messages=messages,
+        timeout=7200.0,
+        **kwargs
+    )
+    full_output = response['choices'][0]['message']['content']
+    slice_text = full_output
+
+    for stop_token in stop_tokens:
+        search_pos = current_position
+        while True:
+            idx_rel = slice_text.find(stop_token, search_pos)  # 查找stop_token的出现位置
+            if idx_rel == -1:
+                break  # 如果没有找到，跳出循环
+
+            idx_abs = idx_rel  # 获取绝对位置
+            if (stop_token, idx_abs) not in seen_matches:
+                match_positions.append((stop_token, idx_abs))
+
+            search_pos = idx_rel + len(stop_token)
+    
+    match_positions = list({(tok, idx) for tok, idx in match_positions})
+    match_positions.sort(key=lambda x: x[1])
+
+    segments = []
+    prev_cut = 0
+    matched_tokens_in_order_list = []
+    matched_tokens_in_order = []
+    for i, (tok, idx) in enumerate(match_positions, start=1):
+        matched_tokens_in_order.append(tok)
+        # 每凑够 match_limit 个匹配就切一刀；切在“该匹配词末尾”
+        if i % match_limit == 0:
+            cut_end = idx
+            segments.append(slice_text[prev_cut:cut_end])
+            matched_tokens_in_order_list.append(copy.deepcopy(matched_tokens_in_order))
+            matched_tokens_in_order = []
+            prev_cut = cut_end
+
+    # 收尾：把剩余内容追加为最后一段
+    if prev_cut < len(slice_text):
+        segments.append(slice_text[prev_cut:])
+    
+    return segments, matched_tokens_in_order_list, "gpt_with_no_reason", full_output
 
 def batched_stream_completion_cut_before_match(
-    seqs: list[str],
+    stop_tokens: list[str],
     args,
     prompt: str,
     check_every_n_tokens: int = 10,
@@ -36,7 +111,6 @@ def batched_stream_completion_cut_before_match(
     match_limit = args.match_limit
 
     if "home" not in args.model_name_or_path:
-        print("aaaaa")
         base_url = "https://api.chatanywhere.tech/v1"
         api_key = "sk-wQe1R9mTFuEFdlpHR6ijP1ISNSqbws6eQ35i7o1h1LVZyNmV"
 
@@ -46,7 +120,7 @@ def batched_stream_completion_cut_before_match(
     token_buffer = []
     match_positions = []
 
-    max_seq_len = max((len(s) for s in seqs if s), default=1)
+    max_seq_len = max((len(s) for s in stop_tokens if s), default=1)
     last_scan_from = 0
     seen_matches = set()  # {(seq, idx)}
 
@@ -76,7 +150,7 @@ def batched_stream_completion_cut_before_match(
                     # 检查 seqs 是否在 full_output 中
                     start = max(last_scan_from - (max_seq_len - 1), 0)
                     slice_text = full_output[start:]
-                    for seq in seqs:
+                    for seq in stop_tokens:
                         search_pos = 0
                         while True:
                             idx_rel = slice_text.find(seq, search_pos)
@@ -144,7 +218,8 @@ def get_answer_response(tree_id, generate_prompt, sample, args):
             need_get_next_token_prob=True,
             stop_tokens=["\n", "\n\n",".","***"],
             max_tokens=25,
-            n_sampling=1
+            n_sampling=1,
+            use_verify_model=True
         )
         all_text += comp_resp["texts"][0][0]
         all_logits.extend(comp_resp["logits"][0])
@@ -229,7 +304,7 @@ def llm_judge_once(question: str,
     )
 
     try:
-        chat_resp = chat_completion_request(is_judge=True,**kwargs)
+        chat_resp = chat_completion_request(use_verify_model=True,**kwargs)
     except Exception as e:
         # 调用失败一律视作 Error
         return "Error", 0.0, 0.0, {"error": str(e)}

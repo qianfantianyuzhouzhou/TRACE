@@ -43,7 +43,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
 
     while True:
         cut_resp, stop_matches, batch_finish_reason = batched_stream_completion_cut_before_match(
-            seqs=stop_seqs,
+            stop_tokens=stop_seqs,
             args=args,
             prompt=gen_prompt,
             n=1,
