@@ -132,11 +132,9 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
 
         if len(step_rows) >= 2: 
             threshold1_list = [0.8, 0.85, 0.9]
-            first_step = step_rows[-2]
-            second_step = step_rows[-1]
-            strict_judge = math_equal(first_step.get("answer"),second_step.get("answer"))
+            first_step = step_rows[-1]
             for threshold in threshold1_list:
-                if first_step.get("my_confidence") >= threshold and strict_judge:
+                if first_step.get("my_confidence") >= threshold:
                     early_stop_step = len(step_rows) - 1
                     early_stop_reason = f"step_0_high_conf_over_{threshold}"
                     if early_stop_reason not in early_stop_dict:
