@@ -50,7 +50,7 @@ def batched_gpt_chatcompletion_cut_before_match(
     match_positions = []
     current_position = 0  # 跟踪当前位置
 
-    response = client.chat_completions.create(
+    response = client.chat.completions.create(
         model=model,
         messages=messages,
         timeout=7200.0,
