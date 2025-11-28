@@ -463,7 +463,7 @@ if __name__ == "__main__":
     parser.add_argument("--data_splition",default=0,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
-    parser.add_argument("--match_limit", default=5, type=int)
+    parser.add_argument("--match_limit", default=7, type=int)
     args = parser.parse_args()
 
     examples = load_data(data_name=args.data_name,data_path="")
