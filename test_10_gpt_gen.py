@@ -41,7 +41,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
     early_stop_reason = ""
     early_stop_dict = {}
 
-    cut_resp_list, stop_matches_list, batch_finish_reason,full_output = batched_gpt_chatcompletion_cut_before_match(
+    cut_resp_list, stop_matches_list, batch_finish_reason,full_output, output_token = batched_gpt_chatcompletion_cut_before_match(
             stop_tokens=stop_seqs,
             args=args,
             messages=gen_prompt,
@@ -58,6 +58,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
 
     llm_output_row = {
         "tree_id": i,
+        "token_usage": output_token,
         "llm_output": full_output,
     }
 

@@ -57,9 +57,10 @@ def batched_gpt_chatcompletion_cut_before_match(
         )
     except Exception as e:
         # 出错时返回一个标记，让上层走 error 分支
-        return ["unknown_error"], [["exception"]], "error", str(e)
+        return ["unknown_error"], [["exception"]], "error", str(e), 0
     
     full_output = response.choices[0].message.content
+    out_token = response.usage.completion_tokens
     slice_text = full_output
 
     for stop_token in stop_tokens:
@@ -97,7 +98,7 @@ def batched_gpt_chatcompletion_cut_before_match(
         segments.append(slice_text[prev_cut:])
         matched_tokens_in_order_list.append(copy.deepcopy(matched_tokens_in_order))
     
-    return segments, matched_tokens_in_order_list, "gpt_with_no_reason", full_output
+    return segments, matched_tokens_in_order_list, "gpt_with_no_reason", full_output, out_token
 
 def batched_stream_completion_cut_before_match(
     stop_tokens: list[str],
