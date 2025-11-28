@@ -23,7 +23,7 @@ def _is_ctx_overflow_error(e: Exception) -> bool:
 def batched_gpt_chatcompletion_cut_before_match(
     stop_tokens: list[str],
     args,
-    prompt: str,
+    messages: list[dict],
     check_every_n_tokens: int = 10,
     **kwargs
 ):
@@ -44,8 +44,6 @@ def batched_gpt_chatcompletion_cut_before_match(
 
     seen_matches = set()  # {(seq, idx)}
 
-    messages = [{"role": "system", "content": prompt}]
-
     full_output = ""
     match_positions = []
     current_position = 0  # 跟踪当前位置
@@ -56,7 +54,7 @@ def batched_gpt_chatcompletion_cut_before_match(
         timeout=7200.0,
         **kwargs
     )
-    full_output = response['choices'][0]['message']['content']
+    full_output = response.choices[0].message.content
     slice_text = full_output
 
     for stop_token in stop_tokens:

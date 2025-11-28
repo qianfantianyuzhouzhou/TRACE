@@ -44,7 +44,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
     cut_resp_list, stop_matches_list, batch_finish_reason,full_output = batched_gpt_chatcompletion_cut_before_match(
             stop_tokens=stop_seqs,
             args=args,
-            prompt=gen_prompt,
+            messages=gen_prompt,
             n=1,
             temperature=0.6,
             max_tokens=32768
