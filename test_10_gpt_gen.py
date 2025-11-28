@@ -449,7 +449,7 @@ if __name__ == "__main__":
     parser.add_argument("--max_func_call", type=int, default=1)
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
-    parser.add_argument("--model_name_or_path", type=str, default="gemini-2.5-flash-nothinking")
+    parser.add_argument("--model_name_or_path", type=str, default="o1-mini")
     parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
     parser.add_argument("--data_splition",default=0,type=int)
@@ -474,7 +474,7 @@ if __name__ == "__main__":
     else:
         raise KeyError
 
-    examples = examples.select(range(min(len(examples),30)))
+    examples = examples.select(range(min(len(examples),2)))
     data_name = args.data_name
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
 
