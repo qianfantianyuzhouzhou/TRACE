@@ -50,10 +50,17 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
             max_tokens=31000,
         )
     
+    if batch_finish_reason == "error":
+        with file_lock:
+            with open(error_file, "a", encoding="utf-8") as f:
+                f.write(f"question: {i}, error type: {full_output}\n")
+        return
+
     llm_output_row = {
         "tree_id": i,
         "llm_output": full_output,
     }
+
     with file_lock:
         with open(llm_output_file, "a", encoding="utf-8") as f:
             f.write(json.dumps(llm_output_row, ensure_ascii=False) + "\n")
@@ -455,7 +462,7 @@ if __name__ == "__main__":
     parser.add_argument("--data_splition",default=0,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
-    parser.add_argument("--match_limit", default=1, type=int)
+    parser.add_argument("--match_limit", default=5, type=int)
     args = parser.parse_args()
 
     examples = load_data(data_name=args.data_name,data_path="")

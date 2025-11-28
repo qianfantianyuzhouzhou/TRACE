@@ -48,12 +48,17 @@ def batched_gpt_chatcompletion_cut_before_match(
     match_positions = []
     current_position = 0  # 跟踪当前位置
 
-    response = client.chat.completions.create(
-        model=model,
-        messages=messages,
-        timeout=7200.0,
-        **kwargs
-    )
+    try:
+        response = client.chat.completions.create(
+            model=model,
+            messages=messages,
+            timeout=7200.0,
+            **kwargs
+        )
+    except Exception as e:
+        # 出错时返回一个标记，让上层走 error 分支
+        return ["unknown_error"], [["exception"]], "error", str(e)
+    
     full_output = response.choices[0].message.content
     slice_text = full_output
 
@@ -81,7 +86,7 @@ def batched_gpt_chatcompletion_cut_before_match(
         matched_tokens_in_order.append(tok)
         # 每凑够 match_limit 个匹配就切一刀；切在“该匹配词末尾”
         if i % match_limit == 0:
-            cut_end = idx
+            cut_end = idx + + len(tok) 
             segments.append(slice_text[prev_cut:cut_end])
             matched_tokens_in_order_list.append(copy.deepcopy(matched_tokens_in_order))
             matched_tokens_in_order = []
