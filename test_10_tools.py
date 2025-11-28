@@ -33,7 +33,7 @@ def batched_gpt_chatcompletion_cut_before_match(
     base_url = "https://api.chatanywhere.tech/v1"
     api_key = "sk-wQe1R9mTFuEFdlpHR6ijP1ISNSqbws6eQ35i7o1h1LVZyNmV"
 
-    if "home" not in args.model_name_or_path:
+    if "home" in args.model_name_or_path:
         raise ValueError("only gpt can be used with batched_gpt_chatcompletion_cut_before_match.")
 
     client = OpenAI(api_key=api_key, base_url=base_url)
