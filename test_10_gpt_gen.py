@@ -47,7 +47,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
             messages=gen_prompt,
             n=1,
             temperature=0.6,
-            max_tokens=32768
+            max_tokens=31000,
         )
     
     llm_output_row = {

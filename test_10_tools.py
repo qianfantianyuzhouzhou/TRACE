@@ -90,6 +90,7 @@ def batched_gpt_chatcompletion_cut_before_match(
     # 收尾：把剩余内容追加为最后一段
     if prev_cut < len(slice_text):
         segments.append(slice_text[prev_cut:])
+        matched_tokens_in_order_list.append(copy.deepcopy(matched_tokens_in_order))
     
     return segments, matched_tokens_in_order_list, "gpt_with_no_reason", full_output
 
