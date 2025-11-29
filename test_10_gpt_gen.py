@@ -25,7 +25,7 @@ from test_10_tools import *
 from utils.confidence_calculate import certainty_from_choice,calculate_confidence_metrics, cgrs_certrainty_score
 
 file_lock = Lock()
-def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, output_file, error_file, llm_output_file):
+def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, output_file, error_file, llm_output_file, llm_output):
     """
     每个样本在自己的线程里处理，并在产生 row 时立即写入文件。
     这样同一题目的 step 写入顺序与生成顺序一致。
@@ -40,31 +40,41 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
     
     early_stop_reason = ""
     early_stop_dict = {}
-
-    cut_resp_list, stop_matches_list, batch_finish_reason,full_output, output_token = batched_gpt_chatcompletion_cut_before_match(
-            stop_tokens=stop_seqs,
-            args=args,
-            messages=gen_prompt,
-            n=1,
-            temperature=0.6,
-            max_tokens=31000,
-        )
     
-    if batch_finish_reason == "error":
+    if llm_output is not None:
+        cut_resp_list, stop_matches_list, batch_finish_reason, full_output, output_token = \
+        split_llm_output(
+            llm_output=llm_output,
+            stop_tokens=stop_seqs,
+            match_limit=args.match_limit,
+        )
+    else:
+        if args.load_local_llm_output:
+            raise KeyError("use local output")
+        cut_resp_list, stop_matches_list, batch_finish_reason,full_output, output_token = batched_gpt_chatcompletion_cut_before_match(
+                stop_tokens=stop_seqs,
+                args=args,
+                messages=gen_prompt,
+                n=1,
+                temperature=0.6,
+                max_tokens=31000,
+            )
+        
+        if batch_finish_reason == "error":
+            with file_lock:
+                with open(error_file, "a", encoding="utf-8") as f:
+                    f.write(f"question: {i}, error type: {full_output}\n")
+            return
+
+        llm_output_row = {
+            "tree_id": i,
+            "token_usage": output_token,
+            "llm_output": full_output,
+        }
+
         with file_lock:
-            with open(error_file, "a", encoding="utf-8") as f:
-                f.write(f"question: {i}, error type: {full_output}\n")
-        return
-
-    llm_output_row = {
-        "tree_id": i,
-        "token_usage": output_token,
-        "llm_output": full_output,
-    }
-
-    with file_lock:
-        with open(llm_output_file, "a", encoding="utf-8") as f:
-            f.write(json.dumps(llm_output_row, ensure_ascii=False) + "\n")
+            with open(llm_output_file, "a", encoding="utf-8") as f:
+                f.write(json.dumps(llm_output_row, ensure_ascii=False) + "\n")
     
     assert len(cut_resp_list) == len(stop_matches_list)
 
@@ -434,8 +444,8 @@ def clear_files(data_name, model_name, args):
         with open(error_file, "w", encoding="utf-8") as f:
             pass
         llm_output_file = output_path / f"llm_output_{str(args.data_splition)}.jsonl"
-        with open(error_file, "w", encoding="utf-8") as f:
-            pass
+        # with open(error_file, "w", encoding="utf-8") as f:
+        #     pass
         return output_file, error_file, llm_output_file
     else:
         output_path = Path("llm_output") / f"{data_name}/{model_name}"
@@ -447,9 +457,34 @@ def clear_files(data_name, model_name, args):
         with open(error_file, "w", encoding="utf-8") as f:
             pass
         llm_output_file = output_path / f"llm_output.jsonl"
-        with open(error_file, "w", encoding="utf-8") as f:
-            pass
+        # with open(error_file, "w", encoding="utf-8") as f:
+        #     pass
         return output_file, error_file, llm_output_file
+
+def load_llm_outputs(jsonl_path):
+    tree_dict = {}
+
+    # 逐行读取 jsonl
+    with open(jsonl_path, "r", encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            data = json.loads(line)
+
+            tree_id = data["tree_id"]
+            llm_output = data["llm_output"]
+
+            # 覆盖式存储
+            tree_dict[tree_id] = llm_output
+
+    # 转 list，长度 = max_tree_id + 1
+    max_id = max(tree_dict.keys())
+    llm_outputs = [None] * (max_id + 1)
+
+    for tree_id, output in tree_dict.items():
+        llm_outputs[tree_id] = output
+
+    return llm_outputs
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -463,7 +498,8 @@ if __name__ == "__main__":
     parser.add_argument("--data_splition",default=0,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
-    parser.add_argument("--match_limit", default=7, type=int)
+    parser.add_argument("--match_limit", default=3, type=int)
+    parser.add_argument("--load_local_llm_output", default=True, type=bool)
     args = parser.parse_args()
 
     examples = load_data(data_name=args.data_name,data_path="")
@@ -495,6 +531,8 @@ if __name__ == "__main__":
 
     stop_seqs = ["\n\n"]
     output_file, error_file,llm_output_file = clear_files(data_name=data_name, model_name=model_name, args=args)
+    
+    llm_outputs = load_llm_outputs(llm_output_file)
 
     max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
     if "home" not in args.model_name_or_path:
@@ -506,7 +544,7 @@ if __name__ == "__main__":
             for j in range(args.n_samplings):
                 fut = executor.submit(
                     process_one_sample,
-                    sample[-1], j, sample, args, stop_seqs, data_name, output_file, error_file, llm_output_file,
+                    sample[-1], j, sample, args, stop_seqs, data_name, output_file, error_file, llm_output_file,llm_outputs[i]
                 )
                 futures.append(fut)
 
