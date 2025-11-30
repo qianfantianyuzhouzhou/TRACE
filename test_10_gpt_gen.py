@@ -535,7 +535,7 @@ if __name__ == "__main__":
     llm_outputs = load_llm_outputs(llm_output_file)
 
     max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
-    if "home" not in args.model_name_or_path:
+    if "home" not in args.model_name_or_path and not args.load_local_llm_output:
         max_workers = args.max_generate_workers
 
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
