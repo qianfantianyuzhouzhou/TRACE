@@ -116,7 +116,10 @@ def chat_completion_request(
 
     # 多模型本地路由与客户端
     num_of_models = args.num_of_models
-    model_id = args.verify_model_name_or_path if use_verify_model else args.model_name_or_path
+    model_id = args.model_name_or_path
+    if use_verify_model and "home" not in model_id:
+        model_id = args.verify_model_name_or_path
+
     
     ports = [BASE_PORT + i for i in range(num_of_models)]
     urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
@@ -374,7 +377,7 @@ def completion_request(
     base_url = random.choice(urls)
     api_key="EMPTY"
 
-    if use_verify_model:
+    if use_verify_model and "home" not in model_id:
         model_id = args.verify_model_name_or_path
     if "home" not in model_id:
         base_url = "https://api.chatanywhere.tech/v1"
