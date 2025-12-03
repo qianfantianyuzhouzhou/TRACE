@@ -361,6 +361,26 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
                                     if early_stop_reason not in early_stop_dict:
                                         early_stop_dict[early_stop_reason] = early_stop_step
         
+        # 机制baseline：答案连续性截断:k 步答案完全一致
+        if len(step_rows) >= 2:
+            k_list = [2, 3, 4, 5, 6]  # 可调节的 k 值范围
+
+            for k in k_list:
+                if len(step_rows) >= k:
+                    recent_rows = step_rows[-k:]
+                    recent_answers = [row.get("answer") for row in recent_rows]
+
+                    # 检查答案是否全部一致
+                    first_ans = recent_answers[0]
+                    consistency = all(math_equal(first_ans, ans) for ans in recent_answers)
+
+                    if consistency:
+                        early_stop_step = len(step_rows) - 1
+                        early_stop_reason = f"same_answer_for_last_{k}_steps"
+                        if early_stop_reason not in early_stop_dict:
+                            early_stop_dict[early_stop_reason] = early_stop_step
+
+        
         step_row["early_stop_dict"] = copy.deepcopy(early_stop_dict)
 
         print(f"[Q{i} Solution{n_of_sampling} step{cnt}] len of stop is {len(stop_matches)}, batch_finish_reason is {batch_finish_reason}")
