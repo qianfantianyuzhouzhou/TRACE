@@ -131,12 +131,12 @@ def confidence_statistics(log_entrys,output_dir):
     print("✔ is_equal == True:")
     print("  数量:", len(true_confidences))
     print("  平均 confidence:", mean(true_confidences) if true_confidences else "无数据")
-    print("  分布:", true_confidences)
+    #print("  分布:", true_confidences)
 
     print("✔ is_equal == False:")
     print("  数量:", len(false_confidences))
     print("  平均 confidence:", mean(false_confidences) if false_confidences else "无数据")
-    print("  分布:", false_confidences)
+    #print("  分布:", false_confidences)
 
     if len(true_confidences) >= 2 and len(false_confidences) >= 2:
         kde_true = gaussian_kde(true_confidences)
@@ -363,15 +363,15 @@ def merge_inputs(path1, path2, output_path):
 
     print(f"文件已成功合并并保存至 {output_path}")
 
-def deal_early_stop(log_entrys, early_stop_name_list, args, tokenizer):
+def deal_early_stop(log_entrys, early_stop_name_list, args, log_entrys_tokens):
     total_steps = 0
     total_token_count = 0
     early_stop_count = [0,0,0,0,0,0] # 第一个代表早停对，最终对，第二个代表早停错，最终对，第三个代表早停对，最终错，第四个代表早停错，最终错,第五个代表无早停，最终对，第六个代表无早停，最终错
     early_stop_idx_list = [[],[],[],[],[],[]]
     
     for group_idx, group in enumerate(log_entrys):
+        llm_outputs_token_list = log_entrys_tokens[group_idx]
         early_stop_dict = group[-1].get("early_stop_dict")
-        per_step_llm_outputs = group[-1].get("actions_from_root")
         first_early_stop = -1
         
         for early_stop_name in early_stop_name_list:
@@ -392,26 +392,21 @@ def deal_early_stop(log_entrys, early_stop_name_list, args, tokenizer):
             b_index = 0 if early_stop_is_true else 1
             early_stop_count[a_index + b_index] = early_stop_count[a_index + b_index] + 1
             early_stop_idx_list[a_index + b_index].append(group_idx)
-            early_stop_llm_outputs = per_step_llm_outputs[:first_early_stop + 1]
+            
+            token_count = sum(llm_outputs_token_list[:first_early_stop + 1])
         
         else:
             last_is_true = parse_is_true(group[-1])
             total_steps += len(group)
-            early_stop_llm_outputs = per_step_llm_outputs
             if last_is_true:
                 early_stop_count[-2] = early_stop_count[-2] + 1
                 early_stop_idx_list[-2].append(group_idx)
             else:
                 early_stop_count[-1] = early_stop_count[-1] + 1
                 early_stop_idx_list[-1].append(group_idx)
-        
-        joined_text = "".join(early_stop_llm_outputs)
-        token_count = len(
-            tokenizer.encode(
-                joined_text,
-                add_special_tokens=False
-            )
-        )
+            
+            token_count = sum(llm_outputs_token_list)
+
         total_token_count += token_count
     
     avg_token_count = total_token_count / len(log_entrys)
@@ -487,15 +482,32 @@ if __name__ == "__main__":
         for key in early_stop_dict.keys():
             if key not in early_stop_key_list:
                 early_stop_key_list.append(key)
+            
+    log_entrys_tokens = []
+    for log_entry in log_entrys:
+        last_row = log_entry[-1]
+        llm_outputs = last_row.get("early_stop_dict")
+        llm_outputs_tokens = []
+        for llm_output in llm_outputs:
+            token_count = len(
+                tokenizer.encode(
+                    llm_output,
+                    add_special_tokens=False
+                )
+            )
+            llm_outputs_tokens.append(token_count)
+        assert len(llm_outputs_tokens) == len(llm_outputs)
+        log_entrys_tokens.append(llm_outputs_tokens)
+        
 
     early_stop_metrics = []
 
-    all_acc_count, _ , all_steps, all_avg_token_count = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[], args=args, tokenizer=tokenizer)
+    all_acc_count, _ , all_steps, all_avg_token_count = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[], args=args, log_entrys_tokens=log_entrys_tokens)
     all_acc = all_acc_count[4] / (all_acc_count[5] + all_acc_count[4])
 
     for key in early_stop_key_list:
 
-        early_stop_count, early_stop_idx_list, total_steps, avg_token_count = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[key], args=args, tokenizer=tokenizer)
+        early_stop_count, early_stop_idx_list, total_steps, avg_token_count = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[key], args=args, log_entrys_tokens=log_entrys_tokens)
         # 第一个代表早停对，最终对，第二个代表早停错，最终对，第三个代表早停对，最终错，第四个代表早停错，最终错,第五个代表无早停，最终对，第六个代表无早停，最终错
         correct_early_stops = early_stop_count[0] + early_stop_count[2]  # 正确的早停次数
         total_early_stops = sum(early_stop_count[:4])  # 只计算早停的总次数，忽略无早停的部分
