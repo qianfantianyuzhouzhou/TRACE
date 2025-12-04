@@ -484,9 +484,9 @@ if __name__ == "__main__":
                 early_stop_key_list.append(key)
             
     log_entrys_tokens = []
-    for log_entry in log_entrys:
+    for log_entry in tqdm(log_entrys, desc="Calculating tokens"):
         last_row = log_entry[-1]
-        llm_outputs = last_row.get("early_stop_dict")
+        llm_outputs = last_row.get("actions_from_root")
         llm_outputs_tokens = []
         for llm_output in llm_outputs:
             token_count = len(
