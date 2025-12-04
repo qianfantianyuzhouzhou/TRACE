@@ -363,20 +363,24 @@ def merge_inputs(path1, path2, output_path):
 
     print(f"文件已成功合并并保存至 {output_path}")
 
-def deal_early_stop(log_entrys, early_stop_name_list, args):
-
+def deal_early_stop(log_entrys, early_stop_name_list, args, tokenizer):
     total_steps = 0
+    total_token_count = 0
     early_stop_count = [0,0,0,0,0,0] # 第一个代表早停对，最终对，第二个代表早停错，最终对，第三个代表早停对，最终错，第四个代表早停错，最终错,第五个代表无早停，最终对，第六个代表无早停，最终错
     early_stop_idx_list = [[],[],[],[],[],[]]
+    
     for group_idx, group in enumerate(log_entrys):
         early_stop_dict = group[-1].get("early_stop_dict")
+        per_step_llm_outputs = group[-1].get("actions_from_root")
         first_early_stop = -1
+        
         for early_stop_name in early_stop_name_list:
             early_stop_step = early_stop_dict.get(early_stop_name, -1)
             if first_early_stop == -1:
                 first_early_stop = early_stop_step
             elif first_early_stop > early_stop_step:
                 first_early_stop = early_stop_step
+            
         
         if first_early_stop >= 0:
             cur_group_step = first_early_stop + 1
@@ -388,10 +392,12 @@ def deal_early_stop(log_entrys, early_stop_name_list, args):
             b_index = 0 if early_stop_is_true else 1
             early_stop_count[a_index + b_index] = early_stop_count[a_index + b_index] + 1
             early_stop_idx_list[a_index + b_index].append(group_idx)
+            early_stop_llm_outputs = per_step_llm_outputs[:first_early_stop + 1]
         
         else:
             last_is_true = parse_is_true(group[-1])
             total_steps += len(group)
+            early_stop_llm_outputs = per_step_llm_outputs
             if last_is_true:
                 early_stop_count[-2] = early_stop_count[-2] + 1
                 early_stop_idx_list[-2].append(group_idx)
@@ -399,9 +405,17 @@ def deal_early_stop(log_entrys, early_stop_name_list, args):
                 early_stop_count[-1] = early_stop_count[-1] + 1
                 early_stop_idx_list[-1].append(group_idx)
         
-
-
-    return early_stop_count, early_stop_idx_list, total_steps
+        joined_text = "".join(early_stop_llm_outputs)
+        token_count = len(
+            tokenizer.encode(
+                joined_text,
+                add_special_tokens=False
+            )
+        )
+        total_token_count += token_count
+    
+    avg_token_count = total_token_count / len(log_entrys)
+    return early_stop_count, early_stop_idx_list, total_steps, avg_token_count
 
 
 from utils.data_loader import load_data
@@ -420,8 +434,18 @@ if __name__ == "__main__":
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
+    parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
     args = parser.parse_args()
+
+    tokenizer_model_id = args.model_name_or_path
+    if"home" not in args.model_name_or_path:
+        tokenizer_model_id = args.verify_model_name_or_path
+
+    tokenizer = AutoTokenizer.from_pretrained(
+        tokenizer_model_id,
+        trust_remote_code=True,  # Qwen 系列一般要这个
+    )
 
     path1 = '/home/lijiakun25/math-inference/llm_output/olympiadbench_maths_en/Qwen3-8b/split_steps_1.jsonl'
     path2 = '/home/lijiakun25/math-inference/llm_output/olympiadbench_maths_en/Qwen3-8b/split_steps_2.jsonl'
@@ -466,12 +490,12 @@ if __name__ == "__main__":
 
     early_stop_metrics = []
 
-    all_acc_count, _ , all_steps = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[], args=args)
+    all_acc_count, _ , all_steps, all_avg_token_count = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[], args=args, tokenizer=tokenizer)
     all_acc = all_acc_count[4] / (all_acc_count[5] + all_acc_count[4])
 
     for key in early_stop_key_list:
 
-        early_stop_count, early_stop_idx_list, total_steps = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[key], args=args)
+        early_stop_count, early_stop_idx_list, total_steps, avg_token_count = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[key], args=args, tokenizer=tokenizer)
         # 第一个代表早停对，最终对，第二个代表早停错，最终对，第三个代表早停对，最终错，第四个代表早停错，最终错,第五个代表无早停，最终对，第六个代表无早停，最终错
         correct_early_stops = early_stop_count[0] + early_stop_count[2]  # 正确的早停次数
         total_early_stops = sum(early_stop_count[:4])  # 只计算早停的总次数，忽略无早停的部分
@@ -485,25 +509,28 @@ if __name__ == "__main__":
             early_stop_recall = (early_stop_count[0] + early_stop_count[2]) / (early_stop_count[0] + early_stop_count[1])
         else:
             early_stop_recall = 0
-
+        
+        
         early_stop_metrics.append({
             'key': key,
             'total_early_stops': total_early_stops,
             'total_acc': total_acc,
             'correct_drop_rate': correct_drop_rate,
             'total_steps': total_steps,
+            'avg_token_count': avg_token_count,
             'early_stop_recall': early_stop_recall,
             'early_stop_count': copy.deepcopy(early_stop_count),
             'all_acc': all_acc,
-            'all_steps': all_steps
+            'all_steps': all_steps,
+            'all_avg_token_count': all_avg_token_count,
         })
     
     # 按照 total_early_stops, total_acc, correct_drop_rate, total_steps 进行排序
     sorted_metrics = sorted(early_stop_metrics, key=lambda x: (
-        -x['early_stop_recall'],
         x['total_acc'],  # 按早停的总次数升序排序
+        -x['avg_token_count'],# 按正确下降率降序排序
+        -x['early_stop_recall'],
         -x['total_early_stops'], # 按总体准确率降序排序
-        -x['correct_drop_rate'],# 按正确下降率降序排序
         x['total_steps']         # 按步数升序排序
     ))
 
@@ -513,7 +540,7 @@ if __name__ == "__main__":
             line = f"Key: {metric['key']:<45} " \
                    f"Total Early Stops: {metric['total_early_stops']:>5} " \
                    f"Total Accuracy: {metric['total_acc']:>7.4f} " \
-                   f"Correct Drop Rate: {metric['correct_drop_rate']:>7.4f} " \
+                   f"avg_token_count: {metric['avg_token_count']:>7.4f} " \
                    f"Early Stop Recall: {metric['early_stop_recall']:>7.4f} " \
                    f"Total Steps: {metric['total_steps']:>6}\n"
             f.write(line)
