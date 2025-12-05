@@ -609,10 +609,10 @@ if __name__ == "__main__":
                     existing_total_acc = existing_metric['total_acc']
                     existing_avg_token_count = existing_metric['avg_token_count']
                     
-                    if total_acc < existing_total_acc and avg_token_count > existing_avg_token_count:
+                    if total_acc <= existing_total_acc and avg_token_count > existing_avg_token_count:
                         to_add = False
                         break
-                    elif total_acc > existing_total_acc and avg_token_count < existing_avg_token_count:
+                    elif total_acc >= existing_total_acc and avg_token_count < existing_avg_token_count:
                         updated_metrics.remove(existing_metric)  # 删除现有较差的早停方法
                         break
 
