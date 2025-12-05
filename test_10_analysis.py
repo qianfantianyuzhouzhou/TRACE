@@ -631,7 +631,7 @@ if __name__ == "__main__":
     ))
 
     # 保存排序后的结果到文件
-    with open(output_path / "early_stop_diff_strategy.txt", "w", encoding="utf-8") as f:
+    with open(output_path / "early_two_stop_diff_strategy.txt", "w", encoding="utf-8") as f:
         for metric in sorted_metrics:
             line = f"Key1: {metric['key1']:<45} Key2: {metric['key2']:<45} " \
                 f"Total Early Stops: {metric['total_early_stops']:>5} " \
@@ -641,7 +641,7 @@ if __name__ == "__main__":
                 f"Total Steps: {metric['total_steps']:>6}\n"
             f.write(line)
 
-    jsonl_output_path = output_path / "early_stop_diff_strategy_detailed.jsonl"
+    jsonl_output_path = output_path / "early_two_stop_diff_strategy_detailed.jsonl"
     with open(jsonl_output_path, "w", encoding="utf-8") as f:
         for metric in sorted_metrics:
             f.write(json.dumps(metric, ensure_ascii=False) + "\n")
