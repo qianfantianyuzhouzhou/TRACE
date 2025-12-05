@@ -562,7 +562,87 @@ if __name__ == "__main__":
         for metric in sorted_metrics:
             # 将每个 metric 写入文件
             f.write(json.dumps(metric, ensure_ascii=False) + "\n")
-        
-        
 
     
+
+        
+    existing_metrics = []
+    updated_metrics = []
+    for key1 in early_stop_key_list:
+        for key2 in early_stop_key_list:
+            if key1 == key2:
+                continue
+            early_stop_count, early_stop_idx_list, total_steps, avg_token_count = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[key1, key2], args=args, log_entrys_tokens=log_entrys_tokens)
+            # 第一个代表早停对，最终对，第二个代表早停错，最终对，第三个代表早停对，最终错，第四个代表早停错，最终错,第五个代表无早停，最终对，第六个代表无早停，最终错
+
+            correct_early_stops = early_stop_count[0] + early_stop_count[2]  # 正确的早停次数
+            total_early_stops = sum(early_stop_count[:4])  # 只计算早停的总次数，忽略无早停的部分
+            correct_drop_rate = correct_early_stops / total_early_stops if total_early_stops > 0 else 0
+
+            total_correct = early_stop_count[0] + early_stop_count[2] + early_stop_count[4]
+            total_count = sum(early_stop_count)
+            total_acc = total_correct / total_count
+
+            if early_stop_count[0] + early_stop_count[1] > 0:
+                early_stop_recall = (early_stop_count[0] + early_stop_count[2]) / (early_stop_count[0] + early_stop_count[1])
+            else:
+                early_stop_recall = 0
+            
+            current_metric = {
+                'key1': key1,
+                'key2': key2,
+                'total_early_stops': total_early_stops,
+                'total_acc': total_acc,
+                'correct_drop_rate': correct_drop_rate,
+                'total_steps': total_steps,
+                'avg_token_count': avg_token_count,
+                'early_stop_recall': early_stop_recall,
+                'early_stop_count': copy.deepcopy(early_stop_count),
+                'all_acc': all_acc,
+                'all_steps': all_steps,
+                'all_avg_token_count': all_avg_token_count,
+            }
+
+            if any(substring in key1 or substring in key2 for substring in ['ans_freq_conf_score_over', 'same_ans_for_last_', '_steps_conf_over_']):
+                to_add = True
+                for existing_metric in existing_metrics:
+                    existing_total_acc = existing_metric['total_acc']
+                    existing_avg_token_count = existing_metric['avg_token_count']
+                    
+                    if total_acc < existing_total_acc and avg_token_count > existing_avg_token_count:
+                        to_add = False
+                        break
+                    elif total_acc > existing_total_acc and avg_token_count < existing_avg_token_count:
+                        updated_metrics.remove(existing_metric)  # 删除现有较差的早停方法
+                        break
+
+                if to_add:
+                    updated_metrics.append(current_metric)
+            
+            existing_metrics = updated_metrics
+
+    # 排序：按照total_acc降序，avg_token_count降序，early_stop_recall降序等排序
+    sorted_metrics = sorted(existing_metrics, key=lambda x: (
+        -x['total_acc'],  # 按早停的总准确率降序排序
+        -x['avg_token_count'],  # 按平均 token 数量降序排序
+        -x['early_stop_recall'],  # 按早停召回率降序排序
+        -x['total_early_stops'],  # 按总的早停次数降序排序
+        x['total_steps']  # 按步数升序排序
+    ))
+
+    # 保存排序后的结果到文件
+    with open(output_path / "early_stop_diff_strategy.txt", "w", encoding="utf-8") as f:
+        for metric in sorted_metrics:
+            line = f"Key1: {metric['key1']:<45} Key2: {metric['key2']:<45} " \
+                f"Total Early Stops: {metric['total_early_stops']:>5} " \
+                f"Total Accuracy: {metric['total_acc']:>7.4f} " \
+                f"avg_token_count: {metric['avg_token_count']:>7.4f} " \
+                f"Early Stop Recall: {metric['early_stop_recall']:>7.4f} " \
+                f"Total Steps: {metric['total_steps']:>6}\n"
+            f.write(line)
+
+    jsonl_output_path = output_path / "early_stop_diff_strategy_detailed.jsonl"
+    with open(jsonl_output_path, "w", encoding="utf-8") as f:
+        for metric in sorted_metrics:
+            f.write(json.dumps(metric, ensure_ascii=False) + "\n")
+            
