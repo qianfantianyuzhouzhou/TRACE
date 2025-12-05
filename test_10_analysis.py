@@ -378,7 +378,7 @@ def deal_early_stop(log_entrys, early_stop_name_list, args, log_entrys_tokens):
             early_stop_step = early_stop_dict.get(early_stop_name, -1)
             if first_early_stop == -1:
                 first_early_stop = early_stop_step
-            elif first_early_stop > early_stop_step:
+            elif first_early_stop > early_stop_step and early_stop_step >= 0:
                 first_early_stop = early_stop_step
             
         
