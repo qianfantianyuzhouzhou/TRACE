@@ -442,7 +442,7 @@ if __name__ == "__main__":
     parser.add_argument("--data_splition",default=0,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
-    parser.add_argument("--match_limit", default=9, type=int)
+    parser.add_argument("--match_limit", default=5, type=int)
     parser.add_argument("--search_depth", type=int, default=2)
     parser.add_argument("--num_of_search_branch", type=int, default=6)
     parser.add_argument("--search_token_budget", type=int, default=256)
@@ -477,7 +477,7 @@ if __name__ == "__main__":
         prompt = construct_prompt(question=question)
         samples.append((question,prompt,gt_ans,gt_cot, global_i))
 
-    stop_seqs = ["Wait","But","Let me think","</think>"]
+    stop_seqs = ["Wait","But","Let me think","</think>", "Alternatively"]
     output_file, error_file = clear_files(data_name=data_name, model_name=model_name, args=args)
 
     max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
