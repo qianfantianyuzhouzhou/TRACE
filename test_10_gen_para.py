@@ -481,20 +481,20 @@ if __name__ == "__main__":
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
     
 
-    allowed_ids = {
-        10, 18, 26, 29, 30, 33, 37, 38, 39, 41, 43, 45, 46, 48, 51, 59,
-        62, 63, 69, 70, 71, 75, 76, 78, 83, 87, 91, 92, 101, 103, 106,
-        109, 118, 169, 210, 240, 243, 324, 325, 336, 340, 366, 367, 438,
-        439, 456, 468, 479, 480, 489, 503, 513, 522, 541, 557, 593, 607,
-        609, 613, 614, 658, 674
-    }
+    # allowed_ids = {
+    #     10, 18, 26, 29, 30, 33, 37, 38, 39, 41, 43, 45, 46, 48, 51, 59,
+    #     62, 63, 69, 70, 71, 75, 76, 78, 83, 87, 91, 92, 101, 103, 106,
+    #     109, 118, 169, 210, 240, 243, 324, 325, 336, 340, 366, 367, 438,
+    #     439, 456, 468, 479, 480, 489, 503, 513, 522, 541, 557, 593, 607,
+    #     609, 613, 614, 658, 674
+    # }
 
     samples = []
     for local_i,example in enumerate(tqdm(examples,total=len(examples),disable=False)):
         global_i = start_index + local_i
 
-        if global_i not in allowed_ids:
-            continue
+        # if global_i not in allowed_ids:
+        #     continue
         
         question = parse_question(example,data_name)
         gt_cot, gt_ans = parse_ground_truth(example, data_name)
