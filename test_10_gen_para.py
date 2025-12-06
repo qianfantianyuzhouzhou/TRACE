@@ -447,9 +447,9 @@ if __name__ == "__main__":
     parser.add_argument("--max_func_call", type=int, default=1)
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
-    parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/DeepSeek-R1-Distill-Llama-8b")
-    parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/DeepSeek-R1-Distill-Llama-8b")
-    parser.add_argument("--data_name",default="math",type=str)
+    parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
+    parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
+    parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
     parser.add_argument("--data_splition",default=0,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
@@ -479,10 +479,23 @@ if __name__ == "__main__":
     # examples = examples.select(range(min(len(examples),30)))
     data_name = args.data_name
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
-  
+    
+
+    allowed_ids = {
+        10, 18, 26, 29, 30, 33, 37, 38, 39, 41, 43, 45, 46, 48, 51, 59,
+        62, 63, 69, 70, 71, 75, 76, 78, 83, 87, 91, 92, 101, 103, 106,
+        109, 118, 169, 210, 240, 243, 324, 325, 336, 340, 366, 367, 438,
+        439, 456, 468, 479, 480, 489, 503, 513, 522, 541, 557, 593, 607,
+        609, 613, 614, 658, 674
+    }
+
     samples = []
     for local_i,example in enumerate(tqdm(examples,total=len(examples),disable=False)):
         global_i = start_index + local_i
+
+        if global_i not in allowed_ids:
+            continue
+        
         question = parse_question(example,data_name)
         gt_cot, gt_ans = parse_ground_truth(example, data_name)
         prompt = construct_prompt(question=question,model_name=model_name)
