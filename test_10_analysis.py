@@ -417,6 +417,7 @@ def deal_no_thinking(log_entrys, args, output_path):
     acc_count = 0
     for log_entry in tqdm(log_entrys, desc="Calculating tokens"):
         last_row = log_entry[-1]
+        print(last_row)
         llm_outputs = last_row.get("model_output")
         llm_output = llm_outputs[0]
         token_count = len(
