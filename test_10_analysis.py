@@ -417,7 +417,7 @@ def deal_no_thinking(log_entrys, args, output_path):
     acc_count = 0
     for log_entry in tqdm(log_entrys, desc="Calculating tokens"):
         last_row = log_entry[-1]
-        print(last_row)
+        # print(last_row)
         llm_outputs = last_row.get("model_output")
         llm_output = llm_outputs[0]
         token_count = len(
@@ -486,6 +486,8 @@ if __name__ == "__main__":
     examples = examples.select(range(min(len(examples),200)))
     args = parser.parse_args()
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
+    if args.no_thinking:
+        model_name = model_name + "nothinking"
 
     train_dataset_path = f"/home/lijiakun25/math-inference/llm_output/{args.data_name}/{model_name}/split_steps.jsonl"
 
@@ -502,9 +504,7 @@ if __name__ == "__main__":
     log_entrys = sorted_log_entrys
     
     data_name = args.data_name
-    model_name = args.model_name_or_path.strip("/").split("/")[-1]
-    if args.no_thinking:
-        model_name = model_name + "nothinking"
+
     output_path = Path("llm_output")/f"{data_name}/{model_name}/conf_analysis/"
 
 
