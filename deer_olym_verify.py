@@ -94,7 +94,7 @@ def parse_is_true(entry):
                 return True
             
             llm = entry.get("llm_judge_equal")
-            if isinstance(llm, list) and len(llm) > 0:
+            if len(llm) > 0:
                 return str(llm[0]).strip().lower() == "true"
             return False
         return False
