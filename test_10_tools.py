@@ -358,32 +358,8 @@ def llm_judge_once(question: str,
     verify_text = REQUEST + REQUEST_INPUT.format(question=question,
                                                  ground_truth=ground_truth,
                                                  partial_response=partial_response)
-    messages = [{"role": "user", "content": verify_text}]
     
-    if "lama" in args.model_name_or_path:
-        messages = [
-            {
-                "role": "system",
-                "content": (
-                    "You are a rigorous verifier. Given a math/logic question, a model's answer "
-                    "(boxed), and the ground truth, you will output only True or False, nothing else."
-                )
-            },
-            {
-                "role": "user",
-                "content": (
-                    "Question: {question}\n"
-                    "Response: {partial_response}\n"
-                    "Ground truth: {ground_truth}\n\n"
-                    "Output:"
-                ).format(
-                    question = question,
-                    partial_response = partial_response,
-                    ground_truth = ground_truth
-                )
-            }
-        ]
-        
+    messages = [{"role": "user", "content": verify_text}]
 
     # 组装请求参数（保持与你项目里一致）
     kwargs = dict(
