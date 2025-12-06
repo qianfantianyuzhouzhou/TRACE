@@ -8,7 +8,7 @@ existing_ids = set()
 with open(path, "r", encoding="utf-8") as f:
     for line in f:
         obj = json.loads(line)
-        if "tree_id" in obj:
+        if "tree_id" in obj[0]:
             existing_ids.add(int(obj["tree_id"]))
 
 # 2. 目标 ID 范围
