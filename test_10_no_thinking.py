@@ -75,12 +75,13 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         temperature=0.6,
         max_tokens=16384
     )
-    
-    # ans_resp_text, ans_resp_logits = get_answer_response(tree_id=i, generate_prompt=gen_prompt, sample=sample, args=args)
-    
-    new_ans = extract_answer(output_text, data_name=data_name)
 
-    llm_judge_partial_sol = "*** We can get the question's Final Answer: \\boxed" + str(new_ans)
+
+    gen_prompt = sample[1] + output_text
+    ans_resp_text, ans_resp_logits = get_answer_response(tree_id=i, generate_prompt=gen_prompt, sample=sample, args=args)
+    
+    llm_judge_partial_sol = "*** We can get the question's Final Answer: \\boxed" + ans_resp_text
+    new_ans = extract_answer(llm_judge_partial_sol, data_name=data_name)
 
     is_equal = math_equal(new_ans, sample[2])
     llm_judge_equal = llm_judge_once(
