@@ -11,7 +11,7 @@ def judge_single(i, question, ground_truth, generated_output, args):
     """ 多线程执行的单个样本处理函数 """
 
     # 1) 提取最终答案
-    new_ans = extract_answer(generated_output, data_name=None)
+    new_ans = extract_answer(generated_output, data_name=args.data_name)
 
     # 2) 数值是否相同
     is_equal_math = math_equal(new_ans, ground_truth)
