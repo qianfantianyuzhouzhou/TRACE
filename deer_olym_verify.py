@@ -4,6 +4,7 @@ from utils.grader import math_equal
 import argparse
 from test_10_tools import *
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import copy
 from tqdm import tqdm
 
 def judge_single(i, question, ground_truth, generated_output, args):
@@ -34,7 +35,7 @@ def judge_single(i, question, ground_truth, generated_output, args):
         "question": question,
         "predicted_answer": new_ans,
         "ground_truth": ground_truth,
-        "math_equal": is_equal_math,
+        "is_equal": is_equal_math,
         "llm_judge_equal": llm_judge_equal,
     }
 
