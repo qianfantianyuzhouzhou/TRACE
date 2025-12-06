@@ -17,7 +17,10 @@ def judge_single(i, question, ground_truth, generated_output, args):
     is_equal_math = math_equal(new_ans, ground_truth)
 
     # 3) 构造 llm_judge 输入
-    llm_judge_partial_sol = "*** We can get the question's Final Answer: \\boxed{" + new_ans + "}"
+    gen_prompt = construct_get_answer_prompt(question) + generated_output
+    ans_resp_text, ans_resp_logits = get_answer_response(tree_id=i, generate_prompt=gen_prompt, sample=[0,0,ground_truth], args=args)
+    
+    llm_judge_partial_sol = "*** We can get the question's Final Answer: \\boxed" + ans_resp_text
 
     llm_judge_equal = llm_judge_once(
         question=question,
@@ -128,6 +131,17 @@ def save_results_and_summary(results, args):
 
     print(f"Accuracy = {acc:.4f} ({correct} {total})")
 
+def construct_get_answer_prompt(question):
+    request = (
+        "<|im_start|>user\n{input}\nPlease reason step by step, and put your final answer within \\boxed{{}}.<|im_end|>\n"
+        "<|im_start|>assistant\n",
+        "{output}",
+        "\n\n",
+    )
+    input_template = request[0]
+    context = input_template.format(input=question)
+    full_prompt = context + "<think>\n"
+    return full_prompt.strip(" ")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
