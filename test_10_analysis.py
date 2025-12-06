@@ -412,6 +412,27 @@ def deal_early_stop(log_entrys, early_stop_name_list, args, log_entrys_tokens):
     avg_token_count = total_token_count / len(log_entrys)
     return early_stop_count, early_stop_idx_list, total_steps, avg_token_count
 
+def deal_no_thinking(log_entrys, args, output_path):
+    log_entrys_tokens = 0
+    acc_count = 0
+    for log_entry in tqdm(log_entrys, desc="Calculating tokens"):
+        last_row = log_entry[-1]
+        llm_outputs = last_row.get("model_output")
+        llm_output = llm_outputs[0]
+        token_count = len(
+            tokenizer.encode(
+                llm_output,
+                add_special_tokens=False
+            )
+        )
+
+        log_entrys_tokens = log_entrys_tokens + token_count
+        if parse_is_true(last_row):
+            acc_count = acc_count + 1
+    
+    all_acc = acc_count / len(log_entrys)
+    avg_tokens = log_entrys_tokens / len(log_entrys)
+    
 
 from utils.data_loader import load_data
 
@@ -431,6 +452,7 @@ if __name__ == "__main__":
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
+    parser.add_argument("--no_thinking", type=bool, default=False)
     args = parser.parse_args()
 
     tokenizer_model_id = args.model_name_or_path
@@ -468,9 +490,18 @@ if __name__ == "__main__":
     
     data_name = args.data_name
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
+    if args.no_thinking:
+        model_name = model_name + "nothinking"
     output_path = Path("llm_output")/f"{data_name}/{model_name}/conf_analysis/"
-    output_path.mkdir(parents=True, exist_ok=True)
 
+
+    
+    if args.no_thinking:
+        output_path = Path("llm_output")/f"{data_name}/{model_name}"
+        deal_no_thinking(log_entrys=log_entrys,args=args, output_path=output_path)
+        raise SystemExit("Stopping main function.")
+
+    output_path.mkdir(parents=True, exist_ok=True)
     confidence_statistics(log_entrys=log_entrys,output_dir=output_path)
     confidence_by_step_boxplot(log_entrys=log_entrys,output_dir=output_path)
     # check_pass_rate(log_entrys=log_entrys,args=args,output_path=output_path)
