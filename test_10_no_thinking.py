@@ -191,7 +191,7 @@ if __name__ == "__main__":
     else:
         raise KeyError
 
-    examples = examples.select(range(min(len(examples),30)))
+    # examples = examples.select(range(min(len(examples),30)))
     data_name = args.data_name
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
   
