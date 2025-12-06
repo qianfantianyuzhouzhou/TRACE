@@ -140,4 +140,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     max_workers= args.num_of_models * 16
-    process_deer_jsonl(path=args.path, args=args, max_workers=max_workers)
+    results = process_deer_jsonl(path=args.path, args=args)
+    save_results_and_summary(results, args)
