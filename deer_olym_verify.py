@@ -17,9 +17,7 @@ def judge_single(i, question, ground_truth, generated_output, args):
     is_equal_math = math_equal(new_ans, ground_truth)
 
     # 3) 构造 llm_judge 输入
-    llm_judge_partial_sol = (
-        "*** We can get the question's Final Answer: \\boxed{" + new_ans + "}"
-    )
+    llm_judge_partial_sol = "*** We can get the question's Final Answer: \\boxed{" + new_ans + "}"
 
     llm_judge_equal = llm_judge_once(
         question=question,
@@ -64,6 +62,13 @@ def process_deer_jsonl(path, args, max_workers=16):
 
         # tqdm 显示进度
         for future in tqdm(as_completed(futures), total=len(futures), desc="LLM Judge"):
+            if future.exception() is not None:
+                # 终止其他任务
+                executor.shutdown(cancel_futures=True)
+
+                # 抛出异常，主线程立刻退出
+                raise future.exception()
+
             results.append(future.result())
 
     # 按 index 排序（因为 as_completed 是乱序的）
@@ -120,8 +125,7 @@ def save_results_and_summary(results, args):
     with open(result_path, "w", encoding="utf-8") as f:
         f.write(json.dumps(summary, ensure_ascii=False, indent=2))
 
-    print(f"\nSaved details to: {details_path}")
-    print(f"Saved summary to: {result_path}")
+
     print(f"Accuracy = {acc:.4f} ({correct}/{total})")
 
 
@@ -129,6 +133,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--num_of_models", type=int, default=1)
     parser.add_argument("--type", type=str, default="Deer-Qwen3-8b")
+    parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--path", type=str, default="/home/lijiakun25/deer/DEER/bashes/outputs/Qwen3-8b/olympiadbench/greedy_p0.95_ratio0.8_len32000_temperature0.0_run_time1_no_thinking0_rep0_points1_policyavg2.jsonl")
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
