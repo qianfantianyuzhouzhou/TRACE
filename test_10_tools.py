@@ -358,7 +358,6 @@ def llm_judge_once(question: str,
     verify_text = REQUEST + REQUEST_INPUT.format(question=question,
                                                  ground_truth=ground_truth,
                                                  partial_response=partial_response)
-    
     messages = [{"role": "user", "content": verify_text}]
 
     # 组装请求参数（保持与你项目里一致）

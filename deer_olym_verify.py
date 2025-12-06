@@ -1,1 +1,142 @@
-1
+import json
+from utils.strip_string import extract_answer
+from utils.grader import math_equal
+import argparse
+from test_10_tools import *
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from tqdm import tqdm
+
+def judge_single(i, question, ground_truth, generated_output, args):
+    """ 多线程执行的单个样本处理函数 """
+
+    # 1) 提取最终答案
+    new_ans = extract_answer(generated_output, data_name=None)
+
+    # 2) 数值是否相同
+    is_equal_math = math_equal(new_ans, ground_truth)
+
+    # 3) 构造 llm_judge 输入
+    llm_judge_partial_sol = (
+        "*** We can get the question's Final Answer: \\boxed{" + new_ans + "}"
+    )
+
+    llm_judge_equal = llm_judge_once(
+        question=question,
+        ground_truth=ground_truth,
+        partial_response=llm_judge_partial_sol,
+        args=args,
+        tree_id=i
+    )
+
+    return {
+        "index": i,
+        "generated": copy.deepcopy([generated_output]),
+        "question": question,
+        "predicted_answer": new_ans,
+        "ground_truth": ground_truth,
+        "math_equal": is_equal_math,
+        "llm_judge_equal": llm_judge_equal,
+    }
+
+
+def process_deer_jsonl(path, args, max_workers=16):
+    """ 多线程版本的 JSONL 处理 """
+    samples = []
+
+    # 读取所有 jsonl
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            samples.append(json.loads(line))
+
+    results = []
+    futures = []
+
+    # 创建线程池
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        for i, sample in enumerate(samples):
+            question = sample["question"]
+            ground_truth = sample["gold_answer"]
+            generated_output = sample["generated_responses"][0]
+            futures.append(
+                executor.submit(judge_single, i, question, ground_truth, generated_output, args)
+            )
+
+        # tqdm 显示进度
+        for future in tqdm(as_completed(futures), total=len(futures), desc="LLM Judge"):
+            results.append(future.result())
+
+    # 按 index 排序（因为 as_completed 是乱序的）
+    results.sort(key=lambda x: x["index"])
+
+    return results
+
+
+import os
+
+def parse_is_true(entry):
+        """
+        从 entry 中抽取布尔判定:
+        - is_equal: bool
+        - llm_judge_equal: list[str]，取第一个元素，看是不是 "True"
+        """
+        if "is_equal" in entry and "llm_judge_equal" in entry:
+            if entry.get("is_equal") is True:
+                return True
+            llm = entry.get("llm_judge_equal")
+            if isinstance(llm, list) and len(llm) > 0:
+                return str(llm[0]).strip().lower() == "true"
+            return False
+        return False
+
+def save_results_and_summary(results, args):
+    """
+    保存 details.jsonl 与 result.jsonl（正确率）
+    """
+    # --- 1. 输出目录 ---
+    type_dir = os.path.join(args.output_path, args.type)
+    os.makedirs(type_dir, exist_ok=True)
+
+    details_path = os.path.join(type_dir, "details.jsonl")
+    result_path = os.path.join(type_dir, "result.jsonl")
+
+    # --- 2. 写 details.jsonl ---
+    with open(details_path, "w", encoding="utf-8") as f:
+        for item in results:
+            f.write(json.dumps(item, ensure_ascii=False) + "\n")
+
+    # --- 3. 统计正确率 ---
+    correct = sum(parse_is_true(r) for r in results)
+    total = len(results)
+    acc = correct / total if total else 0.0
+
+    summary = {
+        "total": total,
+        "correct": correct,
+        "accuracy": acc,
+    }
+
+    # --- 4. 写 result.jsonl ---
+    with open(result_path, "w", encoding="utf-8") as f:
+        f.write(json.dumps(summary, ensure_ascii=False, indent=2))
+
+    print(f"\nSaved details to: {details_path}")
+    print(f"Saved summary to: {result_path}")
+    print(f"Accuracy = {acc:.4f} ({correct}/{total})")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--num_of_models", type=int, default=1)
+    parser.add_argument("--type", type=str, default="Deer-Qwen3-8b")
+    parser.add_argument("--path", type=str, default="/home/lijiakun25/deer/DEER/bashes/outputs/Qwen3-8b/olympiadbench/greedy_p0.95_ratio0.8_len32000_temperature0.0_run_time1_no_thinking0_rep0_points1_policyavg2.jsonl")
+    parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
+    parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
+    parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
+    parser.add_argument("--data_splition",default=0,type=int)
+    parser.add_argument("--n_samplings",default=1,type=int)
+    parser.add_argument("--dtype", default="float16", type=str)
+    parser.add_argument("--output_path", default="/home/lijiakun25/math-inference/llm_output/olympiad_verify/", type=str)
+    args = parser.parse_args()
+
+    max_workers= args.num_of_models * 16
+    process_deer_jsonl(path=args.path, args=args, max_workers=max_workers)
