@@ -453,7 +453,7 @@ if __name__ == "__main__":
     parser.add_argument("--data_splition",default=0,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
-    parser.add_argument("--match_limit", default=5, type=int)
+    parser.add_argument("--match_limit", default=11, type=int)
     parser.add_argument("--search_depth", type=int, default=2)
     parser.add_argument("--num_of_search_branch", type=int, default=6)
     parser.add_argument("--search_token_budget", type=int, default=256)

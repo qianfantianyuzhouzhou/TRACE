@@ -34,6 +34,7 @@ def judge_single(i, question, ground_truth, generated_output, args):
         "index": i,
         "generated": copy.deepcopy([generated_output]),
         "question": question,
+        "llm_judge_output": llm_judge_partial_sol,
         "predicted_answer": new_ans,
         "ground_truth": ground_truth,
         "is_equal": is_equal_math,
@@ -86,11 +87,12 @@ def parse_is_true(entry):
         """
         从 entry 中抽取布尔判定:
         - is_equal: bool
-        - llm_judge_equal: list[str]，取第一个元素，看是不是 "True"
+        - llm_judge_equal: list，取第一个元素，看是不是 "True"
         """
         if "is_equal" in entry and "llm_judge_equal" in entry:
             if entry.get("is_equal") is True:
                 return True
+            
             llm = entry.get("llm_judge_equal")
             if isinstance(llm, list) and len(llm) > 0:
                 return str(llm[0]).strip().lower() == "true"
