@@ -394,17 +394,28 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
     print(f"[Q{i} Solution{n_of_sampling}] finished........................................................................")
 
 
-def construct_prompt(question):
-    request = (
-        "<|im_start|>user\n{input}\nPlease reason step by step, and put your final answer within \\boxed{{}}.<|im_end|>\n"
-        "<|im_start|>assistant\n",
-        "{output}",
-        "\n\n",
-    )
-    prompt_temp = request
-    input_template = prompt_temp[0]
-    context = input_template.format(input=question)
-    full_prompt = context + "<think>\n"
+def construct_prompt(question, model_name):
+    if "Qwen" in model_name or "qwen" in model_name:
+        request = (
+            "<|im_start|>user\n{input}\nPlease reason step by step, and put your final answer within \\boxed{{}}.<|im_end|>\n"
+            "<|im_start|>assistant\n",
+            "{output}",
+            "\n\n",
+        )
+        prompt_temp = request
+        input_template = prompt_temp[0]
+        context = input_template.format(input=question)
+        full_prompt = context + "<think>\n"
+    else:
+        request = (
+            "You are a careful and logical assistant.\n"
+            "Please reason step by step, and put your final answer within \\boxed{{}}.\n\n"
+            "Question: {input}\n\n"
+            "Solution:"
+        )
+        full_prompt = request.format(input=question)
+        input_template = request
+        full_prompt = input_template.format(input=question)
     return full_prompt.strip(" ")
 
 
@@ -474,7 +485,7 @@ if __name__ == "__main__":
         global_i = start_index + local_i
         question = parse_question(example,data_name)
         gt_cot, gt_ans = parse_ground_truth(example, data_name)
-        prompt = construct_prompt(question=question)
+        prompt = construct_prompt(question=question,model_name=model_name)
         samples.append((question,prompt,gt_ans,gt_cot, global_i))
 
     stop_seqs = ["Wait","But","Let me think","</think>", "Alternatively"]
