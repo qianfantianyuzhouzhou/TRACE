@@ -432,7 +432,19 @@ def deal_no_thinking(log_entrys, args, output_path):
     
     all_acc = acc_count / len(log_entrys)
     avg_tokens = log_entrys_tokens / len(log_entrys)
-    
+
+    result_file = os.path.join(output_path, "result.txt")
+
+    # 写入文件
+    with open(result_file, "w", encoding="utf-8") as f:
+        f.write(f"Correct count: {acc_count}\n")
+        f.write(f"Accuracy: {all_acc:.6f}\n")
+        f.write(f"Total tokens: {log_entrys_tokens}\n")
+        f.write(f"Average tokens: {avg_tokens:.2f}\n")
+
+    print(f"Accuracy: {all_acc:.6f}")
+    print(f"Average tokens: {avg_tokens:.2f}")
+    print(f"Result saved to: {result_file}")
 
 from utils.data_loader import load_data
 
