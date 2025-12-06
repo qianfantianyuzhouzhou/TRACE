@@ -103,7 +103,7 @@ def save_results_and_summary(results, args):
     os.makedirs(type_dir, exist_ok=True)
 
     details_path = os.path.join(type_dir, "details.jsonl")
-    result_path = os.path.join(type_dir, "result.jsonl")
+    result_path = os.path.join(type_dir, "result.txt")
 
     # --- 2. 写 details.jsonl ---
     with open(details_path, "w", encoding="utf-8") as f:
@@ -126,7 +126,7 @@ def save_results_and_summary(results, args):
         f.write(json.dumps(summary, ensure_ascii=False, indent=2))
 
 
-    print(f"Accuracy = {acc:.4f} ({correct}/{total})")
+    print(f"Accuracy = {acc:.4f} ({correct} {total})")
 
 
 if __name__ == "__main__":
