@@ -120,16 +120,28 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
 
 
 def construct_nothink_prompt(question):
-    request = (
-        "<|im_start|>user\n{input}\nPlease reason step by step, and put your final answer within \\boxed{{}}.<|im_end|>\n"
-        "<|im_start|>assistant\n",
-        "{output}",
-        "\n\n",
-    )
-    prompt_temp = request
-    input_template = prompt_temp[0]
-    context = input_template.format(input=question)
-    full_prompt = context + "<think>\n\n</think>\n\n"
+    if "Qwen" in model_name or "qwen" in model_name:
+        request = (
+            "<|im_start|>user\n{input}\nPlease reason step by step, and put your final answer within \\boxed{{}}.<|im_end|>\n"
+            "<|im_start|>assistant\n",
+            "{output}",
+            "\n\n",
+        )
+        prompt_temp = request
+        input_template = prompt_temp[0]
+        context = input_template.format(input=question)
+        full_prompt = context + "<think>\n\n</think>\n\n"
+    else: 
+        request = (
+            "<|im_start|>user\n{input}\nYou are an expert in this topic.Think about the problem internally.Then output A short explanation. and put your final answer within \\boxed{{}}.<|im_end|>\n"
+            "<|im_start|>assistant\n",
+            "{output}",
+            "\n\n",
+        )
+        prompt_temp = request
+        input_template = prompt_temp[0]
+        context = input_template.format(input=question)
+        full_prompt = context
     return full_prompt.strip(" ")
 
 
@@ -158,13 +170,13 @@ def clear_no_thinking_files(data_name, model_name, args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--num_of_models", type=int, default=2)
+    parser.add_argument("--num_of_models", type=int, default=1)
     parser.add_argument("--max_func_call", type=int, default=1)
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
-    parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
+    parser.add_argument("--data_name",default="math",type=str)
     parser.add_argument("--data_splition",default=0,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
