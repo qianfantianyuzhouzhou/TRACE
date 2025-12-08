@@ -80,6 +80,57 @@ def process_deer_jsonl(path, args, max_workers=16):
 
     return results
 
+def process_tale_jsonl(path, args, max_workers=16):
+    """ 处理TALE格式的JSONL文件 """
+    samples = []
+
+    # 读取TALE格式的jsonl
+    total_token = 0
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            data = json.loads(line)
+            total_token = total_token + int(data.get("token_cost"))
+            # TALE格式通常包含：question, ground truth, budget_TALE, token_cost, prediction
+            # 根据您的描述，调整字段映射
+            sample = {
+                "question": data.get("question", ""),
+                "gold_answer": str(data.get("ground truth", "")),  # 转换为字符串
+                "generated_responses": [data.get("prediction", "")]
+            }
+            samples.append(sample)
+    
+    avg_token = total_token / len(samples)
+    print(f"avg_token: {avg_token}")
+
+    results = []
+    futures = []
+
+    # 创建线程池
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        for i, sample in enumerate(samples):
+            question = sample["question"]
+            ground_truth = sample["gold_answer"]
+            generated_output = sample["generated_responses"][0]
+            futures.append(
+                executor.submit(judge_single, i, question, ground_truth, generated_output, args)
+            )
+
+        # tqdm 显示进度
+        for future in tqdm(as_completed(futures), total=len(futures), desc="LLM Judge TALE"):
+            if future.exception() is not None:
+                # 终止其他任务
+                executor.shutdown(cancel_futures=True)
+
+                # 抛出异常，主线程立刻退出
+                raise future.exception()
+
+            results.append(future.result())
+
+    # 按 index 排序（因为 as_completed 是乱序的）
+    results.sort(key=lambda x: x["index"])
+
+    return results
+
 
 import os
 
@@ -149,8 +200,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--num_of_models", type=int, default=1)
     parser.add_argument("--debug", type=bool, default=False)
-    parser.add_argument("--type", type=str, default="Deer-Qwen3-4b")
-    parser.add_argument("--path", type=str, default="/home/lijiakun25/deer/DEER/bashes/outputs/Qwen3-4b/olympiadbench/greedy_p0.95_ratio0.8_len32000_temperature0.0_run_time1_no_thinking0_rep0_points1_policyavg2.jsonl")
+    parser.add_argument("--type", type=str, default="TALE-Qwen3-8b")
+    parser.add_argument("--path", type=str, default="/home/lijiakun25/TALE/output/Qwen3-8b/Olympiadbench/TALE-result.jsonl")
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
@@ -161,5 +212,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     max_workers= args.num_of_models * 16
-    results = process_deer_jsonl(path=args.path, args=args)
+    if "deer" in args.path:
+        results = process_deer_jsonl(path=args.path, args=args)
+    elif "tale" in args.path.lower():
+        print(f"Processing TALE format: {args.path}")
+        results = process_tale_jsonl(path=args.path, args=args, max_workers=max_workers)
     save_results_and_summary(results, args)
