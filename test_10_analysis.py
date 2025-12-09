@@ -465,7 +465,7 @@ if __name__ == "__main__":
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/DeepSeek-R1-Distill-Llama-8b")
     parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/DeepSeek-R1-Distill-Llama-8b")
     parser.add_argument("--data_name",default="math",type=str)
-    parser.add_argument("--no_thinking", type=bool, default=False)
+    parser.add_argument("--no_thinking", type=bool, default=True)
     args = parser.parse_args()
 
     tokenizer_model_id = args.model_name_or_path
