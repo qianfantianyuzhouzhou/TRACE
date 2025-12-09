@@ -6,6 +6,14 @@ from test_10_tools import *
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import copy
 from tqdm import tqdm
+import tiktoken
+
+def truncate_to_max_tokens(text):
+    encoding = tiktoken.get_encoding("cl100k_base")  # 选择合适的编码
+    tokens = encoding.encode(text)
+    if len(tokens) > 32000:
+        tokens = tokens[:32000]  # 截断超出部分
+    return encoding.decode(tokens)
 
 def judge_single(i, question, ground_truth, generated_output, args):
     """ 多线程执行的单个样本处理函数 """
@@ -18,7 +26,10 @@ def judge_single(i, question, ground_truth, generated_output, args):
 
     # 3) 构造 llm_judge 输入
     gen_prompt = construct_get_answer_prompt(question) + generated_output
-    ans_resp_text, ans_resp_logits = get_answer_response(tree_id=i, generate_prompt=gen_prompt, sample=[0,0,ground_truth], args=args)
+
+    truncated_gen_prompt = truncate_to_max_tokens(gen_prompt)
+
+    ans_resp_text, ans_resp_logits = get_answer_response(tree_id=i, generate_prompt=truncated_gen_prompt, sample=[0,0,ground_truth], args=args)
     
     llm_judge_partial_sol = "*** We can get the question's Final Answer: \\boxed" + ans_resp_text
 
