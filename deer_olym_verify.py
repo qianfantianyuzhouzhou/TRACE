@@ -8,14 +8,16 @@ import copy
 from tqdm import tqdm
 import tiktoken
 
-def truncate_to_max_tokens(text):
-    encoding = tiktoken.get_encoding("cl100k_base")  # 选择合适的编码
-    tokens = encoding.encode(text)
-    if len(tokens) > 32000:
-        tokens = tokens[:31000]  # 截断超出部分
-    return encoding.decode(tokens)
+from transformers import AutoTokenizer
 
-def judge_single(i, question, ground_truth, generated_output, args):
+def truncate_to_max_tokens(text, tokenizer, max_tokens=32000):
+    # 获取文本的 token 数量
+    tokens = tokenizer.encode(text)
+    if len(tokens) > max_tokens:
+        tokens = tokens[:max_tokens - 1000]  # 留一些空间避免超出限制
+    return tokenizer.decode(tokens)
+
+def judge_single(i, question, ground_truth, generated_output, tokenizer, args):
     """ 多线程执行的单个样本处理函数 """
 
     # 1) 提取最终答案
@@ -27,7 +29,7 @@ def judge_single(i, question, ground_truth, generated_output, args):
     # 3) 构造 llm_judge 输入
     gen_prompt = construct_get_answer_prompt(question) + generated_output
 
-    truncated_gen_prompt = truncate_to_max_tokens(gen_prompt)
+    truncated_gen_prompt = truncate_to_max_tokens(gen_prompt, tokenizer)
 
     ans_resp_text, ans_resp_logits = get_answer_response(tree_id=i, generate_prompt=truncated_gen_prompt, sample=[0,0,ground_truth], args=args)
     
@@ -64,7 +66,7 @@ def process_deer_jsonl(path, args, max_workers=16):
 
     results = []
     futures = []
-
+    tokenizer = AutoTokenizer.from_pretrained(args.model_name_or_path)
     # 创建线程池
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         for i, sample in enumerate(samples):
@@ -72,7 +74,7 @@ def process_deer_jsonl(path, args, max_workers=16):
             ground_truth = sample["gold_answer"]
             generated_output = sample["generated_responses"][0]
             futures.append(
-                executor.submit(judge_single, i, question, ground_truth, generated_output, args)
+                executor.submit(judge_single, i, question, ground_truth, generated_output, tokenizer, args)
             )
 
         # tqdm 显示进度
