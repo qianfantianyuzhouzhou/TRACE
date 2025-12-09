@@ -198,17 +198,17 @@ def construct_get_answer_prompt(question):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--num_of_models", type=int, default=1)
+    parser.add_argument("--num_of_models", type=int, default=2)
     parser.add_argument("--debug", type=bool, default=False)
-    parser.add_argument("--type", type=str, default="TALE-Qwen3-8b")
-    parser.add_argument("--path", type=str, default="/home/lijiakun25/TALE/output/Qwen3-8b/math/TALE-result.jsonl")
-    parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
-    parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
+    parser.add_argument("--type", type=str, default="TALE-Qwen3-4b")
+    parser.add_argument("--path", type=str, default="/home/lijiakun25/TALE/output/Qwen3-4b/Olympiadbench/TALE-result.jsonl")
+    parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-4b")
+    parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-4b")
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
     parser.add_argument("--data_splition",default=0,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
-    parser.add_argument("--output_path", default="/home/lijiakun25/math-inference/llm_output/math_verify/", type=str)
+    parser.add_argument("--output_path", default="/home/lijiakun25/math-inference/llm_output/olympiad_verify", type=str)
     args = parser.parse_args()
 
     max_workers= args.num_of_models * 16
