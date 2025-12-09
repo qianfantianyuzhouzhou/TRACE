@@ -20,6 +20,7 @@ from threading import Lock
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import copy
 import numpy as np
+import os
 
 from test_10_tools import *
 from utils.confidence_calculate import certainty_from_choice,calculate_confidence_metrics, cgrs_certrainty_score
@@ -461,8 +462,13 @@ def clear_files(data_name, model_name, args):
         #     pass
         return output_file, error_file, llm_output_file
 
+
 def load_llm_outputs(jsonl_path):
     tree_dict = {}
+
+    if (not os.path.exists(jsonl_path)) or os.path.getsize(jsonl_path) == 0:
+        # 文件不存在或者是空文件，直接返回空列表 / 空字典
+        return None
 
     # 逐行读取 jsonl
     with open(jsonl_path, "r", encoding="utf-8") as f:
@@ -494,12 +500,12 @@ if __name__ == "__main__":
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="gemini-2.5-flash-nothinking")
     parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
-    parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
+    parser.add_argument("--data_name",default="math",type=str)
     parser.add_argument("--data_splition",default=0,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
     parser.add_argument("--match_limit", default=3, type=int)
-    parser.add_argument("--load_local_llm_output", default=True, type=bool)
+    parser.add_argument("--load_local_llm_output", default=False, type=bool)
     args = parser.parse_args()
 
     examples = load_data(data_name=args.data_name,data_path="")
@@ -532,11 +538,15 @@ if __name__ == "__main__":
     stop_seqs = ["\n\n"]
     output_file, error_file,llm_output_file = clear_files(data_name=data_name, model_name=model_name, args=args)
     
-    llm_outputs = load_llm_outputs(llm_output_file)
+    # 如果需要从本地加载 llm_output.jsonl 文件
+    if args.load_local_llm_output:
+        llm_outputs = load_llm_outputs(llm_output_file)
+    else:
+        llm_outputs = [None] * len(samples)  # 如果不加载本地输出，则创建一个长度为 samples 数量的 None 列表
+
 
     max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
-    if "home" not in args.model_name_or_path and not args.load_local_llm_output:
-        max_workers = args.max_generate_workers
+    
 
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = []
