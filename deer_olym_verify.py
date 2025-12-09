@@ -12,7 +12,7 @@ def truncate_to_max_tokens(text):
     encoding = tiktoken.get_encoding("cl100k_base")  # 选择合适的编码
     tokens = encoding.encode(text)
     if len(tokens) > 32000:
-        tokens = tokens[:32000]  # 截断超出部分
+        tokens = tokens[:31000]  # 截断超出部分
     return encoding.decode(tokens)
 
 def judge_single(i, question, ground_truth, generated_output, args):
