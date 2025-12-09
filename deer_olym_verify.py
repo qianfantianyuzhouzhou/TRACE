@@ -114,6 +114,7 @@ def process_tale_jsonl(path, args, max_workers=16):
     
     avg_token = total_token / len(samples)
     print(f"avg_token: {avg_token}")
+    tokenizer = AutoTokenizer.from_pretrained(args.model_name_or_path)
 
     results = []
     futures = []
@@ -125,7 +126,7 @@ def process_tale_jsonl(path, args, max_workers=16):
             ground_truth = sample["gold_answer"]
             generated_output = sample["generated_responses"][0]
             futures.append(
-                executor.submit(judge_single, i, question, ground_truth, generated_output, args)
+                executor.submit(judge_single, i, question, ground_truth, generated_output, tokenizer, args)
             )
 
         # tqdm 显示进度
@@ -213,8 +214,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--num_of_models", type=int, default=1)
     parser.add_argument("--debug", type=bool, default=False)
-    parser.add_argument("--type", type=str, default="DEER-DeepSeek-R1-Distill-Llama-8b")
-    parser.add_argument("--path", type=str, default="/home/lijiakun25/math-inference/llm_output/deer_outputs/DeepSeek-R1-Distill-Llama-8b/olympiadbench/greedy_p0.95_ratio0.8_len32000_temperature0.0_run_time1_no_thinking0_rep0_points1_policyavg2_1.jsonl")
+    parser.add_argument("--type", type=str, default="TALE-DeepSeek-R1-Distill-Llama-8b") # DEER-DeepSeek-R1-Distill-Llama-8b
+    parser.add_argument("--path", type=str, default="/home/lijiakun25/TALE/output/DeepSeek-R1-Distill-Llama-8b/Olympiadbench/TALE.jsonl")
+    # /home/lijiakun25/math-inference/llm_output/deer_outputs/DeepSeek-R1-Distill-Llama-8b/olympiadbench/greedy_p0.95_ratio0.8_len32000_temperature0.0_run_time1_no_thinking0_rep0_points1_policyavg2_1.jsonl
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
