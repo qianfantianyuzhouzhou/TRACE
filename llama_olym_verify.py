@@ -81,12 +81,14 @@ def save_results_and_summary(results, args):
     """
     # --- 1. 输出目录 ---
     details_path = os.path.join(args.output_path, "split_steps_llm_judge.jsonl")
-    os.makedirs(details_path, exist_ok=True)
+    # 确保输出目录存在（创建父目录）
+    os.makedirs(os.path.dirname(details_path), exist_ok=True)
 
     # --- 2. 写 details.jsonl ---
     with open(details_path, "w", encoding="utf-8") as f:
         for item in results:
             f.write(json.dumps(item, ensure_ascii=False) + "\n")
+
 
 
 if __name__ == "__main__":
