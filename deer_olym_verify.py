@@ -212,7 +212,7 @@ def construct_get_answer_prompt(question):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--num_of_models", type=int, default=1)
+    parser.add_argument("--num_of_models", type=int, default=2)
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--type", type=str, default="TALE-DeepSeek-R1-Distill-Llama-8b") # DEER-DeepSeek-R1-Distill-Llama-8b
     parser.add_argument("--path", type=str, default="/home/lijiakun25/TALE/output/gemini-2.5-flash-nothinking/Olympiadbench/TALE-result.jsonl")
