@@ -407,10 +407,7 @@ def construct_prompt(question, model_name):
         context = input_template.format(input=question)
         full_prompt = context + "<think>\n"
     elif "lama" in model_name:
-        request = (
-            "<|im_start|>user\n{input}\nYou are an expert in this topic.Think about the problem internally.Then output A short explanation. and put your final answer within \\boxed{{}}.<|im_end|>\n"
-            "<|im_start|>assistant\n",
-        )
+        request = "<|im_start|>user\n{input}\nYou are an expert in this topic.Think about the problem internally.Then output A short explanation. and put your final answer within \\boxed{{}}.<|im_end|>\n<|im_start|>assistant\n"
         full_prompt = request.format(input=question)
         input_template = request
         full_prompt = input_template.format(input=question)
