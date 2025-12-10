@@ -214,8 +214,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--num_of_models", type=int, default=1)
     parser.add_argument("--debug", type=bool, default=False)
-    parser.add_argument("--type", type=str, default="DEER-Gemini") # DEER-DeepSeek-R1-Distill-Llama-8b
-    parser.add_argument("--path", type=str, default="/home/lijiakun25/deer/DEER/outputs/gemini-2.5-flash-nothinking/math/greedy_p0.95_ratio0.9_len32000_temperature0.0_run_time1_no_thinking0_rep0_points1_policyavg1.jsonl")
+    parser.add_argument("--type", type=str, default="TALE-Gemini") # DEER-DeepSeek-R1-Distill-Llama-8b
+    parser.add_argument("--path", type=str, default="/home/lijiakun25/TALE/output/gemini-2.5-flash-nothinking/math/TALE.jsonl")
     # /home/lijiakun25/math-inference/llm_output/deer_outputs/DeepSeek-R1-Distill-Llama-8b/math500/greedy_p0.95_ratio0.8_len32000_temperature0.0_run_time1_no_thinking0_rep0_points1_policyavg2_1.jsonl
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
