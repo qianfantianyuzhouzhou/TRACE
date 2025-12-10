@@ -414,7 +414,7 @@ def construct_chat_prompt(question):
     return [
         {
             "role": "system",
-            "content": "You are a careful, concise math assistant.Please think carefully and put your final answer within \\boxed{{}}."
+            "content": "You are a math expert.Please reason step by step, and put your final answer within \\boxed{{}}."
         },
         {
             "role": "user",
@@ -500,7 +500,7 @@ if __name__ == "__main__":
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="gemini-2.5-flash-nothinking")
     parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
-    parser.add_argument("--data_name",default="math",type=str)
+    parser.add_argument("--data_name",default="olympiadbench_maths_en",type=str)
     parser.add_argument("--data_splition",default=0,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
