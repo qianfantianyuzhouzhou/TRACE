@@ -5,8 +5,11 @@ from datasets import load_dataset, Dataset, concatenate_datasets
 
 MATH500_DATASET_DIR = "/home/lijiakun25/models/datasets/math500/test.jsonl"
 AIME24_DATASET_DIR = "/home/lijiakun25/models/datasets/AIME24/aime_2024_problems.parquet"
-AIME25_DATASET_DIR = "/home/lijiakun25/models/datasets/AIME25/aime2025.jsonl"
+AIME25_DATASET_DIR = "/home/lijiakun25/models/datasets/AIME25/test.jsonl"
 OLYMPIADBENCH_DATASET_DIR = "/home/lijiakun25/models/datasets/OlympiadBench_OE_TO"
+AMC_DATASET_DIR = "/home/lijiakun25/models/datasets/amc/test.jsonl"
+GPQA_DATASET_DIR = "/home/lijiakun25/models/datasets/gpqa/test.jsonl"
+
 
 def load_data(data_name,data_path):
     if os.path.exists(data_path) and data_path.endswith(".jsonl"):
@@ -21,6 +24,10 @@ def load_data(data_name,data_path):
             examples = datasets.load_dataset("parquet", data_files={"test": AIME24_DATASET_DIR})["test"]
         elif data_name == "aime25":
             examples = datasets.load_dataset("json", data_files={"test": AIME25_DATASET_DIR})["test"]
+        elif data_name == "amc":
+            examples = datasets.load_dataset("json", data_files={"test": AMC_DATASET_DIR})["test"]
+        elif data_name == "gpqa":
+            examples = datasets.load_dataset("json", data_files={"test": GPQA_DATASET_DIR})["test"]
         elif data_name.startswith("olympiadbench"):
             name_parts = data_name.split("_")  # e.g. ['olympiadbench', 'physics', 'en']
             filter_subjects = {"physics", "maths"} if "physics" not in name_parts and "maths" not in name_parts else set(name_parts) & {"physics", "maths"}

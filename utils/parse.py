@@ -8,7 +8,7 @@ def parse_question(example, data_name):
             if key in example:
                 question = example[key]
                 break
-    elif data_name in ["aime24", "aime25"]:
+    elif data_name in ["aime24", "aime25", "gpqa", "amc"]:
         for key in ["question", "problem", "Question", "Problem"]:
             if key in example:
                 question = example[key]
@@ -27,7 +27,7 @@ def parse_ground_truth(example, data_name):
     elif data_name in ["aime24"]:
         gt_cot = example["Solution"]
         gt_answer = example["Answer"]       
-    elif data_name in ["aime25"]:
+    elif data_name in ["aime25", "amc", "gpqa"]:
         gt_cot = ""
         gt_answer = example["answer"]
     elif data_name.startswith("olympiadbench"):
