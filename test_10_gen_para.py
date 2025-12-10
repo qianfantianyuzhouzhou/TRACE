@@ -454,7 +454,7 @@ if __name__ == "__main__":
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/DeepSeek-R1-Distill-Llama-8b")
     parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/DeepSeek-R1-Distill-Llama-8b")
-    parser.add_argument("--data_name",default="gpqa",type=str)
+    parser.add_argument("--data_name",default="amc",type=str)
     parser.add_argument("--data_splition",default=0,type=int)
     parser.add_argument("--n_samplings",default=1,type=int)
     parser.add_argument("--dtype", default="float16", type=str)
