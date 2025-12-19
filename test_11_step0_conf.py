@@ -26,6 +26,8 @@ def iter_split_steps_files(base_dir):
             continue
 
         for model_name in os.listdir(ds_path):
+            if "gemini" not in model_name:
+                continue
             if "nothinking" in model_name and "gemini" not in model_name:
                 continue
 
