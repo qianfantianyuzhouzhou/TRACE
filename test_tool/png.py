@@ -56,10 +56,6 @@ plt.axhline(first_step_acc, linestyle=':', linewidth=2, label=f'Overall early-ex
 
 plt.xlabel('Early-exit trigger step (single-step confidence)')
 plt.ylabel('Accuracy')
-plt.title(
-    'DeepSeek-R1-Distill-Llama-8B on Hard Math Problems\n'
-    'Single-step confidence is a noisy early-exit signal'
-)
 
 plt.ylim(bottom, ymax)
 plt.grid(True, linestyle=':')
