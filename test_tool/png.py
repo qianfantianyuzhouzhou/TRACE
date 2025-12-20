@@ -1,6 +1,6 @@
 import matplotlib.pyplot as plt
 
-# 数据：first high-conf (>=0.75) 的 step 分布
+# Data: first high-conf (>=0.75) step distribution
 correct_counts = {
     0: 44, 1: 34, 2: 22, 3: 20, 4: 12, 5: 7, 6: 11, 7: 4, 8: 9,
     9: 1, 10: 3, 11: 4, 13: 2, 14: 1, 15: 1, 16: 2, 17: 1, 18: 1,
@@ -14,14 +14,12 @@ wrong_counts = {
     27: 2, 28: 2, 30: 1
 }
 
-# 模型整体准确率 & 高置信早停整体准确率
 final_acc = 0.5431
 first_step_acc = 0.4382
 
-# 所有出现过的 step，排序
+# Compute cumulative accuracy over sorted steps
 steps = sorted(set(correct_counts.keys()) | set(wrong_counts.keys()))
 
-# 计算累计准确率
 cum_correct = 0
 cum_total = 0
 x_vals = []
@@ -32,50 +30,51 @@ for s in steps:
     w = wrong_counts.get(s, 0)
     cum_correct += c
     cum_total += (c + w)
-    if cum_total == 0:
-        continue
-    x_vals.append(s)
-    acc_vals.append(cum_correct / cum_total)
+    if cum_total > 0:
+        x_vals.append(s)
+        acc_vals.append(cum_correct / cum_total)
 
-# ---- 画图 ----
-plt.figure(figsize=(8, 5))
+# View truncation for readability: show only steps <= 30
+MAX_STEP_TO_PLOT = 30
+x_plot = []
+y_plot = []
+for x, y in zip(x_vals, acc_vals):
+    if x <= MAX_STEP_TO_PLOT:
+        x_plot.append(x)
+        y_plot.append(y)
+
+# Plot
+plt.figure(figsize=(8.5, 5.2))
 plt.plot(
-    x_vals,
-    acc_vals,
+    x_plot, y_plot,
     marker='o',
     linewidth=2,
-    label='Cumulative accuracy of first high-conf (≥0.75)'
+    label='Cumulative accuracy of early stop (first conf ≥ 0.75)'
 )
 
-# 参考线
-plt.axhline(
-    final_acc,
-    linestyle='--',
-    linewidth=2,
-    label=f'Final accuracy = {final_acc:.3f}'
-)
-plt.axhline(
-    first_step_acc,
-    linestyle=':',
-    linewidth=2,
-    label=f'Overall early-stop accuracy = {first_step_acc:.3f}'
-)
+plt.axhline(final_acc, linestyle='--', linewidth=2, label=f'Full reasoning acc = {final_acc:.3f}')
+plt.axhline(first_step_acc, linestyle=':', linewidth=2, label=f'Overall early-stop acc = {first_step_acc:.3f}')
 
-plt.xlabel('First high-confidence step (≥ 0.75)')
-plt.ylabel('Accuracy up to this step')
-plt.title(
-    'DeepSeek-R1-Distill-Llama-8B on Hard Math Problems\n'
-    'Accuracy of early stopping at first high-confidence step'
-)
-
-plt.legend()
+plt.xlabel('First high-confidence step (conf ≥ 0.75)')
+plt.ylabel('Cumulative accuracy (steps ≤ k)')
+plt.title('DeepSeek-R1-Distill-Llama-8B on Hard Math Problems\n'
+          'Single-step high-confidence early stop is noisy (view truncated at step ≤ 30)')
 plt.grid(True, linestyle=':')
+plt.legend()
+
+# Annotate that outliers exist but are not shown
+outliers = [s for s in steps if s > MAX_STEP_TO_PLOT]
+if outliers:
+    plt.text(
+        0.99, 0.02,
+        f'Note: steps > {MAX_STEP_TO_PLOT} exist (e.g., {", ".join(map(str, sorted(outliers)[:3]))}, ...), omitted for clarity',
+        transform=plt.gca().transAxes,
+        ha='right', va='bottom',
+        fontsize=9
+    )
 
 plt.tight_layout()
 
-# 保存到当前目录
-output_path = "early_stop_cumulative_accuracy.png"
+output_path = "early_stop_cumulative_accuracy_truncated.png"
 plt.savefig(output_path, dpi=300, bbox_inches='tight')
 plt.close()
-
-print(f"Figure saved to ./{output_path}")
