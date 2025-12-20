@@ -14,7 +14,7 @@ wrong_counts = {
 }
 
 final_acc = 0.5431
-first_step_acc = 0.440
+first_step_acc = 0.4395
 
 # Cumulative accuracy over steps
 steps = sorted(set(correct_counts.keys()) | set(wrong_counts.keys()))
