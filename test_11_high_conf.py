@@ -3,10 +3,11 @@ import json
 from collections import defaultdict
 
 BASE_DIR = "/home/lijiakun25/math-inference/llm_output"
-CONF_KEYS = ["my_confidence"]
+CONF_KEY = "my_confidence"
 CONF_THRESHOLD = 0.75
+MIN_STEPS = 3  # len(group) < 3 的问题不计入
 
-from utils.grader import math_equal  # 这次其实用不到了，但保留无妨
+from utils.grader import math_equal  # 这次不用也没关系
 
 
 def parse_is_true(entry):
@@ -23,7 +24,7 @@ def parse_is_true(entry):
 def get_conf(entry):
     if not isinstance(entry, dict):
         return None
-    v = entry.get(CONF_KEYS[0], None)
+    v = entry.get(CONF_KEY, None)
     if v is None:
         return None
     if isinstance(v, list) and len(v) > 0:
@@ -58,7 +59,6 @@ def iter_split_steps_files(base_dir):
 
 
 def normalize_to_groups(obj):
-    # split_step 内部格式：list[list[dict]]
     if isinstance(obj, list):
         if len(obj) > 0 and isinstance(obj[0], list):
             return obj
@@ -67,26 +67,47 @@ def normalize_to_groups(obj):
     return []
 
 
+def safe_mean(sum_v, count):
+    return (sum_v / count) if count else 0.0
+
+
+def safe_mean_step(step_hist):
+    total = sum(step_hist.values())
+    if total == 0:
+        return 0.0
+    return sum(step * cnt for step, cnt in step_hist.items()) / total
+
+
 def process_group_first_high_conf(group, agg):
     """
     对一个问题（group）：
-      找第一个 conf >= 0.75 的 step index i
-      - 如果没有，就跳过
-      - 如果有：
-          用 parse_is_true 判这个 step 正/错
-          分类到 "correct" 或 "wrong"
-          并记录它出现在第几步 i
-    agg 结构：
+      - 若 len(group) < MIN_STEPS: 直接跳过
+      - 找第一个 conf >= CONF_THRESHOLD 的 step index i
+      - 统计该 step 的：
+          * 正/错 (parse_is_true)
+          * step index 分布
+          * confidence 的 sum / count（用于平均值）
+    agg:
       {
-        "correct": {"count": int, "step_hist": {step_idx: cnt, ...}},
-        "wrong":   {"count": int, "step_hist": {step_idx: cnt, ...}},
+        "kept_questions": int,   # len>=MIN_STEPS 的题数
+        "skipped_short": int,    # len<MIN_STEPS 跳过的题数
+
+        "correct": {"count": int, "step_hist": {i:cnt}, "conf_sum": float},
+        "wrong":   {"count": int, "step_hist": {i:cnt}, "conf_sum": float},
       }
     """
-    if not group or len(group) == 0:
+    if not group:
         return
+
+    if len(group) < MIN_STEPS:
+        agg["skipped_short"] += 1
+        return
+
+    agg["kept_questions"] += 1
 
     first_idx = None
     first_entry = None
+    first_conf = None
 
     for i, entry in enumerate(group):
         if not isinstance(entry, dict):
@@ -96,9 +117,11 @@ def process_group_first_high_conf(group, agg):
             continue
         first_idx = i
         first_entry = entry
+        first_conf = conf
         break
 
     if first_entry is None:
+        # 这题没有出现过 conf>=阈值，不计入高置信统计
         return
 
     is_true = parse_is_true(first_entry)
@@ -106,27 +129,15 @@ def process_group_first_high_conf(group, agg):
 
     agg[cat]["count"] += 1
     agg[cat]["step_hist"][first_idx] += 1
-
-
-def safe_mean_step(step_hist):
-    total = sum(step_hist.values())
-    if total == 0:
-        return 0.0
-    s = sum(step * cnt for step, cnt in step_hist.items())
-    return s / total
+    agg[cat]["conf_sum"] += float(first_conf)
 
 
 def process_file_streaming(fpath):
-    """
-    返回该文件的 stats:
-      {
-        "correct": {"count": X, "step_hist": {step_idx: cnt, ...}},
-        "wrong":   {"count": Y, "step_hist": {step_idx: cnt, ...}},
-      }
-    """
     stats = {
-        "correct": {"count": 0, "step_hist": defaultdict(int)},
-        "wrong":   {"count": 0, "step_hist": defaultdict(int)},
+        "kept_questions": 0,
+        "skipped_short": 0,
+        "correct": {"count": 0, "step_hist": defaultdict(int), "conf_sum": 0.0},
+        "wrong":   {"count": 0, "step_hist": defaultdict(int), "conf_sum": 0.0},
     }
 
     with open(fpath, "r", encoding="utf-8") as f:
@@ -145,35 +156,60 @@ def process_file_streaming(fpath):
     return stats
 
 
-def format_stats_line(stats):
-    """
-    简单打印：高置信 step 的数量 + 正确率 + 平均 step index
-    """
-    total = stats["correct"]["count"] + stats["wrong"]["count"]
-    correct = stats["correct"]["count"]
-    wrong = stats["wrong"]["count"]
-    acc = correct / total if total else 0.0
-
-    mean_step_correct = safe_mean_step(stats["correct"]["step_hist"])
-    mean_step_wrong = safe_mean_step(stats["wrong"]["step_hist"])
-
-    return (
-        f"total_high_conf={total} (correct={correct}, wrong={wrong}, acc={acc:.4f}), "
-        f"mean_step_correct={mean_step_correct:.2f}, mean_step_wrong={mean_step_wrong:.2f}"
-    )
-
-
 def merge_stats(dst, src):
+    dst["kept_questions"] += src["kept_questions"]
+    dst["skipped_short"] += src["skipped_short"]
     for cat in ("correct", "wrong"):
         dst[cat]["count"] += src[cat]["count"]
+        dst[cat]["conf_sum"] += src[cat]["conf_sum"]
         for step, cnt in src[cat]["step_hist"].items():
             dst[cat]["step_hist"][step] += cnt
 
 
+def format_stats_line(stats):
+    kept = stats["kept_questions"]
+    skipped = stats["skipped_short"]
+    total_high = stats["correct"]["count"] + stats["wrong"]["count"]
+    correct = stats["correct"]["count"]
+    wrong = stats["wrong"]["count"]
+
+    acc = safe_mean(correct, total_high)  # correct / total_high
+    cov = safe_mean(total_high, kept)     # total_high / kept (在非短题里出现过高置信的比例)
+
+    mean_conf_correct = safe_mean(stats["correct"]["conf_sum"], correct)
+    mean_conf_wrong = safe_mean(stats["wrong"]["conf_sum"], wrong)
+    mean_conf_all = safe_mean(stats["correct"]["conf_sum"] + stats["wrong"]["conf_sum"], total_high)
+
+    mean_step_correct = safe_mean_step(stats["correct"]["step_hist"])
+    mean_step_wrong = safe_mean_step(stats["wrong"]["step_hist"])
+    mean_step_all = safe_mean_step(
+        defaultdict(int, {
+            **stats["correct"]["step_hist"],
+            **{k: stats["wrong"]["step_hist"][k] + stats["correct"]["step_hist"].get(k, 0) for k in stats["wrong"]["step_hist"].keys()}
+        })
+    )
+    # 上面 mean_step_all 写得有点绕，下面用更直白的方式重算一次：
+    merged_hist = defaultdict(int)
+    for k, v in stats["correct"]["step_hist"].items():
+        merged_hist[k] += v
+    for k, v in stats["wrong"]["step_hist"].items():
+        merged_hist[k] += v
+    mean_step_all = safe_mean_step(merged_hist)
+
+    return (
+        f"kept={kept} skipped_short={skipped} | "
+        f"high_conf_first={total_high} (coverage={cov:.4f}, acc={acc:.4f}) | "
+        f"mean_conf(all/corr/wrong)={mean_conf_all:.4f}/{mean_conf_correct:.4f}/{mean_conf_wrong:.4f} | "
+        f"mean_step(all/corr/wrong)={mean_step_all:.2f}/{mean_step_correct:.2f}/{mean_step_wrong:.2f}"
+    )
+
+
 def main():
     overall = {
-        "correct": {"count": 0, "step_hist": defaultdict(int)},
-        "wrong":   {"count": 0, "step_hist": defaultdict(int)},
+        "kept_questions": 0,
+        "skipped_short": 0,
+        "correct": {"count": 0, "step_hist": defaultdict(int), "conf_sum": 0.0},
+        "wrong":   {"count": 0, "step_hist": defaultdict(int), "conf_sum": 0.0},
     }
 
     file_idx = 0
@@ -181,7 +217,6 @@ def main():
         file_idx += 1
         file_stats = process_file_streaming(fpath)
 
-        # 每个文件处理完就输出一次
         print(
             f"[{file_idx:04d}] {ds_name} | {model_name} | {os.path.basename(fpath)}\n"
             f"      {format_stats_line(file_stats)}"
@@ -189,26 +224,15 @@ def main():
 
         merge_stats(overall, file_stats)
 
-    print("\n=== Overall: first high-conf (>=0.75) step stats ===")
-    total = overall["correct"]["count"] + overall["wrong"]["count"]
-    correct = overall["correct"]["count"]
-    wrong = overall["wrong"]["count"]
-    acc = correct / total if total else 0.0
-    mean_step_correct = safe_mean_step(overall["correct"]["step_hist"])
-    mean_step_wrong = safe_mean_step(overall["wrong"]["step_hist"])
+    print("\n=== Overall: first high-conf (>=0.75) stats (excluding short questions) ===")
+    print(format_stats_line(overall))
 
-    print(
-        f"total_high_conf={total} (correct={correct}, wrong={wrong}, acc={acc:.4f}), "
-        f"mean_step_correct={mean_step_correct:.2f}, mean_step_wrong={mean_step_wrong:.2f}"
-    )
-
-    # 如果你想看看分布细节，也可以顺带打印一下 step 直方图（比如前 10 个 step）
-    print("\nStep distribution (first high-conf step):")
+    # 如果你想看 step 分布细节（可选）
+    print("\nStep distribution (first high-conf step) [overall]:")
     for cat in ("correct", "wrong"):
-        print(f"{cat}:")
         hist = overall[cat]["step_hist"]
-        for step in sorted(hist.keys())[:20]:  # 只看前 20 个 step，防止太长
-            print(f"  step={step:3d} -> count={hist[step]}")
+        top = sorted(hist.items(), key=lambda x: x[0])[:30]  # 前 30 步
+        print(f"{cat}: " + ", ".join([f"{k}:{v}" for k, v in top]))
 
 
 if __name__ == "__main__":
