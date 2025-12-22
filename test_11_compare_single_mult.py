@@ -6,7 +6,7 @@ from transformers import AutoTokenizer
 # Config
 # ======================
 BASE_DIR = "/home/lijiakun25/math-inference/llm_output"
-TOKENIZER_PATH = "/home/lijiakun25/models/Qwen3-8b"
+TOKENIZER_PATH = "/home/lijiakun25/models/Qwen3-4b"
 CONF_KEY = "my_confidence"
 MIN_STEPS = 3
 
@@ -90,7 +90,7 @@ def iter_split_steps_files(base_dir):
             continue
 
         for model_name in os.listdir(ds_path):
-            if "nothinking" in model_name or "Qwen3-8b" not in model_name:
+            if "nothinking" in model_name or "Qwen3-4b" not in model_name:
                 continue
 
             model_path = os.path.join(ds_path, model_name)
