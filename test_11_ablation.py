@@ -11,7 +11,7 @@ MIN_STEPS = 3
 # If early_stop_dict stores 1-based indices, set True.
 STOP_INDEX_IS_ONE_BASED = False
 
-TOKENIZER_PATH = "/home/lijiakun25/models/DeepSeek-R1-Distill-Llama-8b"
+TOKENIZER_PATH = "/home/lijiakun25/models/Qwen3-8b"
 tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_PATH, use_fast=True)
 
 # ================== PATTERNS ==================
@@ -83,7 +83,7 @@ def iter_split_steps_files(base_dir):
             continue
 
         for model_name in os.listdir(ds_path):
-            if "nothinking" in model_name or "lama" not in model_name:
+            if "nothinking" in model_name or "Qwen3-8" not in model_name:
                 continue
             model_path = os.path.join(ds_path, model_name)
             if not os.path.isdir(model_path):
