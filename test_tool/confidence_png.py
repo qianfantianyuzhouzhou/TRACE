@@ -181,7 +181,7 @@ def load_jsonl(path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data_name", type=str, default="olympiadbench_maths_en")
-    parser.add_argument("--model_name", type=str, default="Qwen3-8b-sample1")
+    parser.add_argument("--model_name", type=str, default="Qwen3-8b")
     parser.add_argument("--base_dir", type=str, default="/home/lijiakun25/math-inference/llm_output")
     parser.add_argument("--conf_key", type=str, default="my_confidence")
     parser.add_argument("--out_dir", type=str, default=None)
