@@ -55,8 +55,6 @@ def get_conf(entry):
 
 
 def get_step_text(entry):
-    # 按你数据结构来的
-    # actions_from_root 是 list，这里取最后一步文本
     steps = entry.get("actions_from_root", [])
     if not steps:
         return ""
@@ -76,6 +74,20 @@ def normalize_to_groups(obj):
         if len(obj) == 0 or isinstance(obj[0], dict):
             return [obj]
     return []
+
+
+# ======================
+# Oracle: first correct
+# ======================
+def find_first_correct_idx(group):
+    """
+    返回第一个 parse_is_true == True 的 step index
+    若从未出现正确，返回 None
+    """
+    for i, entry in enumerate(group):
+        if parse_is_true(entry):
+            return i
+    return None
 
 
 # ======================
@@ -106,19 +118,28 @@ def eval_group(group):
     if len(group) < MIN_STEPS:
         return None
 
-    # ---- prefix token sum (ONCE per group) ----
+    # ---- token prefix sum (ONCE per group) ----
     prefix_tokens = []
     total = 0
     for entry in group:
         total += count_tokens(get_step_text(entry))
         prefix_tokens.append(total)
 
+    # ---- baseline ----
     baseline_acc = int(parse_is_true(group[-1]))
     baseline_tokens = prefix_tokens[-1]
 
-    # ---- find first idx for each threshold ----
-    first_idx = {th: None for th in CONF_THRESHOLDS}
+    # ---- oracle (first correct) ----
+    oracle_idx = find_first_correct_idx(group)
+    if oracle_idx is None:
+        oracle_acc = baseline_acc
+        oracle_tokens = baseline_tokens
+    else:
+        oracle_acc = 1
+        oracle_tokens = prefix_tokens[oracle_idx]
 
+    # ---- single-step confidence early stop ----
+    first_idx = {th: None for th in CONF_THRESHOLDS}
     for i, entry in enumerate(group):
         conf = get_conf(entry)
         if conf is None:
@@ -129,6 +150,7 @@ def eval_group(group):
 
     return {
         "baseline": (baseline_acc, baseline_tokens),
+        "oracle": (oracle_acc, oracle_tokens),
         "first_idx": first_idx,
         "prefix_tokens": prefix_tokens,
         "group": group
@@ -147,11 +169,21 @@ def init_stats():
     }
 
 
+def format_stats(stats):
+    if stats["total"] == 0:
+        return "acc=NA | avg_tokens=NA"
+    return (
+        f"acc={stats['acc_sum']/stats['total']:.4f} | "
+        f"avg_tokens={stats['token_sum']/stats['total']:.1f}"
+    )
+
+
 # ======================
 # Process file
 # ======================
 def process_file(fpath):
     baseline_stats = init_stats()
+    oracle_stats = init_stats()
     th_stats = {th: init_stats() for th in CONF_THRESHOLDS}
 
     with open(fpath, "r", encoding="utf-8") as f:
@@ -167,11 +199,17 @@ def process_file(fpath):
                     continue
 
                 acc_b, tok_b = out["baseline"]
+                acc_o, tok_o = out["oracle"]
 
                 # ---- baseline ----
                 baseline_stats["total"] += 1
                 baseline_stats["acc_sum"] += acc_b
                 baseline_stats["token_sum"] += tok_b
+
+                # ---- oracle ----
+                oracle_stats["total"] += 1
+                oracle_stats["acc_sum"] += acc_o
+                oracle_stats["token_sum"] += tok_o
 
                 # ---- early stop ----
                 for th in CONF_THRESHOLDS:
@@ -180,7 +218,6 @@ def process_file(fpath):
                     s["total"] += 1
 
                     if idx is None:
-                        # fallback
                         s["acc_sum"] += acc_b
                         s["token_sum"] += tok_b
                     else:
@@ -188,19 +225,7 @@ def process_file(fpath):
                         s["acc_sum"] += int(parse_is_true(out["group"][idx]))
                         s["token_sum"] += out["prefix_tokens"][idx]
 
-    return baseline_stats, th_stats
-
-
-# ======================
-# Formatting
-# ======================
-def format_stats(stats):
-    if stats["total"] == 0:
-        return "acc=NA | avg_tokens=NA"
-    return (
-        f"acc={stats['acc_sum']/stats['total']:.4f} | "
-        f"avg_tokens={stats['token_sum']/stats['total']:.1f}"
-    )
+    return baseline_stats, oracle_stats, th_stats
 
 
 # ======================
@@ -208,12 +233,13 @@ def format_stats(stats):
 # ======================
 def main():
     overall_baseline = init_stats()
+    overall_oracle = init_stats()
     overall_th = {th: init_stats() for th in CONF_THRESHOLDS}
 
     file_idx = 0
     for ds_name, model_name, fpath in iter_split_steps_files(BASE_DIR):
         file_idx += 1
-        b_stats, th_stats = process_file(fpath)
+        b_stats, o_stats, th_stats = process_file(fpath)
 
         print(f"\n[{file_idx:04d}] {ds_name} | {model_name}")
 
@@ -222,6 +248,7 @@ def main():
             continue
 
         print("  baseline:", format_stats(b_stats))
+        print("  oracle  :", format_stats(o_stats))
 
         for th in CONF_THRESHOLDS:
             s = th_stats[th]
@@ -232,7 +259,7 @@ def main():
                 f"coverage={coverage:.3f}"
             )
 
-            # ---- merge overall (CORRECT) ----
+            # ---- merge overall ----
             overall_th[th]["total"] += s["total"]
             overall_th[th]["acc_sum"] += s["acc_sum"]
             overall_th[th]["token_sum"] += s["token_sum"]
@@ -242,8 +269,13 @@ def main():
         overall_baseline["acc_sum"] += b_stats["acc_sum"]
         overall_baseline["token_sum"] += b_stats["token_sum"]
 
+        overall_oracle["total"] += o_stats["total"]
+        overall_oracle["acc_sum"] += o_stats["acc_sum"]
+        overall_oracle["token_sum"] += o_stats["token_sum"]
+
     print("\n=== OVERALL (all datasets & models) ===")
     print("baseline:", format_stats(overall_baseline))
+    print("oracle  :", format_stats(overall_oracle))
 
     for th in CONF_THRESHOLDS:
         s = overall_th[th]
