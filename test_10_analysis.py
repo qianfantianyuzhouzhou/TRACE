@@ -483,7 +483,6 @@ if __name__ == "__main__":
     # merge_inputs(path1, path2, output_path)
 
     examples = load_data(data_name=args.data_name,data_path="")
-    examples = examples.select(range(min(len(examples),200)))
     args = parser.parse_args()
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
     if args.no_thinking:
