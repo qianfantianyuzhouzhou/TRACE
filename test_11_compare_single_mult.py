@@ -1,18 +1,19 @@
 import os
 import json
-from collections import defaultdict
 from transformers import AutoTokenizer
 
 # ======================
 # Config
 # ======================
 BASE_DIR = "/home/lijiakun25/math-inference/llm_output"
-TOKENIZER_PATH = "/home/lijiakun25/models/Qwen3-8b"   # ← 你填这里
+TOKENIZER_PATH = "/home/lijiakun25/models/Qwen3-8b"
 CONF_KEY = "my_confidence"
 MIN_STEPS = 3
 
-CONF_THRESHOLDS = [round(x, 3) for x in
-                   [0.7 + 0.025 * i for i in range(int((0.9 - 0.7) / 0.025) + 1)]]
+CONF_THRESHOLDS = [
+    round(0.7 + 0.025 * i, 3)
+    for i in range(int((0.9 - 0.7) / 0.025) + 1)
+]
 
 # ======================
 # Load tokenizer (ONCE)
@@ -26,6 +27,8 @@ tokenizer = AutoTokenizer.from_pretrained(
 # Utils
 # ======================
 def parse_is_true(entry):
+    if not isinstance(entry, dict):
+        return False
     if "is_equal" in entry and "llm_judge_equal" in entry:
         if entry.get("is_equal") is True:
             return True
@@ -52,10 +55,12 @@ def get_conf(entry):
 
 
 def get_step_text(entry):
-    # ⚠️ 按你的 json 实际字段名调整
-    step_text = entry.get("actions_from_root", "")
-    step_text = step_text[-1]
-    return step_text
+    # 按你数据结构来的
+    # actions_from_root 是 list，这里取最后一步文本
+    steps = entry.get("actions_from_root", [])
+    if not steps:
+        return ""
+    return steps[-1]
 
 
 def count_tokens(text):
@@ -98,16 +103,10 @@ def iter_split_steps_files(base_dir):
 # Core evaluation
 # ======================
 def eval_group(group):
-    """
-    return:
-      baseline: (acc, tokens)
-      first_high_conf_idx: dict[th] -> idx or None
-      prefix_tokens: list[int]
-    """
     if len(group) < MIN_STEPS:
         return None
 
-    # ---- token prefix sum (ONCE per group) ----
+    # ---- prefix token sum (ONCE per group) ----
     prefix_tokens = []
     total = 0
     for entry in group:
@@ -148,14 +147,6 @@ def init_stats():
     }
 
 
-def update_stats(stats, acc, tokens, triggered=None):
-    stats["total"] += 1
-    stats["acc_sum"] += acc
-    stats["token_sum"] += tokens
-    if triggered:
-        stats["triggered"] += 1
-
-
 # ======================
 # Process file
 # ======================
@@ -175,30 +166,27 @@ def process_file(fpath):
                 if out is None:
                     continue
 
-                # ---- baseline ----
                 acc_b, tok_b = out["baseline"]
-                update_stats(baseline_stats, acc_b, tok_b)
+
+                # ---- baseline ----
+                baseline_stats["total"] += 1
+                baseline_stats["acc_sum"] += acc_b
+                baseline_stats["token_sum"] += tok_b
 
                 # ---- early stop ----
                 for th in CONF_THRESHOLDS:
                     idx = out["first_idx"][th]
+                    s = th_stats[th]
+                    s["total"] += 1
+
                     if idx is None:
-                        # fallback to full
-                        update_stats(
-                            th_stats[th],
-                            acc_b,
-                            tok_b,
-                            triggered=False
-                        )
+                        # fallback
+                        s["acc_sum"] += acc_b
+                        s["token_sum"] += tok_b
                     else:
-                        acc = int(parse_is_true(out["group"][idx]))
-                        tok = out["prefix_tokens"][idx]
-                        update_stats(
-                            th_stats[th],
-                            acc,
-                            tok,
-                            triggered=True
-                        )
+                        s["triggered"] += 1
+                        s["acc_sum"] += int(parse_is_true(out["group"][idx]))
+                        s["token_sum"] += out["prefix_tokens"][idx]
 
     return baseline_stats, th_stats
 
@@ -207,6 +195,8 @@ def process_file(fpath):
 # Formatting
 # ======================
 def format_stats(stats):
+    if stats["total"] == 0:
+        return "acc=NA | avg_tokens=NA"
     return (
         f"acc={stats['acc_sum']/stats['total']:.4f} | "
         f"avg_tokens={stats['token_sum']/stats['total']:.1f}"
@@ -226,39 +216,38 @@ def main():
         b_stats, th_stats = process_file(fpath)
 
         print(f"\n[{file_idx:04d}] {ds_name} | {model_name}")
+
+        if b_stats["total"] == 0:
+            print("  [SKIPPED] no valid groups (all < MIN_STEPS)")
+            continue
+
         print("  baseline:", format_stats(b_stats))
 
         for th in CONF_THRESHOLDS:
             s = th_stats[th]
-            coverage = s["triggered"] / s["total"]
+            coverage = s["triggered"] / s["total"] if s["total"] > 0 else 0.0
             print(
                 f"  th={th:.3f} | "
                 f"{format_stats(s)} | "
                 f"coverage={coverage:.3f}"
             )
 
-            # merge overall
-            update_stats(
-                overall_th[th],
-                s["acc_sum"],
-                s["token_sum"]
-            )
-            overall_th[th]["triggered"] += s["triggered"]
+            # ---- merge overall (CORRECT) ----
             overall_th[th]["total"] += s["total"]
+            overall_th[th]["acc_sum"] += s["acc_sum"]
+            overall_th[th]["token_sum"] += s["token_sum"]
+            overall_th[th]["triggered"] += s["triggered"]
 
-        update_stats(
-            overall_baseline,
-            b_stats["acc_sum"],
-            b_stats["token_sum"]
-        )
         overall_baseline["total"] += b_stats["total"]
+        overall_baseline["acc_sum"] += b_stats["acc_sum"]
+        overall_baseline["token_sum"] += b_stats["token_sum"]
 
-    print("\n=== OVERALL ===")
+    print("\n=== OVERALL (all datasets & models) ===")
     print("baseline:", format_stats(overall_baseline))
 
     for th in CONF_THRESHOLDS:
         s = overall_th[th]
-        coverage = s["triggered"] / s["total"]
+        coverage = s["triggered"] / s["total"] if s["total"] > 0 else 0.0
         print(
             f"th={th:.3f} | "
             f"{format_stats(s)} | "
