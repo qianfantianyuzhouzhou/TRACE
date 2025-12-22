@@ -19,7 +19,7 @@ acc_single = [
     0.7851, 0.8001, 0.8132, 0.8248
 ]
 
-# multi-step (k=7, alpha=0.7)
+# Our method (k=7, alpha=0.7)
 tokens_multi = [
     6348.5, 6516.3, 6617.9, 6733.2, 6928.5,
     7083.9, 7191.9, 7363.1, 7780.0
@@ -47,7 +47,7 @@ plt.plot(
 )
 plt.plot(
     x_multi, acc_multi, "o-",
-    label="Multi-step (k=7, α=0.7)", linewidth=2
+    label="Our method", linewidth=2
 )
 
 plt.scatter(
@@ -81,7 +81,7 @@ plt.plot(
 )
 plt.plot(
     x_multi, acc_multi, "o-",
-    label="Multi-step (k=7, α=0.7)", linewidth=2
+    label="Our method (k=7, α=0.7)", linewidth=2
 )
 
 plt.scatter(
