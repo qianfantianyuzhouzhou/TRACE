@@ -4,6 +4,13 @@ import re
 from collections import defaultdict
 from statistics import mean
 
+import os
+import sys
+
+# ===== FIX IMPORT PATH =====
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, PROJECT_ROOT)
+
 from ..utils.grader import math_equal
 
 BASE_DIR = "/home/lijiakun25/math-inference/llm_output"
