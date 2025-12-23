@@ -1,10 +1,3 @@
-# test_tool/answer_consistency_ecdf.py
-# ECDF/CDF plots for answer consistency at early-exit points
-# - DS-llama-8b (model filter: name contains "lama", excludes "nothinking")
-# - Dataset-specific parameter configs (single-step vs ours)
-# - Skips datasets not listed in CONFIG (e.g., GPQA), and explicitly excludes AIME24 here
-# Output: consistency_ecdf_ds_llama8b.png (saved to current working directory)
-
 import os
 import sys
 import json
@@ -22,14 +15,9 @@ from utils.grader import math_equal  # noqa
 
 BASE_DIR = "/home/lijiakun25/math-inference/llm_output"
 MIN_STEPS = 3
-
-# If early_stop_dict stores 1-based step indices, set True
 STOP_INDEX_IS_ONE_BASED = False
 
-# -----------------------
-# Dataset-specific configs (EXCLUDING aime24 per your request)
-# Keys must match dataset directory names under BASE_DIR
-# -----------------------
+# 你指定的配置（不包含 AIME24）
 CONFIG = {
     "olympiadbench_maths_en": {
         "single": {"thr": 0.85, "K": 6},
@@ -47,9 +35,15 @@ CONFIG = {
         "single": {"thr": 0.85, "K": 6},
         "ours":   {"k": 6, "alpha": 0.5, "thr": 0.70},
     },
+    "aime24": {  # <- 如果你确实要删 aime24，就把这一段整个删掉；你刚刚说“不用 aime24”
+        "single": {"thr": 0.80, "K": 6},
+        "ours":   {"k": 6, "alpha": 0.7, "thr": 0.70},
+    },
 }
 
-# ---------------- patterns ----------------
+# 如果你明确不要 aime24，直接在这里排除（更保险）
+EXCLUDE_DATASETS = {"aime24"}
+
 PAT_SINGLE = re.compile(r"^step_0_high_conf_over_([0-9]*\.?[0-9]+)$")
 PAT_OURS = re.compile(r"^ans_freq_conf_score_over_([0-9]*\.?[0-9]+)_k(\d+)_alpha([0-9]*\.?[0-9]+)$")
 
@@ -64,13 +58,9 @@ def normalize_to_groups(obj):
 
 
 def iter_split_steps_files(base_dir):
-    """
-    Iterate dataset/model files:
-      - only datasets in CONFIG
-      - model_name contains "lama"
-      - excludes "nothinking"
-    """
     for ds_name in os.listdir(base_dir):
+        if ds_name in EXCLUDE_DATASETS:
+            continue
         if ds_name not in CONFIG:
             continue
         ds_path = os.path.join(base_dir, ds_name)
@@ -108,15 +98,13 @@ def get_answer(step):
     return step.get("answer", None)
 
 
-def answer_consistency_against_stop(group, stop_idx, K):
-    """
-    Consistency@K: in window [max(0, stop_idx-K+1), stop_idx],
-    fraction whose induced answer matches exit-step answer (via math_equal).
-    """
+def consistency_against_exit(group, stop_idx, K):
+    """fraction of last-K steps whose answers equal the exit-step answer (math_equal)."""
     if stop_idx is None or stop_idx < 0 or stop_idx >= len(group):
         return None
-    a_stop = get_answer(group[stop_idx])
-    if a_stop is None:
+
+    a_exit = get_answer(group[stop_idx])
+    if a_exit is None:
         return None
 
     start = max(0, stop_idx - K + 1)
@@ -131,10 +119,9 @@ def answer_consistency_against_stop(group, stop_idx, K):
             continue
         total += 1
         try:
-            if math_equal(a, a_stop):
+            if math_equal(a, a_exit):
                 same += 1
         except Exception:
-            # if math_equal throws on some formatting, treat as non-match
             pass
 
     if total == 0:
@@ -142,30 +129,11 @@ def answer_consistency_against_stop(group, stop_idx, K):
     return same / total
 
 
-def ecdf(vals):
-    """Return x,y for ECDF."""
-    x = np.sort(np.asarray(vals, dtype=float))
-    y = np.arange(1, len(x) + 1) / len(x)
-    return x, y
-
-
-def dataset_short_name(ds):
-    mapping = {
-        "olympiadbench_maths_en": "OlympiadBench",
-        "math": "MATH",
-        "amc": "AMC23",
-        "aime25": "AIME25",
-    }
-    return mapping.get(ds, ds)
-
-
 def main():
-    # raw consistency values
-    single_vals_by_ds = defaultdict(list)
-    ours_vals_by_ds = defaultdict(list)
+    single_all = []
+    ours_all = []
 
-    # some meta
-    meta = defaultdict(lambda: {"kept": 0, "skipped_short": 0, "single_n": 0, "ours_n": 0})
+    per_ds_counts = defaultdict(lambda: {"single": 0, "ours": 0, "kept": 0, "skipped_short": 0})
 
     file_idx = 0
     for ds_name, model_name, fpath in iter_split_steps_files(BASE_DIR):
@@ -191,9 +159,9 @@ def main():
 
                 for group in normalize_to_groups(obj):
                     if not group or len(group) < MIN_STEPS:
-                        meta[ds_name]["skipped_short"] += 1
+                        per_ds_counts[ds_name]["skipped_short"] += 1
                         continue
-                    meta[ds_name]["kept"] += 1
+                    per_ds_counts[ds_name]["kept"] += 1
 
                     last = group[-1]
                     if not isinstance(last, dict):
@@ -202,7 +170,6 @@ def main():
                     if not isinstance(es, dict) or not es:
                         continue
 
-                    # per-question: take earliest stop for each rule (more conservative/consistent)
                     best_single_stop = None
                     best_ours_stop = None
 
@@ -224,80 +191,75 @@ def main():
                             thr = float(m.group(1))
                             k = int(m.group(2))
                             alpha = float(m.group(3))
-                            if (abs(thr - o_thr) < 1e-9 and
-                                k == o_k and
-                                abs(alpha - o_alpha) < 1e-9):
+                            if (abs(thr - o_thr) < 1e-9 and k == o_k and abs(alpha - o_alpha) < 1e-9):
                                 if best_ours_stop is None or stop_idx < best_ours_stop:
                                     best_ours_stop = stop_idx
                             continue
 
                     if best_single_stop is not None:
-                        c = answer_consistency_against_stop(group, best_single_stop, s_K)
+                        c = consistency_against_exit(group, best_single_stop, s_K)
                         if c is not None:
-                            single_vals_by_ds[ds_name].append(c)
-                            meta[ds_name]["single_n"] += 1
+                            single_all.append(c)
+                            per_ds_counts[ds_name]["single"] += 1
 
                     if best_ours_stop is not None:
-                        c = answer_consistency_against_stop(group, best_ours_stop, o_k)
+                        c = consistency_against_exit(group, best_ours_stop, o_k)
                         if c is not None:
-                            ours_vals_by_ds[ds_name].append(c)
-                            meta[ds_name]["ours_n"] += 1
+                            ours_all.append(c)
+                            per_ds_counts[ds_name]["ours"] += 1
 
-    # ---- print quick summary ----
-    print("\n==================== ECDF data summary ====================\n")
-    for ds in CONFIG.keys():
-        print(f"[{ds}] kept={meta[ds]['kept']} skipped_short={meta[ds]['skipped_short']} "
-              f"| single_n={meta[ds]['single_n']} ours_n={meta[ds]['ours_n']}")
+    # ----- print summary -----
+    print("\n==================== Summary (merged across datasets) ====================")
+    print(f"Single-step n={len(single_all)} | Ours n={len(ours_all)}")
+    for ds in sorted(per_ds_counts.keys()):
+        d = per_ds_counts[ds]
+        print(f"  {ds}: kept={d['kept']}, single_n={d['single']}, ours_n={d['ours']}, skipped_short={d['skipped_short']}")
 
-    # ---- plotting ----
-    # only plot datasets where both methods have values
-    plot_datasets = [ds for ds in CONFIG.keys()
-                     if len(single_vals_by_ds[ds]) > 0 and len(ours_vals_by_ds[ds]) > 0]
-
-    if not plot_datasets:
-        print("No datasets have both single-step and ours values. Skip plotting.")
+    if len(single_all) == 0 or len(ours_all) == 0:
+        print("Not enough data to plot (one side is empty).")
         return
 
-    # layout: 2 columns for readability
-    n = len(plot_datasets)
-    ncols = 2 if n >= 2 else 1
-    nrows = int(np.ceil(n / ncols))
+    # ----- plot: complex-ish boxplot (box + jitter + mean markers + n labels) -----
+    data = [np.array(single_all, dtype=float), np.array(ours_all, dtype=float)]
+    labels = ["Single-step", "Ours (ACS+CTS)"]
 
-    fig_w = 6.8 * ncols
-    fig_h = 2.8 * nrows
-    fig, axes = plt.subplots(nrows, ncols, figsize=(fig_w, fig_h), sharex=True, sharey=True)
-    axes = np.array(axes).reshape(-1)
+    fig, ax = plt.subplots(figsize=(6.2, 4.2))
 
-    for i, ds in enumerate(plot_datasets):
-        ax = axes[i]
+    # main boxplot
+    bp = ax.boxplot(
+        data,
+        labels=labels,
+        widths=0.55,
+        showfliers=False,
+        patch_artist=True,  # allow filled boxes (matplotlib default colors)
+    )
 
-        x1, y1 = ecdf(single_vals_by_ds[ds])
-        x2, y2 = ecdf(ours_vals_by_ds[ds])
+    # jitter scatter (a bit more "rich" visually)
+    rng = np.random.default_rng(0)
+    for i, vals in enumerate(data, start=1):
+        # small horizontal jitter
+        x = rng.normal(loc=i, scale=0.06, size=len(vals))
+        ax.scatter(x, vals, s=8, alpha=0.18, linewidths=0)
 
-        ax.step(x1, y1, where="post", label="Single-step")
-        ax.step(x2, y2, where="post", label="Ours (ACS+CTS)")
+    # mean markers
+    means = [float(np.mean(v)) for v in data]
+    ax.scatter([1, 2], means, s=60, marker="D", zorder=3, label="Mean")
 
-        ax.set_title(dataset_short_name(ds))
-        ax.set_xlim(0.0, 1.0)
-        ax.set_ylim(0.0, 1.0)
-        ax.grid(True, linewidth=0.5, alpha=0.4)
+    # n labels above each box
+    for i, vals in enumerate(data, start=1):
+        ax.text(i, 1.03, f"n={len(vals)}", ha="center", va="bottom", fontsize=10)
 
-        # show legend only in first subplot to reduce clutter
-        if i == 0:
-            ax.legend(frameon=True)
+    ax.set_ylim(0.0, 1.08)
+    ax.set_ylabel("Answer Consistency (within last K steps)")
+    ax.grid(True, axis="y", linewidth=0.6, alpha=0.35)
 
-    # turn off unused axes
-    for j in range(len(plot_datasets), len(axes)):
-        axes[j].axis("off")
+    # a cleaner legend
+    ax.legend(frameon=True, loc="lower right")
 
-    fig.text(0.5, 0.02, "Answer Consistency (within last K steps)", ha="center")
-    fig.text(0.02, 0.5, "ECDF: P(consistency ≤ x)", va="center", rotation="vertical")
-
-    plt.tight_layout(rect=[0.04, 0.05, 1.0, 1.0])
-    out_path = "consistency_ecdf_ds_llama8b.png"
+    plt.tight_layout()
+    out_path = "consistency_boxplot_all_ds.png"
     plt.savefig(out_path, dpi=300)
     plt.close()
-
     print(f"\nSaved figure: {out_path}")
 
 
