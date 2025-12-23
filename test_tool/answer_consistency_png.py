@@ -4,7 +4,7 @@ import re
 from collections import defaultdict
 from statistics import mean
 
-from utils.grader import math_equal
+from ..utils.grader import math_equal
 
 BASE_DIR = "/home/lijiakun25/math-inference/llm_output"
 MIN_STEPS = 3
