@@ -11,7 +11,7 @@ import sys
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, PROJECT_ROOT)
 
-from ..utils.grader import math_equal
+from utils.grader import math_equal
 
 BASE_DIR = "/home/lijiakun25/math-inference/llm_output"
 MIN_STEPS = 3
