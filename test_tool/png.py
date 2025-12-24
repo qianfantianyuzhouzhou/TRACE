@@ -1,15 +1,16 @@
 import matplotlib.pyplot as plt
 
 # -----------------------
-# Global style (ACL-friendly)
+# Global style (paper/ACL-friendly)
 # -----------------------
 plt.rcParams.update({
     "font.size": 14,
-    "axes.labelsize": 15,
-    "axes.titlesize": 15,
+    "axes.labelsize": 16,
+    "axes.titlesize": 16,
     "legend.fontsize": 13,
     "xtick.labelsize": 13,
     "ytick.labelsize": 13,
+    "lines.markersize": 6,
 })
 
 # -----------------------
@@ -27,11 +28,12 @@ wrong_counts = {
     27: 2, 28: 2, 30: 1
 }
 
-final_acc = 0.5431          # no early exit
-single_step_acc = 0.4395    # overall single-step early-exit
+# Reference accuracies
+no_early_exit_acc = 0.5431       # full reasoning (no early exit)
+single_step_overall_acc = 0.4395 # overall accuracy under single-step early-exit
 
 # -----------------------
-# Cumulative accuracy
+# Compute cumulative accuracy by trigger step
 # -----------------------
 steps = sorted(set(correct_counts.keys()) | set(wrong_counts.keys()))
 cum_correct, cum_total = 0, 0
@@ -46,43 +48,64 @@ for s in steps:
         x_vals.append(s)
         acc_vals.append(cum_correct / cum_total)
 
-# Truncate view
+# -----------------------
+# Truncate view (avoid long tail like 78/90)
+# -----------------------
 MAX_STEP_TO_PLOT = 30
 x_plot, y_plot = zip(*[(x, y) for x, y in zip(x_vals, acc_vals) if x <= MAX_STEP_TO_PLOT])
 
 # -----------------------
 # Plot
 # -----------------------
-plt.figure(figsize=(8.5, 5.1))
+fig, ax = plt.subplots(figsize=(8.8, 5.4))
 
-plt.plot(
+ax.plot(
     x_plot, y_plot,
     marker='o',
-    linewidth=2.2,
+    linewidth=2.4,
     label='Cumulative accuracy (single-step early exit)'
 )
 
-plt.axhline(
-    final_acc,
+# Horizontal references
+ax.axhline(
+    no_early_exit_acc,
     linestyle='--',
-    linewidth=2,
-    label=f'No early exit (full reasoning)'
+    linewidth=2.2,
+    label=f'No early exit (full reasoning): {no_early_exit_acc:.3f}'
 )
-
-plt.axhline(
-    single_step_acc,
+ax.axhline(
+    single_step_overall_acc,
     linestyle=':',
-    linewidth=2,
-    label=f'Single-step early-exit (overall accuracy)'
+    linewidth=2.2,
+    label=f'Single-step early-exit (overall): {single_step_overall_acc:.3f}'
 )
 
-plt.xlabel('Early-exit trigger step')
-plt.ylabel('Accuracy')
+# Labels
+ax.set_xlabel('Early-exit trigger step')
+ax.set_ylabel('Accuracy')
 
-plt.ylim(max(0.0, min(y_plot) - 0.01), 0.55)
-plt.grid(True, linestyle=':')
-plt.legend(frameon=False)
+# Y-limits (avoid "empty" look + keep your 0.55 ceiling)
+ymin = min(y_plot)
+ax.set_ylim(max(0.0, ymin - 0.05), 0.55)
 
-plt.tight_layout()
-plt.savefig("early_exit_single_step_conf_cumacc_step_trunc.png", dpi=300, bbox_inches='tight')
-plt.close()
+# X-limits with small padding
+ax.set_xlim(min(x_plot) - 0.5, max(x_plot) + 0.5)
+
+# Grid
+ax.grid(True, linestyle=':', linewidth=1.0, alpha=0.8)
+
+# Legend with white box (as you asked)
+ax.legend(
+    frameon=True,
+    facecolor='white',
+    edgecolor='black',   # 如果你不想要边框，可改成 'none'
+    framealpha=0.95,
+    fancybox=False
+)
+
+fig.tight_layout()
+out = "early_exit_single_step_conf_cumacc_step_trunc.png"
+fig.savefig(out, dpi=300, bbox_inches='tight')
+plt.close(fig)
+
+print(f"Saved: {out}")
