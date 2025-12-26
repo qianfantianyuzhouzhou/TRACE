@@ -11,6 +11,11 @@ from utils.grader import math_equal  # 这次不用也没关系
 
 
 def parse_is_true(entry):
+    """
+    兼容两种字段：
+      - entry["is_equal"] == True
+      - entry["llm_judge_equal"][0] == "true"
+    """
     if "is_equal" in entry and "llm_judge_equal" in entry:
         if entry.get("is_equal") is True:
             return True
@@ -60,6 +65,11 @@ def iter_split_steps_files(base_dir):
 
 
 def normalize_to_groups(obj):
+    """
+    兼容两种形式：
+      1) obj 是 [ {step1}, {step2}, ... ]               -> 单组
+      2) obj 是 [ [ {..}, {..} ], [ {..}, ... ], ... ] -> 多组
+    """
     if isinstance(obj, list):
         if len(obj) > 0 and isinstance(obj[0], list):
             return obj
@@ -79,11 +89,34 @@ def safe_mean_step(step_hist):
     return sum(step * cnt for step, cnt in step_hist.items()) / total
 
 
+def new_step_bucket():
+    """
+    按 first high-conf step 分桶的统计：
+      - first_correct / first_wrong: first high-conf 那一步本身是否正确
+      - final_correct / final_wrong: 模型最终（group[-1]）是否正确
+      - 2x2: first 与 final 的交叉
+    """
+    return {
+        "n": 0,
+        "first_correct": 0,
+        "first_wrong": 0,
+        "final_correct": 0,
+        "final_wrong": 0,
+        "firstC_finalC": 0,
+        "firstC_finalW": 0,
+        "firstW_finalC": 0,
+        "firstW_finalW": 0,
+        "conf_sum": 0.0,
+    }
+
+
 def process_group_first_high_conf(group, agg):
     """
-    额外统计：
+    统计：
       - final_ok / final_total：模型本身最终是否做对（看 group[-1]）
       - final_ok_in_high / high_total：在“出现 first high-conf”的题里，最终是否做对
+      - correct/wrong step_hist：first high-conf 那一步本身的正确/错误 + step分布
+      - by_step[step]：在该 step 发生 first high-conf 的样本里，final 是否做对（以及2x2）
     """
     if not group:
         return
@@ -126,13 +159,37 @@ def process_group_first_high_conf(group, agg):
     if final_is_true:
         agg["final_ok_in_high"] += 1
 
-    # 你原先的：按 first_entry 的 parse_is_true 分 correct/wrong
-    is_true = parse_is_true(first_entry)
-    cat = "correct" if is_true else "wrong"
+    # first high-conf 那一步本身的正确/错误（你原先的）
+    first_is_true = parse_is_true(first_entry)
+    cat = "correct" if first_is_true else "wrong"
 
     agg[cat]["count"] += 1
     agg[cat]["step_hist"][first_idx] += 1
     agg[cat]["conf_sum"] += float(first_conf)
+
+    # ✅ 新增：按 step 分桶，统计 final 是否正确 + 2x2
+    b = agg["by_step"][first_idx]
+    b["n"] += 1
+    b["conf_sum"] += float(first_conf)
+
+    if first_is_true:
+        b["first_correct"] += 1
+    else:
+        b["first_wrong"] += 1
+
+    if final_is_true:
+        b["final_correct"] += 1
+    else:
+        b["final_wrong"] += 1
+
+    if first_is_true and final_is_true:
+        b["firstC_finalC"] += 1
+    elif first_is_true and (not final_is_true):
+        b["firstC_finalW"] += 1
+    elif (not first_is_true) and final_is_true:
+        b["firstW_finalC"] += 1
+    else:
+        b["firstW_finalW"] += 1
 
 
 def process_file_streaming(fpath):
@@ -140,16 +197,19 @@ def process_file_streaming(fpath):
         "kept_questions": 0,
         "skipped_short": 0,
 
-        # 新增：最终正确率（模型本身能否做对）
+        # 最终正确率（模型本身能否做对）
         "final_total": 0,
         "final_ok": 0,
 
-        # 新增：出现 first-high-conf 的题里，最终正确率
+        # 出现 first-high-conf 的题里，最终正确率
         "high_total": 0,
         "final_ok_in_high": 0,
 
         "correct": {"count": 0, "step_hist": defaultdict(int), "conf_sum": 0.0},
         "wrong":   {"count": 0, "step_hist": defaultdict(int), "conf_sum": 0.0},
+
+        # 新增：按 first high-conf step 分桶
+        "by_step": defaultdict(new_step_bucket),
     }
 
     with open(fpath, "r", encoding="utf-8") as f:
@@ -178,6 +238,19 @@ def merge_stats(dst, src):
         for step, cnt in src[cat]["step_hist"].items():
             dst[cat]["step_hist"][step] += cnt
 
+    # merge by_step
+    for step, sb in src.get("by_step", {}).items():
+        db = dst["by_step"][step]
+        for k in (
+            "n",
+            "first_correct", "first_wrong",
+            "final_correct", "final_wrong",
+            "firstC_finalC", "firstC_finalW",
+            "firstW_finalC", "firstW_finalW",
+        ):
+            db[k] += sb.get(k, 0)
+        db["conf_sum"] += sb.get("conf_sum", 0.0)
+
 
 def format_stats_line(stats):
     kept = stats["kept_questions"]
@@ -205,10 +278,10 @@ def format_stats_line(stats):
     mean_step_correct = safe_mean_step(stats["correct"]["step_hist"])
     mean_step_wrong = safe_mean_step(stats["wrong"]["step_hist"])
 
-    # 新增：模型本身最终正确率（看 group[-1]）
+    # 模型本身最终正确率
     final_acc_all = safe_mean(stats["final_ok"], stats["final_total"])
 
-    # 新增：high-conf 子集的最终正确率（可选但很有用）
+    # high-conf 子集的最终正确率
     final_acc_in_high = safe_mean(stats["final_ok_in_high"], stats["high_total"])
 
     return (
@@ -221,6 +294,44 @@ def format_stats_line(stats):
     )
 
 
+def print_step_distribution_first(overall):
+    print("\nStep distribution (first high-conf step) [overall]:")
+    for cat in ("correct", "wrong"):
+        hist = overall[cat]["step_hist"]
+        top = sorted(hist.items(), key=lambda x: x[0])[:200]  # 你想截断多少随你
+        print(f"{cat}: " + ", ".join([f"{k}:{v}" for k, v in top]))
+
+
+def print_per_step_bucket(overall, max_steps=200):
+    """
+    按 first high-conf step 分桶输出：
+      - 该 step 的样本数 n
+      - first_step_acc
+      - final_acc（你要的：这一步早停样本里最终是否做对）
+      - 2x2
+    """
+    print("\nPer-step early-stop bucket stats (by first high-conf step):")
+    steps = sorted(overall["by_step"].keys())
+    for step in steps[:max_steps]:
+        b = overall["by_step"][step]
+        n = b["n"]
+        if n <= 0:
+            continue
+
+        first_acc = b["first_correct"] / n
+        final_acc = b["final_correct"] / n
+        mean_conf = b["conf_sum"] / n
+
+        print(
+            f"step={step:>3d} n={n:>4d} | "
+            f"first_acc={first_acc:.4f} (C/W={b['first_correct']}/{b['first_wrong']}) | "
+            f"final_acc={final_acc:.4f} (C/W={b['final_correct']}/{b['final_wrong']}) | "
+            f"2x2: CC={b['firstC_finalC']} CW={b['firstC_finalW']} "
+            f"WC={b['firstW_finalC']} WW={b['firstW_finalW']} | "
+            f"mean_conf={mean_conf:.4f}"
+        )
+
+
 def main():
     overall = {
         "kept_questions": 0,
@@ -231,6 +342,7 @@ def main():
         "final_ok_in_high": 0,
         "correct": {"count": 0, "step_hist": defaultdict(int), "conf_sum": 0.0},
         "wrong":   {"count": 0, "step_hist": defaultdict(int), "conf_sum": 0.0},
+        "by_step": defaultdict(new_step_bucket),
     }
 
     file_idx = 0
@@ -248,11 +360,8 @@ def main():
     print("\n=== Overall: first high-conf (>=0.75) stats (excluding short questions) ===")
     print(format_stats_line(overall))
 
-    print("\nStep distribution (first high-conf step) [overall]:")
-    for cat in ("correct", "wrong"):
-        hist = overall[cat]["step_hist"]
-        top = sorted(hist.items(), key=lambda x: x[0])[:30]
-        print(f"{cat}: " + ", ".join([f"{k}:{v}" for k, v in top]))
+    print_step_distribution_first(overall)
+    print_per_step_bucket(overall, max_steps=300)
 
 
 if __name__ == "__main__":
