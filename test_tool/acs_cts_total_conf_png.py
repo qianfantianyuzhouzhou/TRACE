@@ -257,7 +257,7 @@ def main():
                 else:
                     change = True
 
-        plot_kde(all_correct, incorrect_conf1, out_path, title=title, bw=args.bw)
+        plot_confidence_kde(all_correct, incorrect_conf1, out_path)
 
         print(f"k={k}, alpha={ALPHA_TO_PLOT}: correct={len(all_correct)}, incorrect={len(all_incorrect)}")
 
