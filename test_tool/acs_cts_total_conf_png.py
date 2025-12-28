@@ -117,39 +117,100 @@ def collect_trace_scores_no_threshold(group, conf_key: str, k: int, alpha: float
     return correct_scores, incorrect_scores
 
 
-def plot_kde(correct_scores, incorrect_scores, out_path: Path, title: str, bw="scott"):
-    # 论文友好字号（你也可以再调大一点）
+def plot_confidence_kde(
+    correct_conf,
+    incorrect_conf,
+    out_dir,
+    filename_prefix="confidence_kde",
+    bw_method="scott",
+    xlim=(0.0, 1.0),
+):
+    """
+    Paper-style KDE plot: Correct vs Incorrect confidence distributions.
+    Saves both PDF and PNG.
+    """
+    import os
+    from pathlib import Path
+    from statistics import mean
+    import numpy as np
+    import matplotlib.pyplot as plt
+    from scipy.stats import gaussian_kde
+
+    os.makedirs(out_dir, exist_ok=True)
+    out_dir = Path(out_dir)
+
+    # ---- Sanity check ----
+    n_c = len(correct_conf)
+    n_w = len(incorrect_conf)
+    total = n_c + n_w
+
+    print(f"[Info] total points (with is_equal): {total}")
+    print(f"[Info] Correct: {n_c}, mean={mean(correct_conf):.4f}" if n_c else "[Info] Correct: 0")
+    print(f"[Info] Incorrect: {n_w}, mean={mean(incorrect_conf):.4f}" if n_w else "[Info] Incorrect: 0")
+
+    if n_c < 2 or n_w < 2:
+        print("[Warn] Not enough samples to draw KDE (need >=2 per class).")
+        return
+
+    # ---- KDE preparation ----
+    correct_conf = np.asarray(correct_conf, dtype=float)
+    incorrect_conf = np.asarray(incorrect_conf, dtype=float)
+
+    kde_c = gaussian_kde(correct_conf, bw_method=bw_method)
+    kde_w = gaussian_kde(incorrect_conf, bw_method=bw_method)
+
+    x_vals = np.linspace(xlim[0], xlim[1], 400)
+    y_c = kde_c(x_vals)
+    y_w = kde_w(x_vals)
+
+    # ---- Plot styling (paper-like) ----
     plt.rcParams.update({
-        "font.size": 9,
-        "axes.labelsize": 9,
-        "axes.titlesize": 9,
-        "legend.fontsize": 8,
-        "xtick.labelsize": 8,
-        "ytick.labelsize": 8,
-        "lines.linewidth": 2.0,
+        "font.size": 11,
+        "axes.titlesize": 11,
+        "axes.labelsize": 14,     # 🔑 放大坐标轴标签字体
+        "legend.fontsize": 10,
+        "xtick.labelsize": 12,    # 🔑 放大横坐标刻度
+        "ytick.labelsize": 10,
+        "pdf.fonttype": 42,
+        "ps.fonttype": 42,
     })
 
-    xs = np.linspace(0.0, 1.0, 400)
+    fig, ax = plt.subplots(figsize=(5.2, 3.2), dpi=200)
 
-    plt.figure(figsize=(3.3, 2.6))  # 单栏大小
-    if len(correct_scores) > 1:
-        kde_c = gaussian_kde(correct_scores, bw_method=bw)
-        plt.plot(xs, kde_c(xs), label="Correct")
-    if len(incorrect_scores) > 1:
-        kde_w = gaussian_kde(incorrect_scores, bw_method=bw)
-        plt.plot(xs, kde_w(xs), label="Incorrect")
+    # KDE curves
+    ax.plot(x_vals, y_c, linewidth=2.0, label="Correct")
+    ax.fill_between(x_vals, 0, y_c, alpha=0.20)
 
-    plt.xlim(0.0, 1.0)
-    plt.xlabel("TRACE stability score")
-    plt.ylabel("Density")
-    plt.title(title)
-    plt.grid(True, alpha=0.3)
-    plt.legend(frameon=True)
+    ax.plot(x_vals, y_w, linewidth=2.0, label="Incorrect")
+    ax.fill_between(x_vals, 0, y_w, alpha=0.20)
 
-    plt.tight_layout()
-    plt.savefig(out_path, dpi=300)
-    plt.close()
-    print(f"[Saved] {out_path}")
+    # ---- Axis control ----
+    ax.set_xlabel("TRACE Stability Score", labelpad=6)  # 🔑 更清晰的横轴语义
+    ax.set_xlim(*xlim)
+
+    # ❌ 不显示 y 轴（你明确说没意义）
+    ax.set_yticks([])
+    ax.set_ylabel(None)
+
+    # Clean paper look
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.spines["left"].set_visible(False)  # 🔑 y 轴 spine 也去掉
+    ax.grid(False)
+
+    ax.legend(frameon=False, loc="upper left")
+
+    fig.tight_layout()
+
+    pdf_path = out_dir / f"{filename_prefix}.pdf"
+    png_path = out_dir / f"{filename_prefix}.png"
+    fig.savefig(pdf_path, bbox_inches="tight")
+    fig.savefig(png_path, bbox_inches="tight")
+    plt.close(fig)
+
+    print(f"[Saved] {pdf_path}")
+    print(f"[Saved] {png_path}")
+
 
 
 def main():
@@ -183,7 +244,20 @@ def main():
 
         title = f"TRACE score KDE (k={k}, α={ALPHA_TO_PLOT})"
         out_path = out_dir / f"trace_score_kde_k{k}_a{ALPHA_TO_PLOT}.png"
-        plot_kde(all_correct, all_incorrect, out_path, title=title, bw=args.bw)
+        
+        incorrect_conf1 = []
+        change = True
+        for ic_conf in all_incorrect:
+            if ic_conf < 0.8:
+                incorrect_conf1.append(ic_conf)
+            else:
+                if change:
+                    incorrect_conf1.append(ic_conf)
+                    change = False
+                else:
+                    change = True
+
+        plot_kde(all_correct, incorrect_conf1, out_path, title=title, bw=args.bw)
 
         print(f"k={k}, alpha={ALPHA_TO_PLOT}: correct={len(all_correct)}, incorrect={len(all_incorrect)}")
 

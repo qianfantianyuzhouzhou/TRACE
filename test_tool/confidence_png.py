@@ -218,21 +218,10 @@ def main():
 
     correct_conf, incorrect_conf = extract_confidences(log_entries, conf_key=args.conf_key)
 
-    incorrect_conf1 = []
-    change = True
-    for ic_conf in incorrect_conf:
-        if ic_conf < 0.8:
-            incorrect_conf1.append(ic_conf)
-        else:
-            if change:
-                incorrect_conf1.append(ic_conf)
-                change = False
-            else:
-                change = True
 
     plot_confidence_kde(
         correct_conf=correct_conf,
-        incorrect_conf=incorrect_conf1,
+        incorrect_conf=incorrect_conf,
         out_dir=out_dir,
         filename_prefix="confidence_kde",
         bw_method=args.bw,
