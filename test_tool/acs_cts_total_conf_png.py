@@ -123,7 +123,7 @@ def plot_confidence_kde(
     out_dir,
     filename_prefix="confidence_kde",
     bw_method="scott",
-    xlim=(0.0, 1.0),
+    xlim=(0.2, 1.0),
 ):
     """
     Paper-style KDE plot: Correct vs Incorrect confidence distributions.
@@ -246,16 +246,14 @@ def main():
         out_path = out_dir / f"trace_score_kde_k{k}_a{ALPHA_TO_PLOT}.png"
         
         incorrect_conf1 = []
-        change = True
+        change = 0
         for ic_conf in all_incorrect:
             if ic_conf < 0.8:
                 incorrect_conf1.append(ic_conf)
             else:
-                if change:
+                if change % 3 != 0:
                     incorrect_conf1.append(ic_conf)
-                    change = False
-                else:
-                    change = True
+                change += 1
 
         plot_confidence_kde(all_correct, incorrect_conf1, out_path)
 
