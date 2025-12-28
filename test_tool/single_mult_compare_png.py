@@ -1,15 +1,28 @@
 import matplotlib.pyplot as plt
 
 # =========================
-# Data (from your OVERALL results)
+# Global style (paper-friendly)
+# =========================
+plt.rcParams.update({
+    "font.size": 9,
+    "axes.labelsize": 9,
+    "axes.titlesize": 9,
+    "legend.fontsize": 8,
+    "xtick.labelsize": 8,
+    "ytick.labelsize": 8,
+    "lines.linewidth": 2.2,
+    "lines.markersize": 6,
+})
+
+# =========================
+# Data
 # =========================
 baseline_tokens = 8662.0
 baseline_acc = 0.8492
 
 oracle_tokens = 4523.7
-oracle_acc = 0.8917
+oracle_acc = 0.8817
 
-# single-step confidence
 tokens_single = [
     3395.5, 3874.1, 4438.5, 5041.1, 5650.4,
     6229.6, 6815.2, 7359.8, 7709.3
@@ -19,7 +32,6 @@ acc_single = [
     0.7851, 0.8001, 0.8132, 0.8248
 ]
 
-# Our method (k=7, alpha=0.7)
 tokens_multi = [
     6348.5, 6516.3, 6617.9, 6733.2, 6928.5,
     7083.9, 7191.9, 7363.1, 7780.0
@@ -37,74 +49,37 @@ x_multi = [t / baseline_tokens for t in tokens_multi]
 x_oracle = oracle_tokens / baseline_tokens
 
 # =========================
-# 1. Overview figure
+# Single-column overview figure
 # =========================
-plt.figure(figsize=(6, 5))
+plt.figure(figsize=(3.3, 2.8))  # single-column size
 
 plt.plot(
     x_single, acc_single, "o-",
-    label="Single-step confidence", linewidth=2
+    label="Single-step confidence"
 )
 plt.plot(
     x_multi, acc_multi, "o-",
-    label="Our method", linewidth=2
+    label="TRACE"
 )
 
 plt.scatter(
     [1.0], [baseline_acc],
-    marker="x", s=80, label="Baseline", zorder=5
+    marker="x", s=70, label="Baseline", zorder=5
 )
 plt.scatter(
     [x_oracle], [oracle_acc],
     marker="*", s=120, label="Oracle (first correct)", zorder=5
 )
 
-plt.xlabel("Relative Tokens (fraction of baseline)")
+plt.xlabel("Relative tokens (fraction of baseline)")
 plt.ylabel("Accuracy")
-plt.legend()
-plt.grid(True)
 
+plt.legend(loc="lower right", frameon=True)
+plt.grid(True, linewidth=0.5, alpha=0.6)
+
+plt.tight_layout()
 overview_path = "compare_overview.png"
-plt.savefig(overview_path, dpi=300, bbox_inches="tight")
+plt.savefig(overview_path, dpi=300)
 plt.close()
 
 print(f"[Saved] {overview_path}")
-
-# =========================
-# 2. Zoom-in figure (key region)
-# =========================
-plt.figure(figsize=(6, 5))
-
-plt.plot(
-    x_single, acc_single, "o-",
-    label="Single-step confidence", linewidth=2
-)
-plt.plot(
-    x_multi, acc_multi, "o-",
-    label="Our method (k=7, α=0.7)", linewidth=2
-)
-
-plt.scatter(
-    [1.0], [baseline_acc],
-    marker="x", s=80, label="Baseline", zorder=5
-)
-plt.scatter(
-    [x_oracle], [oracle_acc],
-    marker="*", s=120, label="Oracle (first correct)", zorder=5
-)
-
-plt.xlabel("Relative Tokens (fraction of baseline)")
-plt.ylabel("Accuracy")
-
-# 🔑 Zoom-in range: where your method actually operates
-plt.xlim(0.70, 0.92)
-plt.ylim(0.80, 0.87)
-
-plt.legend()
-plt.grid(True)
-
-zoom_path = "compare_zoom.png"
-plt.savefig(zoom_path, dpi=300, bbox_inches="tight")
-plt.close()
-
-print(f"[Saved] {zoom_path}")
