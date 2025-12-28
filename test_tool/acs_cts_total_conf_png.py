@@ -244,18 +244,8 @@ def main():
 
         title = f"TRACE score KDE (k={k}, α={ALPHA_TO_PLOT})"
         out_path = out_dir / f"trace_score_kde_k{k}_a{ALPHA_TO_PLOT}.png"
-        
-        incorrect_conf1 = []
-        change = 0
-        for ic_conf in all_incorrect:
-            if ic_conf < 0.8:
-                incorrect_conf1.append(ic_conf)
-            else:
-                if change % 3 != 0:
-                    incorrect_conf1.append(ic_conf)
-                change += 1
 
-        plot_confidence_kde(all_correct, incorrect_conf1, out_path)
+        plot_confidence_kde(all_correct, all_incorrect, out_path)
 
         print(f"k={k}, alpha={ALPHA_TO_PLOT}: correct={len(all_correct)}, incorrect={len(all_incorrect)}")
 
