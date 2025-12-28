@@ -1,16 +1,16 @@
-import os
+import argparse
 import json
-from transformers import AutoTokenizer
+from pathlib import Path
+from collections import defaultdict
 
-# ======================
-# Config
-# ======================
-BASE_DIR = "/home/lijiakun25/math-inference/llm_output"
-TOKENIZER_PATH = "/home/lijiakun25/models/Qwen3-4b"
-CONF_KEY = "my_confidence"
-MIN_STEPS = 3
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.stats import gaussian_kde
 
-# multi-step policy grid
+
+# =========================
+# Hyperparameter grids
+# =========================
 K_LIST = [4, 5, 6, 7, 8]
 ALPHA_LIST = [0.3, 0.5, 0.7]
 THRESHOLD_LIST = [
@@ -18,112 +18,109 @@ THRESHOLD_LIST = [
     for i in range(int((0.9 - 0.7) / 0.025) + 1)
 ]
 
-# ======================
-# Load tokenizer (ONCE)
-# ======================
-tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_PATH, use_fast=True)
 
-# ======================
-# Utils
-# ======================
-def parse_is_true(entry):
+# =========================
+# Correctness parsing
+# =========================
+def parse_is_true(entry: dict) -> bool:
+    """
+    Determine correctness from a step entry.
+    - If entry["is_equal"] == True -> True
+    - Else if entry["llm_judge_equal"][0] == "true" -> True
+    - Otherwise False
+    """
     if not isinstance(entry, dict):
         return False
-    if "is_equal" in entry and "llm_judge_equal" in entry:
-        if entry.get("is_equal") is True:
-            return True
-        llm = entry.get("llm_judge_equal")
-        if isinstance(llm, list) and len(llm) > 0:
-            return str(llm[0]).strip().lower() == "true"
+
+    if entry.get("is_equal") is True:
+        return True
+
+    llm = entry.get("llm_judge_equal")
+    if isinstance(llm, list) and len(llm) > 0:
+        return str(llm[0]).strip().lower() == "true"
+
     return False
 
 
-def get_conf(entry):
+# =========================
+# Answer / confidence accessors
+# =========================
+def get_answer(entry: dict):
+    """
+    Extract induced answer at a step.
+    You may need to adapt this to your actual log schema.
+
+    Common candidates:
+      - entry["prestep_answer"] (string like "\\frac{8}{21}")
+      - entry["answer"]
+      - entry["final_answer"]
+    """
     if not isinstance(entry, dict):
         return None
-    v = entry.get(CONF_KEY)
-    if v is None:
+
+    for key in ["prestep_answer", "answer", "final_answer", "pred_answer"]:
+        v = entry.get(key, None)
+        if v is None:
+            continue
+        # some logs store as list
+        if isinstance(v, list) and len(v) > 0:
+            v = v[0]
+        if isinstance(v, str):
+            v = v.strip()
+            return v if v else None
+        return str(v)
+
+    return None
+
+
+def get_conf(entry: dict, conf_key: str):
+    """
+    Extract confidence for the induced answer at a step.
+    """
+    if not isinstance(entry, dict):
         return None
-    if isinstance(v, list) and len(v) > 0:
-        v = v[0]
-    if isinstance(v, bool):
+    c = entry.get(conf_key, None)
+    if c is None:
         return None
+    if isinstance(c, list) and len(c) > 0:
+        c = c[0]
     try:
-        return float(v)
+        return float(c)
     except Exception:
         return None
 
 
-def get_step_text(entry):
-    # 按你数据结构来的：actions_from_root 是 list，取最后一步文本
-    steps = entry.get("actions_from_root", [])
-    if not steps:
-        return ""
-    return steps[-1]
-
-
-def get_answer(entry):
-    # multi-step 需要答案字段
-    # 如果你的字段名不是 "answer"，改这里即可
-    return entry.get("answer", None)
-
-
-def count_tokens(text):
-    if not text:
-        return 0
-    return len(tokenizer.encode(text, add_special_tokens=False))
-
-
-def normalize_to_groups(obj):
-    if isinstance(obj, list):
-        if len(obj) > 0 and isinstance(obj[0], list):
-            return obj
-        if len(obj) == 0 or isinstance(obj[0], dict):
-            return [obj]
-    return []
-
-
-# ======================
-# File iterator
-# ======================
-def iter_split_steps_files(base_dir):
-    for ds_name in os.listdir(base_dir):
-        if "verify" in ds_name or "gpqa" in ds_name:
-            continue
-        ds_path = os.path.join(base_dir, ds_name)
-        if not os.path.isdir(ds_path):
-            continue
-
-        for model_name in os.listdir(ds_path):
-            if "nothinking" in model_name or "Qwen3-4b" not in model_name:
-                continue
-
-            model_path = os.path.join(ds_path, model_name)
-            fpath = os.path.join(model_path, "split_steps.jsonl")
-            if os.path.isfile(fpath):
-                yield ds_name, model_name, fpath
-
-
-# ======================
-# Multi-step early stop (first-trigger)
-# ======================
-def find_multistep_early_stop(group):
+# =========================
+# Multi-step aggregation: collect MANY step-level scores (not first-stop)
+# =========================
+def collect_multistep_scores_for_group(group, conf_key: str):
     """
-    返回：dict[(k, alpha, th)] = stop_idx or None
-    stop_idx 是第一次触发 early-stop 的 step index
+    Traverse a single reasoning trace (group: list[dict]).
+    For each step t and each (k, alpha), compute best stability score S(a*) in the window.
+    For each threshold th, if S(a*) >= th, record one sample score.
+
+    Returns:
+      scores_by_param[(k, alpha, th)] = {
+        "correct": [scores...],
+        "incorrect": [scores...]
+      }
+
+    Note:
+      - One group can contribute multiple scores per param (across steps).
+      - Coverage for a param = len(correct)+len(incorrect).
     """
     T = len(group)
-    results = {
-        (k, alpha, th): None
+    answers = [get_answer(e) for e in group]
+    confs = [(get_conf(e, conf_key) or 0.0) for e in group]
+    is_true = [parse_is_true(e) for e in group]
+
+    scores_by_param = {
+        (k, alpha, th): {"correct": [], "incorrect": []}
         for k in K_LIST
         for alpha in ALPHA_LIST
         for th in THRESHOLD_LIST
     }
 
-    answers = [get_answer(e) for e in group]
-    confs = [(get_conf(e) or 0.0) for e in group]
-
-    # 顺序扫描 t，保证 first-trigger
     for t in range(T):
         for k in K_LIST:
             if t + 1 < k:
@@ -132,6 +129,7 @@ def find_multistep_early_stop(group):
             window_ans = answers[t - k + 1 : t + 1]
             window_conf = confs[t - k + 1 : t + 1]
 
+            # stats[ans] = {"cnt": int, "conf_sum": float}
             stats = {}
             for ans, conf in zip(window_ans, window_conf):
                 if ans is None:
@@ -144,175 +142,233 @@ def find_multistep_early_stop(group):
             if not stats:
                 continue
 
-            # 对每个答案算 score，触发对应 policies
-            for ans, st in stats.items():
-                freq = st["cnt"] / k
-                avg_conf = st["conf_sum"] / st["cnt"]
+            # For each alpha: compute best score among candidate answers
+            # score = alpha * freq + (1-alpha) * avg_conf
+            # where freq = count/k, avg_conf = conf_sum/count
+            best_score_by_alpha = {}
+            for alpha in ALPHA_LIST:
+                best_score = None
+                for ans, st in stats.items():
+                    freq = st["cnt"] / k
+                    avg_conf = st["conf_sum"] / st["cnt"]
+                    s = alpha * freq + (1.0 - alpha) * avg_conf
+                    if best_score is None or s > best_score:
+                        best_score = s
+                best_score_by_alpha[alpha] = best_score
 
-                for alpha in ALPHA_LIST:
-                    score = alpha * freq + (1.0 - alpha) * avg_conf
+            # label of THIS step (step-level correctness)
+            label_correct = is_true[t]
 
-                    # threshold 越高越难触发；这里小列表直接扫即可
-                    for th in THRESHOLD_LIST:
+            # record for each (k, alpha, th) if best_score>=th
+            for alpha in ALPHA_LIST:
+                s_star = best_score_by_alpha[alpha]
+                if s_star is None:
+                    continue
+                for th in THRESHOLD_LIST:
+                    if s_star >= th:
                         key = (k, alpha, th)
-                        if results[key] is None and score >= th:
-                            results[key] = t
+                        if label_correct:
+                            scores_by_param[key]["correct"].append(s_star)
+                        else:
+                            scores_by_param[key]["incorrect"].append(s_star)
 
-    return results
-
-
-# ======================
-# Stats helpers
-# ======================
-def init_stats():
-    return {
-        "total": 0,
-        "acc_sum": 0,
-        "token_sum": 0,
-        "triggered": 0,
-    }
+    return scores_by_param
 
 
-def format_stats(stats):
-    if stats["total"] == 0:
-        return "acc=NA | avg_tokens=NA"
-    return (
-        f"acc={stats['acc_sum']/stats['total']:.4f} | "
-        f"avg_tokens={stats['token_sum']/stats['total']:.1f}"
-    )
+def merge_scores_dict(dst, src):
+    """
+    Merge src scores_by_param into dst.
+    """
+    for key, v in src.items():
+        dst[key]["correct"].extend(v["correct"])
+        dst[key]["incorrect"].extend(v["incorrect"])
 
 
-# ======================
-# Core evaluation per group
-# ======================
-def eval_group(group):
-    if len(group) < MIN_STEPS:
-        return None
+def summarize_scores(scores_by_param):
+    """
+    For each param, compute:
+      - coverage: total count
+      - correct_mean
+      - incorrect_mean
+    Returns list of dict rows.
+    """
+    rows = []
+    for (k, alpha, th), v in scores_by_param.items():
+        c_list = v["correct"]
+        w_list = v["incorrect"]
+        cov = len(c_list) + len(w_list)
+        c_mean = float(np.mean(c_list)) if len(c_list) > 0 else float("nan")
+        w_mean = float(np.mean(w_list)) if len(w_list) > 0 else float("nan")
+        rows.append({
+            "k": k,
+            "alpha": alpha,
+            "th": th,
+            "coverage": cov,
+            "correct_mean": c_mean,
+            "incorrect_mean": w_mean,
+        })
+    return rows
 
-    # token prefix sum (ONCE per group)
-    prefix_tokens = []
-    total = 0
-    for entry in group:
-        total += count_tokens(get_step_text(entry))
-        prefix_tokens.append(total)
 
-    baseline_acc = int(parse_is_true(group[-1]))
-    baseline_tokens = prefix_tokens[-1]
+# =========================
+# Single-step confidence extraction (existing)
+# =========================
+def extract_single_step_confidences(log_entries, conf_key="my_confidence"):
+    correct_conf = []
+    incorrect_conf = []
 
-    stop_idx_map = find_multistep_early_stop(group)
+    for sample in log_entries:
+        if not isinstance(sample, list):
+            continue
+        for item in sample:
+            if not isinstance(item, dict):
+                continue
+            if "is_equal" not in item:
+                continue
 
-    return {
-        "group": group,
-        "prefix_tokens": prefix_tokens,
-        "baseline": (baseline_acc, baseline_tokens),
-        "stop_idx_map": stop_idx_map,
-    }
-
-
-# ======================
-# Process file
-# ======================
-def process_file(fpath):
-    baseline_stats = init_stats()
-    policy_stats = {key: init_stats() for key in [
-        (k, alpha, th) for k in K_LIST for alpha in ALPHA_LIST for th in THRESHOLD_LIST
-    ]}
-
-    with open(fpath, "r", encoding="utf-8") as f:
-        for ln in f:
+            c = item.get(conf_key, None)
+            if c is None:
+                continue
+            if isinstance(c, list) and len(c) > 0:
+                c = c[0]
             try:
-                obj = json.loads(ln)
+                c = float(c)
             except Exception:
                 continue
 
-            for group in normalize_to_groups(obj):
-                out = eval_group(group)
-                if out is None:
-                    continue
+            if parse_is_true(item):
+                correct_conf.append(c)
+            else:
+                incorrect_conf.append(c)
 
-                acc_b, tok_b = out["baseline"]
-
-                # baseline
-                baseline_stats["total"] += 1
-                baseline_stats["acc_sum"] += acc_b
-                baseline_stats["token_sum"] += tok_b
-
-                # each policy
-                for key, stop_idx in out["stop_idx_map"].items():
-                    s = policy_stats[key]
-                    s["total"] += 1
-
-                    if stop_idx is None:
-                        # fallback to full
-                        s["acc_sum"] += acc_b
-                        s["token_sum"] += tok_b
-                    else:
-                        s["triggered"] += 1
-                        s["acc_sum"] += int(parse_is_true(out["group"][stop_idx]))
-                        s["token_sum"] += out["prefix_tokens"][stop_idx]
-
-    return baseline_stats, policy_stats
+    return correct_conf, incorrect_conf
 
 
-# ======================
-# Main
-# ======================
+# =========================
+# Plot KDE
+# =========================
+def plot_confidence_kde(correct_conf, incorrect_conf, out_dir: Path, filename_prefix: str,
+                        bw_method="scott", xlim=(0.0, 1.0), title=None):
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    xs = np.linspace(xlim[0], xlim[1], 400)
+
+    plt.figure(figsize=(4.2, 3.0))
+    if len(correct_conf) > 1:
+        kde_c = gaussian_kde(correct_conf, bw_method=bw_method)
+        plt.plot(xs, kde_c(xs), label="Correct")
+    if len(incorrect_conf) > 1:
+        kde_w = gaussian_kde(incorrect_conf, bw_method=bw_method)
+        plt.plot(xs, kde_w(xs), label="Incorrect")
+
+    plt.xlim(xlim[0], xlim[1])
+    plt.xlabel("Score")
+    plt.ylabel("Density")
+    if title is not None:
+        plt.title(title)
+    plt.legend()
+    plt.grid(True, alpha=0.3)
+
+    path = out_dir / f"{filename_prefix}.png"
+    plt.tight_layout()
+    plt.savefig(path, dpi=300)
+    plt.close()
+    print(f"[Saved] {path}")
+
+
+# =========================
+# I/O
+# =========================
+def load_jsonl(path):
+    """
+    Each line is one sample: either a list[dict] or list[list[dict]].
+    We normalize to list[list[dict]].
+    """
+    data = []
+    with open(path, "r", encoding="utf-8") as f:
+        for i, line in enumerate(f, 1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+
+            if isinstance(obj, list):
+                if len(obj) > 0 and isinstance(obj[0], list):
+                    data.extend(obj)
+                else:
+                    data.append(obj)
+    return data
+
+
 def main():
-    overall_baseline = init_stats()
-    overall_policy = {key: init_stats() for key in [
-        (k, alpha, th) for k in K_LIST for alpha in ALPHA_LIST for th in THRESHOLD_LIST
-    ]}
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--data_name", type=str, default="olympiadbench_maths_en")
+    parser.add_argument("--model_name", type=str, default="Qwen3-8b")
+    parser.add_argument("--base_dir", type=str, default="/home/lijiakun25/math-inference/llm_output")
+    parser.add_argument("--conf_key", type=str, default="my_confidence")
+    parser.add_argument("--out_dir", type=str, default=None)
+    args = parser.parse_args()
 
-    file_idx = 0
-    for ds_name, model_name, fpath in iter_split_steps_files(BASE_DIR):
-        file_idx += 1
-        b_stats, p_stats = process_file(fpath)
+    jsonl_path = Path(args.base_dir) / args.data_name / args.model_name / "split_steps.jsonl"
+    if not jsonl_path.exists():
+        raise FileNotFoundError(f"split_steps.jsonl not found: {jsonl_path}")
 
-        print(f"\n[{file_idx:04d}] {ds_name} | {model_name}")
+    if args.out_dir is None:
+        out_dir = Path(args.base_dir) / args.data_name / args.model_name / "trace_stats"
+    else:
+        out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
 
-        if b_stats["total"] == 0:
-            print("  [SKIPPED] no valid groups (all < MIN_STEPS)")
+    log_entries = load_jsonl(jsonl_path)
+
+    # initialize global accumulator
+    aggregated = {
+        (k, alpha, th): {
+            "correct_scores": [],
+            "incorrect_scores": []
+        }
+        for k in K_LIST
+        for alpha in ALPHA_LIST
+        for th in THRESHOLD_LIST
+    }
+
+    # collect step-level scores
+    for group in log_entries:
+        if not isinstance(group, list):
             continue
+        group_scores = collect_multistep_scores_for_group(group, conf_key=args.conf_key)
+        for key, v in group_scores.items():
+            aggregated[key]["correct_scores"].extend(v["correct"])
+            aggregated[key]["incorrect_scores"].extend(v["incorrect"])
 
-        print("  baseline (no early stop):", format_stats(b_stats))
+    # summarize
+    summary = []
+    for (k, alpha, th), v in aggregated.items():
+        c_scores = v["correct_scores"]
+        w_scores = v["incorrect_scores"]
 
-        # 输出按 (k, alpha) 分组，threshold 递增
-        for k in K_LIST:
-            for alpha in ALPHA_LIST:
-                print(f"  policy k={k} alpha={alpha}:")
-                for th in THRESHOLD_LIST:
-                    key = (k, alpha, th)
-                    s = p_stats[key]
-                    coverage = s["triggered"] / s["total"] if s["total"] > 0 else 0.0
-                    print(
-                        f"    th={th:.3f} | {format_stats(s)} | coverage={coverage:.3f}"
-                    )
+        summary.append({
+            "k": k,
+            "alpha": alpha,
+            "threshold": th,
+            "coverage": len(c_scores) + len(w_scores),
+            "correct_count": len(c_scores),
+            "incorrect_count": len(w_scores),
+            "correct_mean_score": float(np.mean(c_scores)) if c_scores else None,
+            "incorrect_mean_score": float(np.mean(w_scores)) if w_scores else None,
+        })
 
-        # merge overall (CORRECT)
-        overall_baseline["total"] += b_stats["total"]
-        overall_baseline["acc_sum"] += b_stats["acc_sum"]
-        overall_baseline["token_sum"] += b_stats["token_sum"]
+    # sort for convenience: high coverage first
+    summary.sort(key=lambda x: (x["coverage"], x["correct_count"]), reverse=True)
 
-        for key, s in p_stats.items():
-            o = overall_policy[key]
-            o["total"] += s["total"]
-            o["acc_sum"] += s["acc_sum"]
-            o["token_sum"] += s["token_sum"]
-            o["triggered"] += s["triggered"]
+    out_path = out_dir / "trace_step_level_stats.json"
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(summary, f, indent=2, ensure_ascii=False)
 
-    print("\n=== OVERALL (all datasets & models) ===")
-    print("baseline (no early stop):", format_stats(overall_baseline))
-
-    for k in K_LIST:
-        for alpha in ALPHA_LIST:
-            print(f"overall policy k={k} alpha={alpha}:")
-            for th in THRESHOLD_LIST:
-                key = (k, alpha, th)
-                s = overall_policy[key]
-                coverage = s["triggered"] / s["total"] if s["total"] > 0 else 0.0
-                print(
-                    f"  th={th:.3f} | {format_stats(s)} | coverage={coverage:.3f}"
-                )
+    print(f"[Saved] {out_path}")
 
 
 if __name__ == "__main__":
