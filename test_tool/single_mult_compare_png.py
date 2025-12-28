@@ -63,15 +63,23 @@ plt.rcParams.update({
 
 plt.figure(figsize=(3.3, 2.8))
 
+# Single-step confidence: solid markers
 plt.plot(
-    x_single, acc_single, "o-",
+    x_single, acc_single,
+    marker="o",
+    linestyle="-",
     label="Single-step confidence",
-    alpha=0.7
+    markeredgewidth=1.5
 )
+
+# TRACE: hollow markers
 plt.plot(
-    x_multi, acc_multi, "o-",
+    x_multi, acc_multi,
+    marker="o",
+    linestyle="-",
     label="TRACE",
-    alpha=0.9
+    markerfacecolor="none",
+    markeredgewidth=2.0
 )
 
 plt.scatter(
