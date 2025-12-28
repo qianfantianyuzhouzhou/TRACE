@@ -4,41 +4,26 @@ from pathlib import Path
 from collections import defaultdict
 
 import numpy as np
-import matplotlib.pyplot as plt
-from scipy.stats import gaussian_kde
 
 
 # =========================
-# Hyperparameter grids
+# Hyperparameter grids (no threshold)
 # =========================
 K_LIST = [4, 5, 6, 7, 8]
 ALPHA_LIST = [0.3, 0.5, 0.7]
-THRESHOLD_LIST = [
-    round(0.7 + 0.025 * i, 3)
-    for i in range(int((0.9 - 0.7) / 0.025) + 1)
-]
 
 
 # =========================
 # Correctness parsing
 # =========================
 def parse_is_true(entry: dict) -> bool:
-    """
-    Determine correctness from a step entry.
-    - If entry["is_equal"] == True -> True
-    - Else if entry["llm_judge_equal"][0] == "true" -> True
-    - Otherwise False
-    """
     if not isinstance(entry, dict):
         return False
-
     if entry.get("is_equal") is True:
         return True
-
     llm = entry.get("llm_judge_equal")
     if isinstance(llm, list) and len(llm) > 0:
         return str(llm[0]).strip().lower() == "true"
-
     return False
 
 
@@ -47,36 +32,24 @@ def parse_is_true(entry: dict) -> bool:
 # =========================
 def get_answer(entry: dict):
     """
-    Extract induced answer at a step.
-    You may need to adapt this to your actual log schema.
-
-    Common candidates:
-      - entry["prestep_answer"] (string like "\\frac{8}{21}")
-      - entry["answer"]
-      - entry["final_answer"]
+    Adapt keys to your log schema if needed.
     """
     if not isinstance(entry, dict):
         return None
-
     for key in ["prestep_answer", "answer", "final_answer", "pred_answer"]:
         v = entry.get(key, None)
         if v is None:
             continue
-        # some logs store as list
         if isinstance(v, list) and len(v) > 0:
             v = v[0]
         if isinstance(v, str):
             v = v.strip()
             return v if v else None
         return str(v)
-
     return None
 
 
 def get_conf(entry: dict, conf_key: str):
-    """
-    Extract confidence for the induced answer at a step.
-    """
     if not isinstance(entry, dict):
         return None
     c = entry.get(conf_key, None)
@@ -91,23 +64,18 @@ def get_conf(entry: dict, conf_key: str):
 
 
 # =========================
-# Multi-step aggregation: collect MANY step-level scores (not first-stop)
+# Collect TRACE per-step scores WITHOUT thresholding
 # =========================
-def collect_multistep_scores_for_group(group, conf_key: str):
+def collect_trace_scores_no_threshold(group, conf_key: str):
     """
-    Traverse a single reasoning trace (group: list[dict]).
-    For each step t and each (k, alpha), compute best stability score S(a*) in the window.
-    For each threshold th, if S(a*) >= th, record one sample score.
+    For each step t, for each (k, alpha), compute:
+      - window stats over last k steps
+      - best score among candidate answers in window:
+          score = alpha * (count/k) + (1-alpha) * avg_conf
+    Then store that best score as S_t(k, alpha) for this step t.
 
     Returns:
-      scores_by_param[(k, alpha, th)] = {
-        "correct": [scores...],
-        "incorrect": [scores...]
-      }
-
-    Note:
-      - One group can contribute multiple scores per param (across steps).
-      - Coverage for a param = len(correct)+len(incorrect).
+      scores_by_param[(k, alpha)] = {"correct": [...], "incorrect": [...]}
     """
     T = len(group)
     answers = [get_answer(e) for e in group]
@@ -115,10 +83,9 @@ def collect_multistep_scores_for_group(group, conf_key: str):
     is_true = [parse_is_true(e) for e in group]
 
     scores_by_param = {
-        (k, alpha, th): {"correct": [], "incorrect": []}
+        (k, alpha): {"correct": [], "incorrect": []}
         for k in K_LIST
         for alpha in ALPHA_LIST
-        for th in THRESHOLD_LIST
     }
 
     for t in range(T):
@@ -142,10 +109,8 @@ def collect_multistep_scores_for_group(group, conf_key: str):
             if not stats:
                 continue
 
-            # For each alpha: compute best score among candidate answers
-            # score = alpha * freq + (1-alpha) * avg_conf
-            # where freq = count/k, avg_conf = conf_sum/count
-            best_score_by_alpha = {}
+            label_correct = is_true[t]
+
             for alpha in ALPHA_LIST:
                 best_score = None
                 for ans, st in stats.items():
@@ -154,139 +119,57 @@ def collect_multistep_scores_for_group(group, conf_key: str):
                     s = alpha * freq + (1.0 - alpha) * avg_conf
                     if best_score is None or s > best_score:
                         best_score = s
-                best_score_by_alpha[alpha] = best_score
 
-            # label of THIS step (step-level correctness)
-            label_correct = is_true[t]
-
-            # record for each (k, alpha, th) if best_score>=th
-            for alpha in ALPHA_LIST:
-                s_star = best_score_by_alpha[alpha]
-                if s_star is None:
+                if best_score is None:
                     continue
-                for th in THRESHOLD_LIST:
-                    if s_star >= th:
-                        key = (k, alpha, th)
-                        if label_correct:
-                            scores_by_param[key]["correct"].append(s_star)
-                        else:
-                            scores_by_param[key]["incorrect"].append(s_star)
+
+                key = (k, alpha)
+                if label_correct:
+                    scores_by_param[key]["correct"].append(best_score)
+                else:
+                    scores_by_param[key]["incorrect"].append(best_score)
 
     return scores_by_param
 
 
-def merge_scores_dict(dst, src):
-    """
-    Merge src scores_by_param into dst.
-    """
+def merge_scores(dst, src):
     for key, v in src.items():
         dst[key]["correct"].extend(v["correct"])
         dst[key]["incorrect"].extend(v["incorrect"])
 
 
-def summarize_scores(scores_by_param):
-    """
-    For each param, compute:
-      - coverage: total count
-      - correct_mean
-      - incorrect_mean
-    Returns list of dict rows.
-    """
+def summarize(scores_by_param):
     rows = []
-    for (k, alpha, th), v in scores_by_param.items():
-        c_list = v["correct"]
-        w_list = v["incorrect"]
-        cov = len(c_list) + len(w_list)
-        c_mean = float(np.mean(c_list)) if len(c_list) > 0 else float("nan")
-        w_mean = float(np.mean(w_list)) if len(w_list) > 0 else float("nan")
+    for (k, alpha), v in scores_by_param.items():
+        c = v["correct"]
+        w = v["incorrect"]
         rows.append({
             "k": k,
             "alpha": alpha,
-            "th": th,
-            "coverage": cov,
-            "correct_mean": c_mean,
-            "incorrect_mean": w_mean,
+            "coverage": len(c) + len(w),
+            "correct_count": len(c),
+            "incorrect_count": len(w),
+            "correct_mean_score": float(np.mean(c)) if len(c) > 0 else None,
+            "incorrect_mean_score": float(np.mean(w)) if len(w) > 0 else None,
         })
+    # sort: coverage desc, then gap desc
+    rows.sort(
+        key=lambda r: (
+            r["coverage"],
+            (r["correct_mean_score"] or -1) - (r["incorrect_mean_score"] or -1),
+        ),
+        reverse=True,
+    )
     return rows
-
-
-# =========================
-# Single-step confidence extraction (existing)
-# =========================
-def extract_single_step_confidences(log_entries, conf_key="my_confidence"):
-    correct_conf = []
-    incorrect_conf = []
-
-    for sample in log_entries:
-        if not isinstance(sample, list):
-            continue
-        for item in sample:
-            if not isinstance(item, dict):
-                continue
-            if "is_equal" not in item:
-                continue
-
-            c = item.get(conf_key, None)
-            if c is None:
-                continue
-            if isinstance(c, list) and len(c) > 0:
-                c = c[0]
-            try:
-                c = float(c)
-            except Exception:
-                continue
-
-            if parse_is_true(item):
-                correct_conf.append(c)
-            else:
-                incorrect_conf.append(c)
-
-    return correct_conf, incorrect_conf
-
-
-# =========================
-# Plot KDE
-# =========================
-def plot_confidence_kde(correct_conf, incorrect_conf, out_dir: Path, filename_prefix: str,
-                        bw_method="scott", xlim=(0.0, 1.0), title=None):
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    xs = np.linspace(xlim[0], xlim[1], 400)
-
-    plt.figure(figsize=(4.2, 3.0))
-    if len(correct_conf) > 1:
-        kde_c = gaussian_kde(correct_conf, bw_method=bw_method)
-        plt.plot(xs, kde_c(xs), label="Correct")
-    if len(incorrect_conf) > 1:
-        kde_w = gaussian_kde(incorrect_conf, bw_method=bw_method)
-        plt.plot(xs, kde_w(xs), label="Incorrect")
-
-    plt.xlim(xlim[0], xlim[1])
-    plt.xlabel("Score")
-    plt.ylabel("Density")
-    if title is not None:
-        plt.title(title)
-    plt.legend()
-    plt.grid(True, alpha=0.3)
-
-    path = out_dir / f"{filename_prefix}.png"
-    plt.tight_layout()
-    plt.savefig(path, dpi=300)
-    plt.close()
-    print(f"[Saved] {path}")
 
 
 # =========================
 # I/O
 # =========================
 def load_jsonl(path):
-    """
-    Each line is one sample: either a list[dict] or list[list[dict]].
-    We normalize to list[list[dict]].
-    """
     data = []
     with open(path, "r", encoding="utf-8") as f:
-        for i, line in enumerate(f, 1):
+        for line in f:
             line = line.strip()
             if not line:
                 continue
@@ -310,6 +193,10 @@ def main():
     parser.add_argument("--base_dir", type=str, default="/home/lijiakun25/math-inference/llm_output")
     parser.add_argument("--conf_key", type=str, default="my_confidence")
     parser.add_argument("--out_dir", type=str, default=None)
+
+    # whether to dump raw score lists (can be large)
+    parser.add_argument("--dump_raw", action="store_true")
+
     args = parser.parse_args()
 
     jsonl_path = Path(args.base_dir) / args.data_name / args.model_name / "split_steps.jsonl"
@@ -317,58 +204,45 @@ def main():
         raise FileNotFoundError(f"split_steps.jsonl not found: {jsonl_path}")
 
     if args.out_dir is None:
-        out_dir = Path(args.base_dir) / args.data_name / args.model_name / "trace_stats"
+        out_dir = Path(args.base_dir) / args.data_name / args.model_name / "trace_stats_no_threshold"
     else:
         out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     log_entries = load_jsonl(jsonl_path)
 
-    # initialize global accumulator
     aggregated = {
-        (k, alpha, th): {
-            "correct_scores": [],
-            "incorrect_scores": []
-        }
+        (k, alpha): {"correct": [], "incorrect": []}
         for k in K_LIST
         for alpha in ALPHA_LIST
-        for th in THRESHOLD_LIST
     }
 
-    # collect step-level scores
     for group in log_entries:
         if not isinstance(group, list):
             continue
-        group_scores = collect_multistep_scores_for_group(group, conf_key=args.conf_key)
-        for key, v in group_scores.items():
-            aggregated[key]["correct_scores"].extend(v["correct"])
-            aggregated[key]["incorrect_scores"].extend(v["incorrect"])
+        group_scores = collect_trace_scores_no_threshold(group, conf_key=args.conf_key)
+        merge_scores(aggregated, group_scores)
 
-    # summarize
-    summary = []
-    for (k, alpha, th), v in aggregated.items():
-        c_scores = v["correct_scores"]
-        w_scores = v["incorrect_scores"]
+    # summary json
+    summary_rows = summarize(aggregated)
+    summary_path = out_dir / "trace_step_level_stats_no_threshold.json"
+    with open(summary_path, "w", encoding="utf-8") as f:
+        json.dump(summary_rows, f, indent=2, ensure_ascii=False)
+    print(f"[Saved] {summary_path}")
 
-        summary.append({
-            "k": k,
-            "alpha": alpha,
-            "threshold": th,
-            "coverage": len(c_scores) + len(w_scores),
-            "correct_count": len(c_scores),
-            "incorrect_count": len(w_scores),
-            "correct_mean_score": float(np.mean(c_scores)) if c_scores else None,
-            "incorrect_mean_score": float(np.mean(w_scores)) if w_scores else None,
-        })
-
-    # sort for convenience: high coverage first
-    summary.sort(key=lambda x: (x["coverage"], x["correct_count"]), reverse=True)
-
-    out_path = out_dir / "trace_step_level_stats.json"
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2, ensure_ascii=False)
-
-    print(f"[Saved] {out_path}")
+    # optionally dump raw lists for KDE later
+    if args.dump_raw:
+        raw_path = out_dir / "trace_step_level_scores_no_threshold_raw.json"
+        raw_dump = {
+            f"k={k},alpha={alpha}": {
+                "correct": aggregated[(k, alpha)]["correct"],
+                "incorrect": aggregated[(k, alpha)]["incorrect"],
+            }
+            for (k, alpha) in aggregated.keys()
+        }
+        with open(raw_path, "w", encoding="utf-8") as f:
+            json.dump(raw_dump, f, indent=2, ensure_ascii=False)
+        print(f"[Saved] {raw_path}")
 
 
 if __name__ == "__main__":
