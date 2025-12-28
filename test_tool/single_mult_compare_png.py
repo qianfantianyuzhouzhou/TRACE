@@ -54,49 +54,48 @@ x_oracle = oracle_tokens / baseline_tokens
 plt.rcParams.update({
     "font.size": 9,
     "axes.labelsize": 9,
-    "legend.fontsize": 7,   # ⬅️ legend 更小
+    "legend.fontsize": 7,
     "xtick.labelsize": 8,
     "ytick.labelsize": 8,
-    "lines.linewidth": 2.2,
-    "lines.markersize": 5,  # ⬅️ 点稍微小一点
+    "lines.linewidth": 2.4,
+    "lines.markersize": 4,   # ⬅️ 小实心点
 })
 
 plt.figure(figsize=(3.3, 2.8))
 
-# Single-step confidence: solid markers
+# Single-step confidence: circle
 plt.plot(
     x_single, acc_single,
     marker="o",
     linestyle="-",
-    label="Single-step confidence",
-    markeredgewidth=1.5
+    label="Single-step confidence"
 )
 
-# TRACE: hollow markers
+# TRACE: square
 plt.plot(
     x_multi, acc_multi,
-    marker="o",
+    marker="s",
     linestyle="-",
-    label="TRACE",
-    markerfacecolor="none",
-    markeredgewidth=2.0
+    label="TRACE"
 )
 
 plt.scatter(
     [1.0], [baseline_acc],
-    marker="x", s=70, label="Baseline", zorder=5
+    marker="x", s=80, label="Baseline", zorder=5
 )
 plt.scatter(
     [x_oracle], [oracle_acc],
-    marker="*", s=120, label="Oracle (first correct)", zorder=5
+    marker="*", s=140, label="Oracle (first correct)", zorder=5
 )
 
 plt.xlabel("Relative tokens (fraction of baseline)")
 plt.ylabel("Accuracy")
 
-plt.xlim(0.35, 1.02)  # ⬅️ 拉开横轴
+plt.xlim(0.35, 1.02)
+plt.grid(True, linewidth=0.4, alpha=0.4)
 
 plt.legend(loc="lower right", frameon=True)
+
 plt.grid(True, linewidth=0.5, alpha=0.6)
 
 
