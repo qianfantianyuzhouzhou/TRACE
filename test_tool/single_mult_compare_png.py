@@ -51,15 +51,27 @@ x_oracle = oracle_tokens / baseline_tokens
 # =========================
 # Single-column overview figure
 # =========================
-plt.figure(figsize=(3.3, 2.8))  # single-column size
+plt.rcParams.update({
+    "font.size": 9,
+    "axes.labelsize": 9,
+    "legend.fontsize": 7,   # ⬅️ legend 更小
+    "xtick.labelsize": 8,
+    "ytick.labelsize": 8,
+    "lines.linewidth": 2.2,
+    "lines.markersize": 5,  # ⬅️ 点稍微小一点
+})
+
+plt.figure(figsize=(3.3, 2.8))
 
 plt.plot(
     x_single, acc_single, "o-",
-    label="Single-step confidence"
+    label="Single-step confidence",
+    alpha=0.7
 )
 plt.plot(
     x_multi, acc_multi, "o-",
-    label="TRACE"
+    label="TRACE",
+    alpha=0.9
 )
 
 plt.scatter(
@@ -74,8 +86,11 @@ plt.scatter(
 plt.xlabel("Relative tokens (fraction of baseline)")
 plt.ylabel("Accuracy")
 
+plt.xlim(0.35, 1.02)  # ⬅️ 拉开横轴
+
 plt.legend(loc="lower right", frameon=True)
 plt.grid(True, linewidth=0.5, alpha=0.6)
+
 
 plt.tight_layout()
 overview_path = "compare_overview.png"
