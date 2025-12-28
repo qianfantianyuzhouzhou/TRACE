@@ -81,14 +81,14 @@ plt.plot(
 
 plt.scatter(
     [1.0], [baseline_acc],
-    marker="x", s=80, label="Baseline", zorder=5
+    marker="x", s=80, label="Vanilla", zorder=5
 )
 plt.scatter(
     [x_oracle], [oracle_acc],
     marker="*", s=140, label="Oracle (first correct)", zorder=5
 )
 
-plt.xlabel("Relative tokens (fraction of baseline)")
+plt.xlabel("Relative tokens (fraction of Vanilla)")
 plt.ylabel("Accuracy")
 
 plt.xlim(0.35, 1.02)
