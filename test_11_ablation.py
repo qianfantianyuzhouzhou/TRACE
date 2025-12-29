@@ -85,6 +85,8 @@ def iter_split_steps_files(base_dir):
         for model_name in os.listdir(ds_path):
             if "nothinking" in model_name and "gemini" not in model_name:
                 continue
+            if "gemini" not in model_name:
+                continue
             model_path = os.path.join(ds_path, model_name)
             if not os.path.isdir(model_path):
                 continue
