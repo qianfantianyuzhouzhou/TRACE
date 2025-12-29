@@ -139,8 +139,8 @@ def plot_ridgeline_kde(
     bw_method="scott",
     xlim=(0.2, 1.0),
     n_grid=400,
-    ridge_height=0.95,   # ↑ 拉长/拉高每行（不改字体）
-    ridge_gap=0.78,      # ↓ 行距更紧（不改字体）
+    ridge_gap=1.05,      # ✅ 山脊间距更大（原来 0.78 太紧）
+    ridge_height=0.90,   # 可保持或略降，避免“挤在一起显得间距小”
     title_text="Step-level TRACE stability score distributions (Correct vs. Incorrect)",
 ):
     """
@@ -169,11 +169,11 @@ def plot_ridgeline_kde(
         return
 
     # 你现在用于 figure* 右侧 0.3 宽：需要“高”，但别上下空太多
-    fig_h = max(3.2, 0.65 * n + 1.1) * 1.8
+    fig_h = max(3.0, (n * (ridge_gap + 0.25)) + 1.2) * 1.3
     fig, ax = plt.subplots(figsize=(7.0, fig_h), dpi=300)
 
-    # 顶部只留很小的内边距，避免空白过大
-    top_pad_rows = 0.55
+    # 顶部内边距（越小越贴顶）
+    top_pad_rows = 0.10  # 原来 0.55 太大了
 
     for i, (ds_name, correct_conf, incorrect_conf) in enumerate(scores_by_ds):
         y0 = (n - 1 - i) * ridge_gap + top_pad_rows
@@ -243,12 +243,13 @@ def plot_ridgeline_kde(
     ax.grid(False)
 
     # y limits：紧贴内容，减少上下大空白
-    y_min = -0.08
-    y_max = top_pad_rows + (n - 1) * ridge_gap + ridge_height + 0.28
+    y_min = -0.03
+    # 上边只给一点点呼吸空间
+    y_max = top_pad_rows + (n - 1) * ridge_gap + ridge_height + 0.08
     ax.set_ylim(y_min, y_max)
 
-    # title at top
-    fig.text(0.5, 0.988, title_text, ha="center", va="top")
+    # title
+    fig.text(0.5, 0.992, title_text, ha="center", va="top")
 
     # legend: horizontal (2 columns)
     legend_elems = [
@@ -259,19 +260,19 @@ def plot_ridgeline_kde(
         handles=legend_elems,
         frameon=False,
         loc="upper center",
-        bbox_to_anchor=(0.5, 1.035),
+        bbox_to_anchor=(0.5, 1.020),  # 原来 1.035 更“撑高”
         ncol=2,
         columnspacing=1.2,
         handlelength=2.2,
     )
 
-    # tight layout：给标题+legend留一点点空间，其余尽量吃满
-    fig.tight_layout(rect=[0.04, 0.06, 0.98, 0.90])
+    # tight layout：顶部留给标题+图例，但尽量少留
+    fig.tight_layout(rect=[0.06, 0.05, 0.98, 0.93])
 
     pdf_path = out_dir / f"{filename_prefix}.pdf"
     png_path = out_dir / f"{filename_prefix}.png"
-    fig.savefig(pdf_path, bbox_inches="tight", pad_inches=0.02)
-    fig.savefig(png_path, bbox_inches="tight", pad_inches=0.02)
+    fig.savefig(pdf_path, bbox_inches="tight", pad_inches=0.01)
+    fig.savefig(png_path, bbox_inches="tight", pad_inches=0.01)
     plt.close(fig)
 
     print(f"[Saved] {pdf_path}")
