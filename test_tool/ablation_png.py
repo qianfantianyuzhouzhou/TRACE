@@ -66,9 +66,9 @@ method_colors = {"TRACE": COL_TRACE, "CTS": COL_CTS, "ACS": COL_ACS}
 # =========================
 # Compactness controls
 # =========================
-group_gap = 0.2   # smaller => tighter spacing between model groups
-bar_width = 0.15   # narrower bars
-inner_sep = 0.2   # smaller => tighter spacing within each group
+group_gap = 0.4   # smaller => tighter spacing between model groups
+bar_width = 0.1   # narrower bars
+inner_sep = 0.10   # smaller => tighter spacing within each group
 
 x = np.arange(len(models)) * group_gap
 offsets = {"TRACE": -inner_sep, "CTS": 0.0, "ACS": inner_sep}
