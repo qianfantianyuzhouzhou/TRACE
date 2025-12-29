@@ -73,7 +73,7 @@ def iter_split_steps_files(base_dir):
         for model_name in os.listdir(ds_path):
             if "nothinking" in model_name:
                 continue
-            if "Qwen3-8" not in model_name:
+            if "Qwen3-4" not in model_name:
                 continue
 
             model_path = os.path.join(ds_path, model_name)
