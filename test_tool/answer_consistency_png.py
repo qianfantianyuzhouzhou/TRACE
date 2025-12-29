@@ -245,8 +245,8 @@ def main():
     ax.scatter([1, 2], means, s=45, marker="D", zorder=3, label="Mean")  # ✅ 略小
 
     # n labels above each box（可选：小图里把 n 放到图内右上角更省空间）
-    for i, vals in enumerate(data, start=1):
-        ax.text(i, 1.02, f"n={len(vals)}", ha="center", va="bottom", fontsize=9)
+    # for i, vals in enumerate(data, start=1):
+    #     ax.text(i, 1.02, f"n={len(vals)}", ha="center", va="bottom", fontsize=9)
 
     ax.set_ylim(0.0, 1.08)
 
