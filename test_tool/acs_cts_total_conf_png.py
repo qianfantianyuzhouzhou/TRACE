@@ -1,13 +1,28 @@
 import argparse
 import json
 from pathlib import Path
+import os
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.stats import gaussian_kde
+from matplotlib.lines import Line2D
 
-
+# -------------------------
+# Defaults
+# -------------------------
 K_TO_PLOT = [4, 5, 6]
 ALPHA_TO_PLOT = 0.7
+
+# 你要画的 6 个数据集（folder_name, display_name）
+# 如果你的目录名不长这样，直接改 folder_name 为真实目录名即可
+DEFAULT_DATASETS = [
+    ("OlympiadBench", "OlympiadBench"),
+    ("AIME24", "AIME24"),
+    ("AIME25", "AIME25"),
+    ("AMC23", "AMC23"),
+    ("GPQA-D", "GPQA-D"),
+    ("MATH500", "MATH500"),
+]
 
 
 def parse_is_true(entry: dict) -> bool:
@@ -22,7 +37,6 @@ def parse_is_true(entry: dict) -> bool:
 
 
 def get_answer(entry: dict):
-    # ✅ 如有需要，把 key 改成你真实日志里的答案字段
     for key in ["prestep_answer", "answer", "final_answer", "pred_answer"]:
         v = entry.get(key, None)
         if v is None:
@@ -117,137 +131,215 @@ def collect_trace_scores_no_threshold(group, conf_key: str, k: int, alpha: float
     return correct_scores, incorrect_scores
 
 
-def plot_confidence_kde(
-    correct_conf,
-    incorrect_conf,
+def plot_ridgeline_kde(
+    scores_by_ds,
     out_dir,
-    filename_prefix="confidence_kde",
+    filename_prefix,
     bw_method="scott",
     xlim=(0.2, 1.0),
+    n_grid=400,
+    ridge_height=0.75,   # 每行山峦最大高度
+    ridge_gap=1.05,      # 行间距（越大越不容易重叠）
 ):
     """
-    Paper-style KDE plot: Correct vs Incorrect confidence distributions.
-    Saves both PDF and PNG.
+    Ridgeline (joyplot) with Correct + Incorrect per dataset (same row).
+    scores_by_ds: list of tuples [(display_name, correct_list, incorrect_list), ...] in desired order
     """
-    import os
-    from pathlib import Path
-    from statistics import mean
-    import numpy as np
-    import matplotlib.pyplot as plt
-    from scipy.stats import gaussian_kde
-
     os.makedirs(out_dir, exist_ok=True)
     out_dir = Path(out_dir)
 
-    # ---- Sanity check ----
-    n_c = len(correct_conf)
-    n_w = len(incorrect_conf)
-    total = n_c + n_w
+    # x grid
+    x_vals = np.linspace(xlim[0], xlim[1], n_grid)
 
-    print(f"[Info] total points (with is_equal): {total}")
-    print(f"[Info] Correct: {n_c}, mean={mean(correct_conf):.4f}" if n_c else "[Info] Correct: 0")
-    print(f"[Info] Incorrect: {n_w}, mean={mean(incorrect_conf):.4f}" if n_w else "[Info] Incorrect: 0")
+    # prepare colors: one color per dataset (default matplotlib cycle)
+    prop_cycle = plt.rcParams["axes.prop_cycle"].by_key().get("color", [])
+    if not prop_cycle:
+        prop_cycle = ["C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"]
 
-    if n_c < 2 or n_w < 2:
-        print("[Warn] Not enough samples to draw KDE (need >=2 per class).")
-        return
-
-    # ---- KDE preparation ----
-    correct_conf = np.asarray(correct_conf, dtype=float)
-    incorrect_conf = np.asarray(incorrect_conf, dtype=float)
-
-    kde_c = gaussian_kde(correct_conf, bw_method=bw_method)
-    kde_w = gaussian_kde(incorrect_conf, bw_method=bw_method)
-
-    x_vals = np.linspace(xlim[0], xlim[1], 400)
-    y_c = kde_c(x_vals)
-    y_w = kde_w(x_vals)
-
-    # ---- Plot styling (paper-like) ----
+    # style
     plt.rcParams.update({
         "font.size": 11,
         "axes.titlesize": 11,
-        "axes.labelsize": 14,     # 🔑 放大坐标轴标签字体
+        "axes.labelsize": 12,
         "legend.fontsize": 10,
-        "xtick.labelsize": 12,    # 🔑 放大横坐标刻度
+        "xtick.labelsize": 11,
         "ytick.labelsize": 10,
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
     })
 
-    fig, ax = plt.subplots(figsize=(5.2, 3.2), dpi=200)
+    n = len(scores_by_ds)
+    if n == 0:
+        print("[Warn] No datasets to plot.")
+        return
 
-    # KDE curves
-    ax.plot(x_vals, y_c, linewidth=2.0, label="Correct")
-    ax.fill_between(x_vals, 0, y_c, alpha=0.20)
+    # figure height scales with number of ridges
+    fig_h = max(3.2, 0.55 * n + 1.2)
+    fig, ax = plt.subplots(figsize=(7.0, fig_h), dpi=220)
 
-    ax.plot(x_vals, y_w, linewidth=2.0, label="Incorrect")
-    ax.fill_between(x_vals, 0, y_w, alpha=0.20)
+    # draw from top to bottom
+    for i, (ds_name, correct_conf, incorrect_conf) in enumerate(scores_by_ds):
+        y0 = (n - 1 - i) * ridge_gap
+        color = prop_cycle[i % len(prop_cycle)]
 
-    # ---- Axis control ----
-    ax.set_xlabel("TRACE Stability Score", labelpad=6)  # 🔑 更清晰的横轴语义
+        correct_conf = np.asarray(correct_conf, dtype=float)
+        incorrect_conf = np.asarray(incorrect_conf, dtype=float)
+
+        # if not enough points, skip KDE but still show label
+        has_c = len(correct_conf) >= 2
+        has_w = len(incorrect_conf) >= 2
+
+        y_c = None
+        y_w = None
+
+        if has_c:
+            kde_c = gaussian_kde(correct_conf, bw_method=bw_method)
+            y_c = kde_c(x_vals)
+        if has_w:
+            kde_w = gaussian_kde(incorrect_conf, bw_method=bw_method)
+            y_w = kde_w(x_vals)
+
+        # normalize within dataset (so heights comparable by shape, not sample count)
+        peak = 0.0
+        if y_c is not None:
+            peak = max(peak, float(np.max(y_c)))
+        if y_w is not None:
+            peak = max(peak, float(np.max(y_w)))
+        if peak <= 0:
+            peak = 1.0
+
+        if y_c is not None:
+            yc = (y_c / peak) * ridge_height
+            ax.plot(x_vals, y0 + yc, linewidth=1.8, linestyle="-", color=color)
+            ax.fill_between(x_vals, y0, y0 + yc, alpha=0.18, color=color, linewidth=0)
+
+        if y_w is not None:
+            yw = (y_w / peak) * ridge_height
+            ax.plot(x_vals, y0 + yw, linewidth=1.8, linestyle="--", color=color)
+            ax.fill_between(x_vals, y0, y0 + yw, alpha=0.10, color=color, linewidth=0)
+
+        # dataset label (left)
+        ax.text(
+            xlim[0] - 0.01 * (xlim[1] - xlim[0]),
+            y0 + ridge_height * 0.55,
+            ds_name,
+            ha="right",
+            va="center",
+            fontsize=11,
+        )
+
+        # baseline
+        ax.hlines(y0, xlim[0], xlim[1], color="black", linewidth=0.6, alpha=0.35)
+
+    # axis
     ax.set_xlim(*xlim)
+    ax.set_ylim(-0.35, (n - 1) * ridge_gap + ridge_height + 0.35)
+    ax.set_xlabel("TRACE Stability Score")
 
-    # ❌ 不显示 y 轴（你明确说没意义）
+    # hide y axis completely
     ax.set_yticks([])
     ax.set_ylabel(None)
 
-    # Clean paper look
+    # clean look
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.spines["left"].set_visible(False)  # 🔑 y 轴 spine 也去掉
+    ax.spines["left"].set_visible(False)
     ax.grid(False)
 
-    ax.legend(frameon=False, loc="upper left")
+    # legend: show only line styles (not per-dataset colors)
+    legend_elems = [
+        Line2D([0], [0], color="black", lw=2.0, linestyle="-", label="Correct"),
+        Line2D([0], [0], color="black", lw=2.0, linestyle="--", label="Incorrect"),
+    ]
+    ax.legend(handles=legend_elems, frameon=False, loc="upper right")
 
     fig.tight_layout()
 
     pdf_path = out_dir / f"{filename_prefix}.pdf"
     png_path = out_dir / f"{filename_prefix}.png"
-    fig.savefig(pdf_path, bbox_inches="tight")
-    fig.savefig(png_path, bbox_inches="tight")
+    fig.savefig(pdf_path, bbox_inches="tight", pad_inches=0.02)
+    fig.savefig(png_path, bbox_inches="tight", pad_inches=0.02)
     plt.close(fig)
 
     print(f"[Saved] {pdf_path}")
     print(f"[Saved] {png_path}")
 
 
+def parse_dataset_list(arg: str):
+    """
+    Optional: --data_names "folder1:Display1,folder2:Display2,..."
+    If no ':', folder==display.
+    """
+    items = []
+    for part in arg.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if ":" in part:
+            folder, disp = part.split(":", 1)
+            items.append((folder.strip(), disp.strip()))
+        else:
+            items.append((part, part))
+    return items
+
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data_name", type=str, default="olympiadbench_maths_en")
     parser.add_argument("--model_name", type=str, default="Qwen3-8b")
     parser.add_argument("--base_dir", type=str, default="/home/lijiakun25/math-inference/llm_output")
     parser.add_argument("--conf_key", type=str, default="my_confidence")
     parser.add_argument("--out_dir", type=str, default=None)
     parser.add_argument("--bw", type=str, default="scott", choices=["scott", "silverman"])
+    parser.add_argument("--k", type=int, default=5, help="k used in TRACE stability score (ridgeline)")
+    parser.add_argument("--alpha", type=float, default=ALPHA_TO_PLOT)
+    parser.add_argument(
+        "--data_names",
+        type=str,
+        default="",
+        help='Optional override. Example: "olympiadbench_maths_en:OlympiadBench,aime24:AIME24,..."',
+    )
     args = parser.parse_args()
 
-    jsonl_path = Path(args.base_dir) / args.data_name / args.model_name / "split_steps.jsonl"
-    if not jsonl_path.exists():
-        raise FileNotFoundError(f"split_steps.jsonl not found: {jsonl_path}")
+    datasets = parse_dataset_list(args.data_names) if args.data_names else DEFAULT_DATASETS
 
-    out_dir = Path(args.out_dir) if args.out_dir else (Path(args.base_dir) / args.data_name / args.model_name / "trace_score_kde")
+    # output dir
+    out_dir = Path(args.out_dir) if args.out_dir else (Path(args.base_dir) / "trace_score_ridgeline")
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    log_entries = load_jsonl(jsonl_path)
+    scores_by_ds = []
+    for folder_name, display_name in datasets:
+        jsonl_path = Path(args.base_dir) / folder_name / args.model_name / "split_steps.jsonl"
+        if not jsonl_path.exists():
+            print(f"[Warn] missing: {jsonl_path}  (skip {display_name})")
+            continue
 
-    # Aggregate across all groups
-    for k in K_TO_PLOT:
+        log_entries = load_jsonl(jsonl_path)
+
         all_correct, all_incorrect = [], []
         for group in log_entries:
             if not isinstance(group, list):
                 continue
-            c, w = collect_trace_scores_no_threshold(group, conf_key=args.conf_key, k=k, alpha=ALPHA_TO_PLOT)
+            c, w = collect_trace_scores_no_threshold(
+                group,
+                conf_key=args.conf_key,
+                k=args.k,
+                alpha=args.alpha,
+            )
             all_correct.extend(c)
             all_incorrect.extend(w)
 
-        title = f"TRACE score KDE (k={k}, α={ALPHA_TO_PLOT})"
-        out_path = out_dir / f"trace_score_kde_k{k}_a{ALPHA_TO_PLOT}.png"
+        print(f"[Info] {display_name}: correct={len(all_correct)}, incorrect={len(all_incorrect)}")
+        scores_by_ds.append((display_name, all_correct, all_incorrect))
 
-        plot_confidence_kde(all_correct, all_incorrect, out_path)
-
-        print(f"k={k}, alpha={ALPHA_TO_PLOT}: correct={len(all_correct)}, incorrect={len(all_incorrect)}")
+    # plot
+    filename_prefix = f"trace_ridgeline_k{args.k}_a{args.alpha}"
+    plot_ridgeline_kde(
+        scores_by_ds=scores_by_ds,
+        out_dir=out_dir,
+        filename_prefix=filename_prefix,
+        bw_method=args.bw,
+        xlim=(0.2, 1.0),
+    )
 
 
 if __name__ == "__main__":
