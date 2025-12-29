@@ -170,11 +170,11 @@ def plot_ridgeline_kde(
 
     # 你现在用于 figure* 右侧 0.3 宽：需要“高”，但别上下空太多
     # ✅ 更紧凑的高度：4行大概 2.4~2.8 inch（你截图这种 n=4 很合适）
-    fig_h = max(2.2, 0.45 * n + 0.6)
+    fig_h = max(3.2, 0.45 * n + 0.6) * 1.2
     fig, ax = plt.subplots(figsize=(7.0, fig_h), dpi=300)
 
     # 顶部内边距更小
-    top_pad_rows = 0.12
+    top_pad_rows = 0.15
 
 
     for i, (ds_name, correct_conf, incorrect_conf) in enumerate(scores_by_ds):
@@ -222,7 +222,7 @@ def plot_ridgeline_kde(
             ds_name,
             ha="right",
             va="center",
-            fontsize=12
+            fontsize=16
         )
 
         ax.hlines(y0, xlim[0], xlim[1], color="black", linewidth=0.6, alpha=0.30)
@@ -261,9 +261,9 @@ def plot_ridgeline_kde(
     ax.legend(
         handles=legend_elems,
         frameon=False,
-        loc="upper right",
+        loc="upper center",
         ncol=2,
-        fontsize=16,          # ✅ 图注放大
+        fontsize=12,          # ✅ 图注放大
         columnspacing=1.0,
         handlelength=2.4,
         borderaxespad=0.2,
