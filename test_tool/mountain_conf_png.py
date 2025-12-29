@@ -170,7 +170,7 @@ def plot_ridgeline_kde(
 
     # 你现在用于 figure* 右侧 0.3 宽：需要“高”，但别上下空太多
     # ✅ 更紧凑的高度：4行大概 2.4~2.8 inch（你截图这种 n=4 很合适）
-    fig_h = max(3.2, 0.45 * n + 0.6) * 1.2
+    fig_h = max(3.2, 0.45 * n + 0.6) * 1.5
     fig, ax = plt.subplots(figsize=(7.0, fig_h), dpi=300)
 
     # 顶部内边距更小
