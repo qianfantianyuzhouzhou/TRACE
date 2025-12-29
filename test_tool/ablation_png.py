@@ -52,6 +52,8 @@ plt.rcParams.update({
     "legend.fontsize": 10,
     "pdf.fonttype": 42,
     "ps.fonttype": 42,
+    "font.sans-serif": ["SimHei", "Heiti SC", "Microsoft YaHei", "Arial", "DejaVu Sans"],
+    "axes.unicode_minus": False,
 })
 
 # Colors (fixed as requested)
@@ -66,9 +68,9 @@ method_colors = {"TRACE": COL_TRACE, "CTS": COL_CTS, "ACS": COL_ACS}
 # =========================
 # Compactness controls
 # =========================
-group_gap = 0.4   # smaller => tighter spacing between model groups
-bar_width = 0.1   # narrower bars
-inner_sep = 0.10   # smaller => tighter spacing within each group
+group_gap = 0.28   # smaller => tighter spacing between model groups
+bar_width = 0.07   # narrower bars
+inner_sep = 0.07   # smaller => tighter spacing within each group
 
 x = np.arange(len(models)) * group_gap
 offsets = {"TRACE": -inner_sep, "CTS": 0.0, "ACS": inner_sep}
@@ -128,7 +130,13 @@ for ax, ds in zip(axes, datasets):
 
     # italic x tick labels + slight rotation
     ax.set_xticks(x)
-    ax.set_xticklabels(models, rotation=20, ha="right", fontstyle="italic")
+    ax.set_xticklabels(
+        models,
+        rotation=20,
+        ha="right",
+        fontstyle="normal",          # ← 黑体一般不需要 italic
+        fontfamily="sans-serif",     # ← 用上面的黑体/无衬线
+    )
 
     # tight y range
     set_tight_ylim(ax, all_vals_percent=all_vals, pad=0.7, min_span=2.5)
