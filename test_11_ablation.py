@@ -76,7 +76,7 @@ def iter_split_steps_files(base_dir):
       - keep model_name containing "lama"
     """
     for ds_name in os.listdir(base_dir):
-        if "verify" in ds_name or "gpqa" in ds_name:
+        if "verify" in ds_name:
             continue
         ds_path = os.path.join(base_dir, ds_name)
         if not os.path.isdir(ds_path):
