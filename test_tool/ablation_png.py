@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 # =========================
 # 6 datasets × 3 models (NO R1)
 # =========================
-models = ["Qwen3-8B", "Qwen3-4B", "Gemini2.5-flash"]
+models = ["Qwen3-8B", "Qwen3-4B", "Gemini2.5"]  # Gemini2.5-flash -> Gemini2.5
 
 data = {
     "OlympiadBench": {
@@ -41,7 +41,7 @@ data = {
 datasets = list(data.keys())  # exactly 6
 
 # =========================
-# Plot style
+# Plot style (font sizes unchanged)
 # =========================
 plt.rcParams.update({
     "font.size": 11,
@@ -52,6 +52,8 @@ plt.rcParams.update({
     "legend.fontsize": 10,
     "pdf.fonttype": 42,
     "ps.fonttype": 42,
+
+    # Prefer Chinese "黑体" if available; fall back to common sans-serif fonts
     "font.sans-serif": ["SimHei", "Heiti SC", "Microsoft YaHei", "Arial", "DejaVu Sans"],
     "axes.unicode_minus": False,
 })
@@ -104,9 +106,10 @@ def set_tight_ylim(ax, all_vals_percent, pad=0.7, min_span=2.5):
     ax.set_ylim(lo, hi)
 
 # =========================
-# 2×3 layout
+# 2×3 layout (make figure physically smaller WITHOUT changing font sizes)
 # =========================
-fig, axes = plt.subplots(2, 3, figsize=(12.0, 6.0), dpi=220)
+# Smaller figsize + higher dpi is a good combo for paper figures
+fig, axes = plt.subplots(2, 3, figsize=(9.5, 4.6), dpi=300)
 axes = axes.flatten()
 
 for ax, ds in zip(axes, datasets):
@@ -128,14 +131,14 @@ for ax, ds in zip(axes, datasets):
     ax.set_title(ds)
     ax.set_ylabel("Accuracy (%)")
 
-    # italic x tick labels + slight rotation
+    # x tick labels: use sans-serif (黑体优先)，不做 italic
     ax.set_xticks(x)
     ax.set_xticklabels(
         models,
         rotation=20,
         ha="right",
-        fontstyle="normal",          # ← 黑体一般不需要 italic
-        fontfamily="sans-serif",     # ← 用上面的黑体/无衬线
+        fontstyle="normal",
+        fontfamily="sans-serif",
     )
 
     # tight y range
@@ -151,16 +154,17 @@ handles, labels = axes[0].get_legend_handles_labels()
 fig.legend(
     handles, labels,
     loc="upper center", ncol=3, frameon=False,
-    bbox_to_anchor=(0.5, 0.965)
+    bbox_to_anchor=(0.5, 0.985)
 )
 
-# tighter spacing between subplots
+# tighter spacing between subplots (helps shrink without touching fonts)
 fig.subplots_adjust(
-    left=0.055, right=0.995, bottom=0.12, top=0.88,
-    wspace=0.16, hspace=0.26
+    left=0.055, right=0.995, bottom=0.16, top=0.86,
+    wspace=0.12, hspace=0.22
 )
 
-fig.savefig("ablation_6datasets_2x3_compact.png", bbox_inches="tight", pad_inches=0.02)
+# Save
+fig.savefig("ablation_6datasets_2x3_compact_small.png", bbox_inches="tight", pad_inches=0.02)
 plt.close(fig)
 
-print("[Saved] ablation_6datasets_2x3_compact.png")
+print("[Saved] ablation_6datasets_2x3_compact_small.png")
