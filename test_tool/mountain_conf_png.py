@@ -6,6 +6,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.stats import gaussian_kde
 from matplotlib.lines import Line2D
+from matplotlib.ticker import MultipleLocator
 
 # -------------------------
 # Defaults
@@ -13,9 +14,9 @@ from matplotlib.lines import Line2D
 ALPHA_TO_PLOT = 0.7
 
 # 你现在要画的 5 个数据集（已去掉 GPQA）
-# 目录名来自你给的 llm_output 列表；显示名按你的要求做了：
-# - MATH500 -> MATH
+# 改动：
 # - OlympiadBench -> 分两行
+# - MATH500 -> MATH
 DEFAULT_DATASETS = [
     ("olympiadbench_maths_en", "Olympiad\nBench"),
     ("aime24", "AIME24"),
@@ -131,39 +132,37 @@ def collect_trace_scores_no_threshold(group, conf_key: str, k: int, alpha: float
     return correct_scores, incorrect_scores
 
 
-def plot_ridgeline_kde_acl_single_column(
+def plot_ridgeline_kde(
     scores_by_ds,
     out_dir,
     filename_prefix,
     bw_method="scott",
     xlim=(0.2, 1.0),
     n_grid=400,
-    ridge_height=0.60,   # 压缩高度：不改字体，只改“山”的高度
-    ridge_gap=0.85,      # 压缩行距：不改字体，只改行间距
+    ridge_height=0.75,
+    ridge_gap=1.05,
     title_text=(
-        "TRACE stability score distributions for correct vs. incorrect predictions\n"
-        "across benchmarks (triggered early-exit subset)."
+        "Step-level TRACE stability score distributions (Correct vs. Incorrect)\n"
+        "across benchmarks"
     ),
 ):
     """
-    ACL 单栏友好 ridgeline（不改字体大小）：
-    - 图内顶部放“图注式标题”（避免与 OlympiadBench 重叠）
-    - 数据集名行内/左侧
-    - Correct 实线，Incorrect 虚线
-    - 每数据集归一化峰值（比较形状/位置，不受样本量影响）
+    改动点（按你的要求）：
+    1) 高度增加一倍（相对之前 figure* 右侧太矮的情况）：这里直接把 fig_h 乘 2
+    2) 图注不与 OlympiadBench 重叠：把“图注式标题”放在最上面横着写，并给顶部留白
+    3) x 轴刻度：0.2 一次；并且字体更大一点（只放大 x tick，不改全局字体）
+    4) MATH500 -> MATH；OlympiadBench 分两行（在 DEFAULT_DATASETS 已处理）
     """
     os.makedirs(out_dir, exist_ok=True)
     out_dir = Path(out_dir)
 
-    # x grid
     x_vals = np.linspace(xlim[0], xlim[1], n_grid)
 
-    # color cycle
     prop_cycle = plt.rcParams["axes.prop_cycle"].by_key().get("color", [])
     if not prop_cycle:
         prop_cycle = ["C0", "C1", "C2", "C3", "C4", "C5"]
 
-    # 注意：这里不改字体大小（按你要求）；只保留 fonttype 设置
+    # 不改你全局字体大小，只保留 fonttype（以及你已有的 tick/label 默认值）
     plt.rcParams.update({
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
@@ -174,22 +173,15 @@ def plot_ridgeline_kde_acl_single_column(
         print("[Warn] No datasets to plot.")
         return
 
-    # ACL 单栏宽大约 3.25in；高度按行数自适应（不改字体，只改画布）
-    fig_w = 3.25
-    fig_h = max(2.8, 0.55 * n + 1.15)
-    fig, ax = plt.subplots(figsize=(fig_w, fig_h), dpi=300)
+    # 让右图在 figure* 的 0.3 宽下更“高”——高度翻倍
+    fig_h = max(3.2, 0.55 * n + 1.2) * 2.0
+    fig, ax = plt.subplots(figsize=(7.0, fig_h), dpi=300)
 
-    # 预留顶部给“图内图注”
-    top_pad_rows = 0.85  # 不改字体，靠留白避免重叠
+    # 预留顶部空间给“横着的图注”
+    top_pad_rows = 1.6  # 越大越不容易和第一行重叠
 
-    # draw from top to bottom
     for i, (ds_name, correct_conf, incorrect_conf) in enumerate(scores_by_ds):
-        # y baseline for this ridge
-        y0 = (n - 1 - i) * ridge_gap
-
-        # 整体下移，给标题留空间
-        y0 += top_pad_rows
-
+        y0 = (n - 1 - i) * ridge_gap + top_pad_rows
         color = prop_cycle[i % len(prop_cycle)]
 
         correct_conf = np.asarray(correct_conf, dtype=float)
@@ -208,7 +200,6 @@ def plot_ridgeline_kde_acl_single_column(
             kde_w = gaussian_kde(incorrect_conf, bw_method=bw_method)
             y_w = kde_w(x_vals)
 
-        # normalize within dataset
         peak = 0.0
         if y_c is not None:
             peak = max(peak, float(np.max(y_c)))
@@ -219,40 +210,45 @@ def plot_ridgeline_kde_acl_single_column(
 
         if y_c is not None:
             yc = (y_c / peak) * ridge_height
-            ax.plot(x_vals, y0 + yc, linewidth=1.6, linestyle="-", color=color)
+            ax.plot(x_vals, y0 + yc, linewidth=1.8, linestyle="-", color=color)
             ax.fill_between(x_vals, y0, y0 + yc, alpha=0.18, color=color, linewidth=0)
 
         if y_w is not None:
             yw = (y_w / peak) * ridge_height
-            ax.plot(x_vals, y0 + yw, linewidth=1.6, linestyle="--", color=color)
+            ax.plot(x_vals, y0 + yw, linewidth=1.8, linestyle="--", color=color)
             ax.fill_between(x_vals, y0, y0 + yw, alpha=0.10, color=color, linewidth=0)
 
-        # dataset label (left) — 贴近一些以压缩横向空间
+        # dataset label (left)
         ax.text(
-            xlim[0] - 0.015 * (xlim[1] - xlim[0]),
-            y0 + ridge_height * 0.52,
+            xlim[0] - 0.01 * (xlim[1] - xlim[0]),
+            y0 + ridge_height * 0.55,
             ds_name,
             ha="right",
             va="center",
         )
 
-        # baseline line
-        ax.hlines(y0, xlim[0], xlim[1], color="black", linewidth=0.55, alpha=0.28)
+        ax.hlines(y0, xlim[0], xlim[1], color="black", linewidth=0.6, alpha=0.35)
 
-    # axis & limits
+    # axis
     ax.set_xlim(*xlim)
-    ax.set_ylim(-0.25, top_pad_rows + (n - 1) * ridge_gap + ridge_height + 0.35)
+    ax.set_ylim(-0.35, top_pad_rows + (n - 1) * ridge_gap + ridge_height + 0.8)
     ax.set_xlabel("TRACE Stability Score")
 
-    # hide y-axis
+    # x ticks: 0.2 step + larger tick font (only x tick labels)
+    ax.xaxis.set_major_locator(MultipleLocator(0.2))
+    ax.tick_params(axis="x", labelsize=14)  # 只放大 x 轴刻度字体，不动其他字体
+
+    # hide y axis
     ax.set_yticks([])
     ax.set_ylabel(None)
+
+    # clean look
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.spines["left"].set_visible(False)
     ax.grid(False)
 
-    # "caption-like" title INSIDE the figure at the top (avoid overlap with first ridge)
+    # top horizontal caption-like title (inside figure, above ridges)
     fig.text(
         0.5, 0.985,
         title_text,
@@ -260,16 +256,16 @@ def plot_ridgeline_kde_acl_single_column(
         va="top",
     )
 
-    # legend: only line styles
+    # legend (style-only)
     legend_elems = [
-        Line2D([0], [0], color="black", lw=1.8, linestyle="-", label="Correct"),
-        Line2D([0], [0], color="black", lw=1.8, linestyle="--", label="Incorrect"),
+        Line2D([0], [0], color="black", lw=2.0, linestyle="-", label="Correct"),
+        Line2D([0], [0], color="black", lw=2.0, linestyle="--", label="Incorrect"),
     ]
-    # 放在标题下面一点，不压到最上面的 ridge
+    # 放在标题下方一点，避免与标题重叠
     ax.legend(handles=legend_elems, frameon=False, loc="upper right", bbox_to_anchor=(1.0, 1.02))
 
-    # tight layout but keep room for fig.text
-    fig.tight_layout(rect=[0.02, 0.04, 0.98, 0.93])
+    # 给 fig.text 留空间
+    fig.tight_layout(rect=[0.03, 0.05, 0.98, 0.92])
 
     pdf_path = out_dir / f"{filename_prefix}.pdf"
     png_path = out_dir / f"{filename_prefix}.png"
@@ -282,10 +278,6 @@ def plot_ridgeline_kde_acl_single_column(
 
 
 def parse_dataset_list(arg: str):
-    """
-    --data_names "folder1:Display1,folder2:Display2,..."
-    If no ':', folder==display.
-    """
     items = []
     for part in arg.split(","):
         part = part.strip()
@@ -306,19 +298,14 @@ def main():
     parser.add_argument("--conf_key", type=str, default="my_confidence")
     parser.add_argument("--out_dir", type=str, default=None)
     parser.add_argument("--bw", type=str, default="scott", choices=["scott", "silverman"])
-    parser.add_argument("--k", type=int, default=5, help="k used in TRACE stability score (ridgeline)")
+    parser.add_argument("--k", type=int, default=5)
     parser.add_argument("--alpha", type=float, default=ALPHA_TO_PLOT)
-    parser.add_argument(
-        "--data_names",
-        type=str,
-        default="",
-        help='Optional override. Example: "aime24:AIME24,amc:AMC23,math:MATH,..."',
-    )
+    parser.add_argument("--data_names", type=str, default="")
     args = parser.parse_args()
 
     datasets = parse_dataset_list(args.data_names) if args.data_names else DEFAULT_DATASETS
 
-    out_dir = Path(args.out_dir) if args.out_dir else (Path(args.base_dir) / "trace_score_ridgeline_acl_singlecol")
+    out_dir = Path(args.out_dir) if args.out_dir else (Path(args.base_dir) / "trace_score_ridgeline")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     scores_by_ds = []
@@ -346,8 +333,8 @@ def main():
         print(f"[Info] {display_name}: correct={len(all_correct)}, incorrect={len(all_incorrect)}")
         scores_by_ds.append((display_name, all_correct, all_incorrect))
 
-    filename_prefix = f"trace_ridgeline_acl_singlecol_k{args.k}_a{args.alpha}"
-    plot_ridgeline_kde_acl_single_column(
+    filename_prefix = f"trace_ridgeline_k{args.k}_a{args.alpha}_tall"
+    plot_ridgeline_kde(
         scores_by_ds=scores_by_ds,
         out_dir=out_dir,
         filename_prefix=filename_prefix,
