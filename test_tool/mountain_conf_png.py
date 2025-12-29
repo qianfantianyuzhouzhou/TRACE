@@ -226,11 +226,11 @@ def plot_ridgeline_kde(
 
     # x axis
     ax.set_xlim(*xlim)
-    ax.set_xlabel("TRACE Stability Score")
+    ax.set_xlabel("TRACE Stability Score",fontsize=16)
 
     # x ticks: 0.2 step + bigger tick labels (只改 x tick 字号)
     ax.xaxis.set_major_locator(MultipleLocator(0.2))
-    ax.tick_params(axis="x", labelsize=18)
+    ax.tick_params(axis="x", labelsize=16)
 
     # hide y axis
     ax.set_yticks([])
@@ -254,7 +254,7 @@ def plot_ridgeline_kde(
     # legend: horizontal (2 columns)
     legend_elems = [
         Line2D([0], [0], color="black", lw=2.0, linestyle="-", label="Correct"),
-        Line2D([0], [0], color="black", lw=2.0, linestyle="--", label="Incorrect"),
+        Line2D([0], [0], color="black", lw=2.0, linestyle="--", dash_capstyle="butt", label="Incorrect"),
     ]
     ax.legend(
         handles=legend_elems,
