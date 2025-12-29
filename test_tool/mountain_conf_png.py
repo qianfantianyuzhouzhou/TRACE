@@ -139,19 +139,15 @@ def plot_ridgeline_kde(
     bw_method="scott",
     xlim=(0.2, 1.0),
     n_grid=400,
-    ridge_height=0.75,
-    ridge_gap=1.05,
-    title_text=(
-        "Step-level TRACE stability score distributions (Correct vs. Incorrect)\n"
-        "across benchmarks"
-    ),
+    ridge_height=0.95,   # ↑ 拉长/拉高每行（不改字体）
+    ridge_gap=0.78,      # ↓ 行距更紧（不改字体）
+    title_text="Step-level TRACE stability score distributions (Correct vs. Incorrect)",
 ):
     """
-    改动点（按你的要求）：
-    1) 高度增加一倍（相对之前 figure* 右侧太矮的情况）：这里直接把 fig_h 乘 2
-    2) 图注不与 OlympiadBench 重叠：把“图注式标题”放在最上面横着写，并给顶部留白
-    3) x 轴刻度：0.2 一次；并且字体更大一点（只放大 x tick，不改全局字体）
-    4) MATH500 -> MATH；OlympiadBench 分两行（在 DEFAULT_DATASETS 已处理）
+    Ridgeline (joyplot) with Correct + Incorrect per dataset (same row).
+    - 上下留白压缩
+    - 标题更短
+    - 图例横排（2列）
     """
     os.makedirs(out_dir, exist_ok=True)
     out_dir = Path(out_dir)
@@ -162,7 +158,6 @@ def plot_ridgeline_kde(
     if not prop_cycle:
         prop_cycle = ["C0", "C1", "C2", "C3", "C4", "C5"]
 
-    # 不改你全局字体大小，只保留 fonttype（以及你已有的 tick/label 默认值）
     plt.rcParams.update({
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
@@ -173,12 +168,12 @@ def plot_ridgeline_kde(
         print("[Warn] No datasets to plot.")
         return
 
-    # 让右图在 figure* 的 0.3 宽下更“高”——高度翻倍
-    fig_h = max(3.2, 0.55 * n + 1.2) * 2.0
+    # 你现在用于 figure* 右侧 0.3 宽：需要“高”，但别上下空太多
+    fig_h = max(3.2, 0.65 * n + 1.1) * 1.8
     fig, ax = plt.subplots(figsize=(7.0, fig_h), dpi=300)
 
-    # 预留顶部空间给“横着的图注”
-    top_pad_rows = 1.6  # 越大越不容易和第一行重叠
+    # 顶部只留很小的内边距，避免空白过大
+    top_pad_rows = 0.55
 
     for i, (ds_name, correct_conf, incorrect_conf) in enumerate(scores_by_ds):
         y0 = (n - 1 - i) * ridge_gap + top_pad_rows
@@ -218,54 +213,60 @@ def plot_ridgeline_kde(
             ax.plot(x_vals, y0 + yw, linewidth=1.8, linestyle="--", color=color)
             ax.fill_between(x_vals, y0, y0 + yw, alpha=0.10, color=color, linewidth=0)
 
-        # dataset label (left)
+        # dataset label
         ax.text(
-            xlim[0] - 0.01 * (xlim[1] - xlim[0]),
+            xlim[0] - 0.012 * (xlim[1] - xlim[0]),
             y0 + ridge_height * 0.55,
             ds_name,
             ha="right",
             va="center",
         )
 
-        ax.hlines(y0, xlim[0], xlim[1], color="black", linewidth=0.6, alpha=0.35)
+        ax.hlines(y0, xlim[0], xlim[1], color="black", linewidth=0.6, alpha=0.30)
 
-    # axis
+    # x axis
     ax.set_xlim(*xlim)
-    ax.set_ylim(-0.35, top_pad_rows + (n - 1) * ridge_gap + ridge_height + 0.8)
     ax.set_xlabel("TRACE Stability Score")
 
-    # x ticks: 0.2 step + larger tick font (only x tick labels)
+    # x ticks: 0.2 step + bigger tick labels (只改 x tick 字号)
     ax.xaxis.set_major_locator(MultipleLocator(0.2))
-    ax.tick_params(axis="x", labelsize=14)  # 只放大 x 轴刻度字体，不动其他字体
+    ax.tick_params(axis="x", labelsize=14)
 
     # hide y axis
     ax.set_yticks([])
     ax.set_ylabel(None)
 
-    # clean look
+    # clean spines
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.spines["left"].set_visible(False)
     ax.grid(False)
 
-    # top horizontal caption-like title (inside figure, above ridges)
-    fig.text(
-        0.5, 0.985,
-        title_text,
-        ha="center",
-        va="top",
-    )
+    # y limits：紧贴内容，减少上下大空白
+    y_min = -0.08
+    y_max = top_pad_rows + (n - 1) * ridge_gap + ridge_height + 0.28
+    ax.set_ylim(y_min, y_max)
 
-    # legend (style-only)
+    # title at top
+    fig.text(0.5, 0.988, title_text, ha="center", va="top")
+
+    # legend: horizontal (2 columns)
     legend_elems = [
         Line2D([0], [0], color="black", lw=2.0, linestyle="-", label="Correct"),
         Line2D([0], [0], color="black", lw=2.0, linestyle="--", label="Incorrect"),
     ]
-    # 放在标题下方一点，避免与标题重叠
-    ax.legend(handles=legend_elems, frameon=False, loc="upper right", bbox_to_anchor=(1.0, 1.02))
+    ax.legend(
+        handles=legend_elems,
+        frameon=False,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.035),
+        ncol=2,
+        columnspacing=1.2,
+        handlelength=2.2,
+    )
 
-    # 给 fig.text 留空间
-    fig.tight_layout(rect=[0.03, 0.05, 0.98, 0.92])
+    # tight layout：给标题+legend留一点点空间，其余尽量吃满
+    fig.tight_layout(rect=[0.04, 0.06, 0.98, 0.90])
 
     pdf_path = out_dir / f"{filename_prefix}.pdf"
     png_path = out_dir / f"{filename_prefix}.png"
@@ -275,7 +276,6 @@ def plot_ridgeline_kde(
 
     print(f"[Saved] {pdf_path}")
     print(f"[Saved] {png_path}")
-
 
 def parse_dataset_list(arg: str):
     items = []
