@@ -230,7 +230,7 @@ def plot_ridgeline_kde(
 
     # x ticks: 0.2 step + bigger tick labels (只改 x tick 字号)
     ax.xaxis.set_major_locator(MultipleLocator(0.2))
-    ax.tick_params(axis="x", labelsize=14)
+    ax.tick_params(axis="x", labelsize=18)
 
     # hide y axis
     ax.set_yticks([])
@@ -249,7 +249,7 @@ def plot_ridgeline_kde(
     ax.set_ylim(y_min, y_max)
 
     # title
-    fig.text(0.5, 0.992, title_text, ha="center", va="top")
+    # fig.text(0.5, 0.992, title_text, ha="center", va="top")
 
     # legend: horizontal (2 columns)
     legend_elems = [
