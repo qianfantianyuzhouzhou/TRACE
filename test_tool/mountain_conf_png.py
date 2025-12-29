@@ -169,11 +169,13 @@ def plot_ridgeline_kde(
         return
 
     # 你现在用于 figure* 右侧 0.3 宽：需要“高”，但别上下空太多
-    fig_h = max(3.0, (n * (ridge_gap + 0.25)) + 1.2) * 1.3
+    # ✅ 更紧凑的高度：4行大概 2.4~2.8 inch（你截图这种 n=4 很合适）
+    fig_h = max(2.2, 0.45 * n + 0.6)
     fig, ax = plt.subplots(figsize=(7.0, fig_h), dpi=300)
 
-    # 顶部内边距（越小越贴顶）
-    top_pad_rows = 0.10  # 原来 0.55 太大了
+    # 顶部内边距更小
+    top_pad_rows = 0.12
+
 
     for i, (ds_name, correct_conf, incorrect_conf) in enumerate(scores_by_ds):
         y0 = (n - 1 - i) * ridge_gap + top_pad_rows
@@ -220,6 +222,7 @@ def plot_ridgeline_kde(
             ds_name,
             ha="right",
             va="center",
+            fontsize=12
         )
 
         ax.hlines(y0, xlim[0], xlim[1], color="black", linewidth=0.6, alpha=0.30)
@@ -243,11 +246,10 @@ def plot_ridgeline_kde(
     ax.grid(False)
 
     # y limits：紧贴内容，减少上下大空白
-    y_min = -0.03
-    # 上边只给一点点呼吸空间
-    y_max = top_pad_rows + (n - 1) * ridge_gap + ridge_height + 0.08
+    y_min = -0.02
+    y_max = top_pad_rows + (n - 1) * ridge_gap + ridge_height + 0.05
     ax.set_ylim(y_min, y_max)
-
+    
     # title
     # fig.text(0.5, 0.992, title_text, ha="center", va="top")
 
@@ -259,20 +261,22 @@ def plot_ridgeline_kde(
     ax.legend(
         handles=legend_elems,
         frameon=False,
-        loc="upper center",
-        bbox_to_anchor=(0.5, 1.020),  # 原来 1.035 更“撑高”
+        loc="upper right",
         ncol=2,
-        columnspacing=1.2,
-        handlelength=2.2,
+        fontsize=16,          # ✅ 图注放大
+        columnspacing=1.0,
+        handlelength=2.4,
+        borderaxespad=0.2,
     )
 
+
     # tight layout：顶部留给标题+图例，但尽量少留
-    fig.tight_layout(rect=[0.06, 0.05, 0.98, 0.93])
+    fig.tight_layout(rect=[0.04, 0.12, 0.98, 0.98])
 
     pdf_path = out_dir / f"{filename_prefix}.pdf"
     png_path = out_dir / f"{filename_prefix}.png"
-    fig.savefig(pdf_path, bbox_inches="tight", pad_inches=0.01)
-    fig.savefig(png_path, bbox_inches="tight", pad_inches=0.01)
+    fig.savefig(pdf_path, bbox_inches="tight", pad_inches=0.005)
+    fig.savefig(png_path, bbox_inches="tight", pad_inches=0.005)
     plt.close(fig)
 
     print(f"[Saved] {pdf_path}")
