@@ -5,6 +5,9 @@ import re
 from collections import defaultdict
 import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.colors as mcolors
 
 # ===== FIX IMPORT PATH (so `from utils...` works when running from test_tool/) =====
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -219,11 +222,21 @@ def main():
         print("Not enough data to plot (one side is empty).")
         return
 
-    # ----- plot: complex-ish boxplot (box + jitter + mean markers + n labels) -----
+
+    # ----- plot: prettier boxplot (box + jitter + mean markers) -----
     data = [np.array(single_all, dtype=float), np.array(ours_all, dtype=float)]
     labels = ["Single-Step", "TRACE"]
 
-    # ✅ 更小尺寸：适合单栏里做 2x2 小图（按需微调）
+    # ✅ colors you specified
+    c_single = "#77A7BB"
+    c_trace  = "#E9AE38"
+    colors = [c_single, c_trace]
+
+    def darken(hex_color, factor=0.75):
+        """factor < 1 -> darker"""
+        rgb = np.array(mcolors.to_rgb(hex_color))
+        return mcolors.to_hex(rgb * factor)
+
     fig, ax = plt.subplots(figsize=(3.3, 2.5), dpi=300)
 
     bp = ax.boxplot(
@@ -232,44 +245,72 @@ def main():
         widths=0.55,
         showfliers=False,
         patch_artist=True,
+        medianprops=dict(color="black", linewidth=1.2),
+        whiskerprops=dict(color="#444444", linewidth=1.1),
+        capprops=dict(color="#444444", linewidth=1.1),
+        boxprops=dict(edgecolor="#444444", linewidth=1.1),
     )
 
-    # jitter scatter
+    # ✅ fill box colors
+    for patch, c in zip(bp["boxes"], colors):
+        patch.set_facecolor(c)
+        patch.set_alpha(0.75)
+
+    # ✅ jitter points (nicer): smaller + better alpha + subtle outline
     rng = np.random.default_rng(0)
-    for i, vals in enumerate(data, start=1):
+    for i, (vals, c) in enumerate(zip(data, colors), start=1):
         x = rng.normal(loc=i, scale=0.06, size=len(vals))
-        ax.scatter(x, vals, s=6, alpha=0.18, linewidths=0)  # ✅ 点略小更紧凑
+        ax.scatter(
+            x, vals,
+            s=10,                 # a bit larger but cleaner
+            alpha=0.28,
+            c=darken(c, 0.7),     # slightly darker than box
+            edgecolors="white",   # white outline looks crisp on print
+            linewidths=0.35,
+            zorder=2
+        )
 
-    # mean markers
+    # ✅ mean markers: white-filled diamond with black edge
     means = [float(np.mean(v)) for v in data]
-    ax.scatter([1, 2], means, s=45, marker="D", zorder=3, label="Mean")  # ✅ 略小
+    ax.scatter(
+        [1, 2], means,
+        s=46,
+        marker="D",
+        facecolors="white",
+        edgecolors="black",
+        linewidths=1.0,
+        zorder=3,
+        label="Mean"
+    )
 
-    # n labels above each box（可选：小图里把 n 放到图内右上角更省空间）
-    # for i, vals in enumerate(data, start=1):
-    #     ax.text(i, 1.02, f"n={len(vals)}", ha="center", va="bottom", fontsize=9)
-
+    # limits / labels
     ax.set_ylim(0.0, 1.08)
-
-    # ✅ 轴注释 16 号
     ax.set_ylabel("Answer Consistency", fontsize=16)
-    # 如果你还有 x 轴标题，就用这一行；否则可以不写
-    # ax.set_xlabel("Method", fontsize=16)
-
-    # ✅ tick 字号建议稍微大一点但别抢空间
     ax.tick_params(axis="both", labelsize=12)
 
-    ax.grid(True, axis="y", linewidth=0.6, alpha=0.35)
+    # ✅ grid nicer
+    ax.grid(True, axis="y", linewidth=0.6, alpha=0.25)
+    ax.set_axisbelow(True)
 
-    # ✅ legend 小图里用更紧的格式
-    ax.legend(frameon=True, loc="lower right", fontsize=10, handlelength=1.2, borderpad=0.3)
+    # ✅ remove top/right spines (clean look)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
 
-    # ✅ 更紧的布局，适合拼 2x2
+    # ✅ legend (compact)
+    ax.legend(
+        frameon=True,
+        loc="lower right",
+        fontsize=10,
+        handlelength=1.1,
+        borderpad=0.25,
+        labelspacing=0.25,
+    )
+
     plt.tight_layout(pad=0.2)
     out_path = "consistency_boxplot_all_ds.png"
     plt.savefig(out_path, dpi=300, bbox_inches="tight", pad_inches=0.01)
     plt.close()
     print(f"\nSaved figure: {out_path}")
-
 
 
 if __name__ == "__main__":
