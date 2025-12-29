@@ -10,18 +10,18 @@ from matplotlib.lines import Line2D
 # -------------------------
 # Defaults
 # -------------------------
-K_TO_PLOT = [4, 5, 6]
 ALPHA_TO_PLOT = 0.7
 
-# 你要画的 6 个数据集（folder_name, display_name）
-# 如果你的目录名不长这样，直接改 folder_name 为真实目录名即可
-
+# 你现在要画的 5 个数据集（已去掉 GPQA）
+# 目录名来自你给的 llm_output 列表；显示名按你的要求做了：
+# - MATH500 -> MATH
+# - OlympiadBench -> 分两行
 DEFAULT_DATASETS = [
-    ("olympiadbench_maths_en", "OlympiadBench"),
+    ("olympiadbench_maths_en", "Olympiad\nBench"),
     ("aime24", "AIME24"),
     ("aime25", "AIME25"),
     ("amc", "AMC23"),
-    ("math", "MATH500"),
+    ("math", "MATH"),
 ]
 
 
@@ -113,7 +113,7 @@ def collect_trace_scores_no_threshold(group, conf_key: str, k: int, alpha: float
             continue
 
         best = None
-        for ans, st in stats.items():
+        for _, st in stats.items():
             freq = st["cnt"] / k
             avg_conf = st["conf_sum"] / st["cnt"]
             s = alpha * freq + (1.0 - alpha) * avg_conf
@@ -131,19 +131,26 @@ def collect_trace_scores_no_threshold(group, conf_key: str, k: int, alpha: float
     return correct_scores, incorrect_scores
 
 
-def plot_ridgeline_kde(
+def plot_ridgeline_kde_acl_single_column(
     scores_by_ds,
     out_dir,
     filename_prefix,
     bw_method="scott",
     xlim=(0.2, 1.0),
     n_grid=400,
-    ridge_height=0.75,   # 每行山峦最大高度
-    ridge_gap=1.05,      # 行间距（越大越不容易重叠）
+    ridge_height=0.60,   # 压缩高度：不改字体，只改“山”的高度
+    ridge_gap=0.85,      # 压缩行距：不改字体，只改行间距
+    title_text=(
+        "TRACE stability score distributions for correct vs. incorrect predictions\n"
+        "across benchmarks (triggered early-exit subset)."
+    ),
 ):
     """
-    Ridgeline (joyplot) with Correct + Incorrect per dataset (same row).
-    scores_by_ds: list of tuples [(display_name, correct_list, incorrect_list), ...] in desired order
+    ACL 单栏友好 ridgeline（不改字体大小）：
+    - 图内顶部放“图注式标题”（避免与 OlympiadBench 重叠）
+    - 数据集名行内/左侧
+    - Correct 实线，Incorrect 虚线
+    - 每数据集归一化峰值（比较形状/位置，不受样本量影响）
     """
     os.makedirs(out_dir, exist_ok=True)
     out_dir = Path(out_dir)
@@ -151,19 +158,13 @@ def plot_ridgeline_kde(
     # x grid
     x_vals = np.linspace(xlim[0], xlim[1], n_grid)
 
-    # prepare colors: one color per dataset (default matplotlib cycle)
+    # color cycle
     prop_cycle = plt.rcParams["axes.prop_cycle"].by_key().get("color", [])
     if not prop_cycle:
-        prop_cycle = ["C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"]
+        prop_cycle = ["C0", "C1", "C2", "C3", "C4", "C5"]
 
-    # style
+    # 注意：这里不改字体大小（按你要求）；只保留 fonttype 设置
     plt.rcParams.update({
-        "font.size": 11,
-        "axes.titlesize": 11,
-        "axes.labelsize": 12,
-        "legend.fontsize": 10,
-        "xtick.labelsize": 11,
-        "ytick.labelsize": 10,
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
     })
@@ -173,19 +174,27 @@ def plot_ridgeline_kde(
         print("[Warn] No datasets to plot.")
         return
 
-    # figure height scales with number of ridges
-    fig_h = max(3.2, 0.55 * n + 1.2)
-    fig, ax = plt.subplots(figsize=(7.0, fig_h), dpi=220)
+    # ACL 单栏宽大约 3.25in；高度按行数自适应（不改字体，只改画布）
+    fig_w = 3.25
+    fig_h = max(2.8, 0.55 * n + 1.15)
+    fig, ax = plt.subplots(figsize=(fig_w, fig_h), dpi=300)
+
+    # 预留顶部给“图内图注”
+    top_pad_rows = 0.85  # 不改字体，靠留白避免重叠
 
     # draw from top to bottom
     for i, (ds_name, correct_conf, incorrect_conf) in enumerate(scores_by_ds):
+        # y baseline for this ridge
         y0 = (n - 1 - i) * ridge_gap
+
+        # 整体下移，给标题留空间
+        y0 += top_pad_rows
+
         color = prop_cycle[i % len(prop_cycle)]
 
         correct_conf = np.asarray(correct_conf, dtype=float)
         incorrect_conf = np.asarray(incorrect_conf, dtype=float)
 
-        # if not enough points, skip KDE but still show label
         has_c = len(correct_conf) >= 2
         has_w = len(incorrect_conf) >= 2
 
@@ -199,7 +208,7 @@ def plot_ridgeline_kde(
             kde_w = gaussian_kde(incorrect_conf, bw_method=bw_method)
             y_w = kde_w(x_vals)
 
-        # normalize within dataset (so heights comparable by shape, not sample count)
+        # normalize within dataset
         peak = 0.0
         if y_c is not None:
             peak = max(peak, float(np.max(y_c)))
@@ -210,50 +219,57 @@ def plot_ridgeline_kde(
 
         if y_c is not None:
             yc = (y_c / peak) * ridge_height
-            ax.plot(x_vals, y0 + yc, linewidth=1.8, linestyle="-", color=color)
+            ax.plot(x_vals, y0 + yc, linewidth=1.6, linestyle="-", color=color)
             ax.fill_between(x_vals, y0, y0 + yc, alpha=0.18, color=color, linewidth=0)
 
         if y_w is not None:
             yw = (y_w / peak) * ridge_height
-            ax.plot(x_vals, y0 + yw, linewidth=1.8, linestyle="--", color=color)
+            ax.plot(x_vals, y0 + yw, linewidth=1.6, linestyle="--", color=color)
             ax.fill_between(x_vals, y0, y0 + yw, alpha=0.10, color=color, linewidth=0)
 
-        # dataset label (left)
+        # dataset label (left) — 贴近一些以压缩横向空间
         ax.text(
-            xlim[0] - 0.01 * (xlim[1] - xlim[0]),
-            y0 + ridge_height * 0.55,
+            xlim[0] - 0.015 * (xlim[1] - xlim[0]),
+            y0 + ridge_height * 0.52,
             ds_name,
             ha="right",
             va="center",
-            fontsize=11,
         )
 
-        # baseline
-        ax.hlines(y0, xlim[0], xlim[1], color="black", linewidth=0.6, alpha=0.35)
+        # baseline line
+        ax.hlines(y0, xlim[0], xlim[1], color="black", linewidth=0.55, alpha=0.28)
 
-    # axis
+    # axis & limits
     ax.set_xlim(*xlim)
-    ax.set_ylim(-0.35, (n - 1) * ridge_gap + ridge_height + 0.35)
+    ax.set_ylim(-0.25, top_pad_rows + (n - 1) * ridge_gap + ridge_height + 0.35)
     ax.set_xlabel("TRACE Stability Score")
 
-    # hide y axis completely
+    # hide y-axis
     ax.set_yticks([])
     ax.set_ylabel(None)
-
-    # clean look
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.spines["left"].set_visible(False)
     ax.grid(False)
 
-    # legend: show only line styles (not per-dataset colors)
-    legend_elems = [
-        Line2D([0], [0], color="black", lw=2.0, linestyle="-", label="Correct"),
-        Line2D([0], [0], color="black", lw=2.0, linestyle="--", label="Incorrect"),
-    ]
-    ax.legend(handles=legend_elems, frameon=False, loc="upper right")
+    # "caption-like" title INSIDE the figure at the top (avoid overlap with first ridge)
+    fig.text(
+        0.5, 0.985,
+        title_text,
+        ha="center",
+        va="top",
+    )
 
-    fig.tight_layout()
+    # legend: only line styles
+    legend_elems = [
+        Line2D([0], [0], color="black", lw=1.8, linestyle="-", label="Correct"),
+        Line2D([0], [0], color="black", lw=1.8, linestyle="--", label="Incorrect"),
+    ]
+    # 放在标题下面一点，不压到最上面的 ridge
+    ax.legend(handles=legend_elems, frameon=False, loc="upper right", bbox_to_anchor=(1.0, 1.02))
+
+    # tight layout but keep room for fig.text
+    fig.tight_layout(rect=[0.02, 0.04, 0.98, 0.93])
 
     pdf_path = out_dir / f"{filename_prefix}.pdf"
     png_path = out_dir / f"{filename_prefix}.png"
@@ -267,7 +283,7 @@ def plot_ridgeline_kde(
 
 def parse_dataset_list(arg: str):
     """
-    Optional: --data_names "folder1:Display1,folder2:Display2,..."
+    --data_names "folder1:Display1,folder2:Display2,..."
     If no ':', folder==display.
     """
     items = []
@@ -296,14 +312,13 @@ def main():
         "--data_names",
         type=str,
         default="",
-        help='Optional override. Example: "olympiadbench_maths_en:OlympiadBench,aime24:AIME24,..."',
+        help='Optional override. Example: "aime24:AIME24,amc:AMC23,math:MATH,..."',
     )
     args = parser.parse_args()
 
     datasets = parse_dataset_list(args.data_names) if args.data_names else DEFAULT_DATASETS
 
-    # output dir
-    out_dir = Path(args.out_dir) if args.out_dir else (Path(args.base_dir) / "trace_score_ridgeline")
+    out_dir = Path(args.out_dir) if args.out_dir else (Path(args.base_dir) / "trace_score_ridgeline_acl_singlecol")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     scores_by_ds = []
@@ -331,9 +346,8 @@ def main():
         print(f"[Info] {display_name}: correct={len(all_correct)}, incorrect={len(all_incorrect)}")
         scores_by_ds.append((display_name, all_correct, all_incorrect))
 
-    # plot
-    filename_prefix = f"trace_ridgeline_k{args.k}_a{args.alpha}"
-    plot_ridgeline_kde(
+    filename_prefix = f"trace_ridgeline_acl_singlecol_k{args.k}_a{args.alpha}"
+    plot_ridgeline_kde_acl_single_column(
         scores_by_ds=scores_by_ds,
         out_dir=out_dir,
         filename_prefix=filename_prefix,
