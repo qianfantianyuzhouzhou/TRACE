@@ -1,6 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
-
+from matplotlib.ticker import FormatStrFormatter
 # =========================
 # 6 datasets × 3 models (NO R1)
 # =========================
@@ -86,7 +86,7 @@ def add_percent_labels(ax, bars, vals_percent):
             f"{v:.1f}",
             ha="center",
             va="bottom",
-            fontsize=9,
+            fontsize=8,   # ← 原来 9，改小
         )
 
 def set_tight_ylim(ax, all_vals_percent, pad=0.7, min_span=2.5):
@@ -136,7 +136,9 @@ for ax, ds in zip(axes, datasets):
         fontsize=11
     )
 
-    ax.set_ylabel("Accuracy (%)")
+    ax.set_ylabel("Accuracy (%)", labelpad=2)     # 越小越靠右（靠近坐标轴）
+    ax.yaxis.set_label_coords(-0.06, 0.5)         # x 越大越靠右；-0.06 可按需微调（比如 -0.05 / -0.04）
+
 
     # x 轴刻度：不斜体 + 尽量不占子图外部高度
     ax.set_xticks(x)
@@ -152,6 +154,10 @@ for ax, ds in zip(axes, datasets):
 
     # tight y range
     set_tight_ylim(ax, all_vals_percent=all_vals, pad=0.7, min_span=2.5)
+
+    if ds == "MATH500":
+        ax.yaxis.set_major_formatter(FormatStrFormatter('%.0f'))  # 不显示小数点
+
 
     # clean look
     ax.spines["top"].set_visible(False)
