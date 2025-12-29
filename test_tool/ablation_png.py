@@ -72,7 +72,7 @@ method_colors = {"TRACE": COL_TRACE, "CTS": COL_CTS, "ACS": COL_ACS}
 # =========================
 group_gap = 0.28   # smaller => tighter spacing between model groups
 bar_width = 0.07   # narrower bars
-inner_sep = 0.07   # smaller => tighter spacing within each group
+inner_sep = 0.04   # smaller => tighter spacing within each group
 
 x = np.arange(len(models)) * group_gap
 offsets = {"TRACE": -inner_sep, "CTS": 0.0, "ACS": inner_sep}
@@ -86,7 +86,7 @@ def add_percent_labels(ax, bars, vals_percent):
             f"{v:.1f}",
             ha="center",
             va="bottom",
-            fontsize=8,   # ← 原来 9，改小
+            fontsize=7,   # ← 原来 9，改小
         )
 
 def set_tight_ylim(ax, all_vals_percent, pad=0.7, min_span=2.5):
@@ -136,7 +136,7 @@ for ax, ds in zip(axes, datasets):
         fontsize=11
     )
 
-    ax.set_ylabel("Accuracy (%)", labelpad=2)     # 越小越靠右（靠近坐标轴）
+    ax.set_ylabel("Accuracy (%)", labelpad=2.5)     # 越小越靠右（靠近坐标轴）
     ax.yaxis.set_label_coords(-0.06, 0.5)         # x 越大越靠右；-0.06 可按需微调（比如 -0.05 / -0.04）
 
 
@@ -150,6 +150,9 @@ for ax, ds in zip(axes, datasets):
         fontfamily="sans-serif",
     )
     ax.tick_params(axis="x", pad=-1)  # 关键：把刻度标签往图内抬一点（减少上下子图重叠）
+
+    # y 轴刻度数字：变小 + 更贴近纵轴
+    ax.tick_params(axis="y", labelsize=9, pad=1)   # labelsize 更小；pad 越小越靠近轴（可试 0 或 -1）
 
 
     # tight y range
