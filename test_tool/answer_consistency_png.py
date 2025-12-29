@@ -221,46 +221,55 @@ def main():
 
     # ----- plot: complex-ish boxplot (box + jitter + mean markers + n labels) -----
     data = [np.array(single_all, dtype=float), np.array(ours_all, dtype=float)]
-    labels = ["Single-step", "Ours (ACS+CTS)"]
+    labels = ["Single-Step", "TRACE"]
 
-    fig, ax = plt.subplots(figsize=(6.2, 4.2))
+    # ✅ 更小尺寸：适合单栏里做 2x2 小图（按需微调）
+    fig, ax = plt.subplots(figsize=(3.3, 2.5), dpi=300)
 
-    # main boxplot
     bp = ax.boxplot(
         data,
         labels=labels,
         widths=0.55,
         showfliers=False,
-        patch_artist=True,  # allow filled boxes (matplotlib default colors)
+        patch_artist=True,
     )
 
-    # jitter scatter (a bit more "rich" visually)
+    # jitter scatter
     rng = np.random.default_rng(0)
     for i, vals in enumerate(data, start=1):
-        # small horizontal jitter
         x = rng.normal(loc=i, scale=0.06, size=len(vals))
-        ax.scatter(x, vals, s=8, alpha=0.18, linewidths=0)
+        ax.scatter(x, vals, s=6, alpha=0.18, linewidths=0)  # ✅ 点略小更紧凑
 
     # mean markers
     means = [float(np.mean(v)) for v in data]
-    ax.scatter([1, 2], means, s=60, marker="D", zorder=3, label="Mean")
+    ax.scatter([1, 2], means, s=45, marker="D", zorder=3, label="Mean")  # ✅ 略小
 
-    # n labels above each box
+    # n labels above each box（可选：小图里把 n 放到图内右上角更省空间）
     for i, vals in enumerate(data, start=1):
-        ax.text(i, 1.03, f"n={len(vals)}", ha="center", va="bottom", fontsize=10)
+        ax.text(i, 1.02, f"n={len(vals)}", ha="center", va="bottom", fontsize=9)
 
     ax.set_ylim(0.0, 1.08)
-    ax.set_ylabel("Answer Consistency (within last K steps)")
+
+    # ✅ 轴注释 16 号
+    ax.set_ylabel("Answer Consistency", fontsize=16)
+    # 如果你还有 x 轴标题，就用这一行；否则可以不写
+    # ax.set_xlabel("Method", fontsize=16)
+
+    # ✅ tick 字号建议稍微大一点但别抢空间
+    ax.tick_params(axis="both", labelsize=12)
+
     ax.grid(True, axis="y", linewidth=0.6, alpha=0.35)
 
-    # a cleaner legend
-    ax.legend(frameon=True, loc="lower right")
+    # ✅ legend 小图里用更紧的格式
+    ax.legend(frameon=True, loc="lower right", fontsize=10, handlelength=1.2, borderpad=0.3)
 
-    plt.tight_layout()
+    # ✅ 更紧的布局，适合拼 2x2
+    plt.tight_layout(pad=0.2)
     out_path = "consistency_boxplot_all_ds.png"
-    plt.savefig(out_path, dpi=300)
+    plt.savefig(out_path, dpi=300, bbox_inches="tight", pad_inches=0.01)
     plt.close()
     print(f"\nSaved figure: {out_path}")
+
 
 
 if __name__ == "__main__":
