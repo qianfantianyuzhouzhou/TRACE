@@ -128,18 +128,27 @@ for ax, ds in zip(axes, datasets):
         )
         add_percent_labels(ax, bars, vals_percent[m])
 
-    ax.set_title(ds)
+    # 数据集名放到图内（顶部空白处）
+    ax.text(
+        0.5, 0.96, ds,
+        transform=ax.transAxes,
+        ha="center", va="top",
+        fontsize=11
+    )
+
     ax.set_ylabel("Accuracy (%)")
 
-    # x tick labels: use sans-serif (黑体优先)，不做 italic
+    # x 轴刻度：不斜体 + 尽量不占子图外部高度
     ax.set_xticks(x)
     ax.set_xticklabels(
         models,
-        rotation=20,
-        ha="right",
+        rotation=0,              # 建议先用 0，最省高度；如果你必须斜着看，再改 15
+        ha="center",
         fontstyle="normal",
         fontfamily="sans-serif",
     )
+    ax.tick_params(axis="x", pad=-1)  # 关键：把刻度标签往图内抬一点（减少上下子图重叠）
+
 
     # tight y range
     set_tight_ylim(ax, all_vals_percent=all_vals, pad=0.7, min_span=2.5)
