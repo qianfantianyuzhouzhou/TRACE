@@ -223,19 +223,18 @@ def main():
         return
 
 
-    # ----- plot: prettier boxplot (box + jitter + mean markers) -----
     data = [np.array(single_all, dtype=float), np.array(ours_all, dtype=float)]
     labels = ["Single-Step", "TRACE"]
 
-    # ✅ colors you specified
+    # box fill colors (given)
     c_single = "#77A7BB"
     c_trace  = "#E9AE38"
-    colors = [c_single, c_trace]
+    box_colors = [c_single, c_trace]
 
-    def darken(hex_color, factor=0.75):
-        """factor < 1 -> darker"""
-        rgb = np.array(mcolors.to_rgb(hex_color))
-        return mcolors.to_hex(rgb * factor)
+    # scatter colors: darker than boxes (as you asked)
+    pt_single = "#2F4F5A"   # deep gray-blue
+    pt_trace  = "#B86B16"   # deep orange
+    pt_colors = [pt_single, pt_trace]
 
     fig, ax = plt.subplots(figsize=(3.3, 2.5), dpi=300)
 
@@ -251,31 +250,28 @@ def main():
         boxprops=dict(edgecolor="#444444", linewidth=1.1),
     )
 
-    # ✅ fill box colors
-    for patch, c in zip(bp["boxes"], colors):
+    # fill boxes
+    for patch, c in zip(bp["boxes"], box_colors):
         patch.set_facecolor(c)
-        patch.set_alpha(0.75)
+        patch.set_alpha(0.80)
 
-    # ✅ jitter points (nicer): smaller + better alpha + subtle outline
-    rng = np.random.default_rng(0)
-    for i, (vals, c) in enumerate(zip(data, colors), start=1):
-        x = rng.normal(loc=i, scale=0.06, size=len(vals))
+    # ✅ plain points (no jitter): fixed x=1 and x=2
+    for i, (vals, cpt) in enumerate(zip(data, pt_colors), start=1):
         ax.scatter(
-            x, vals,
-            s=10,                 # a bit larger but cleaner
-            alpha=0.28,
-            c=darken(c, 0.7),     # slightly darker than box
-            edgecolors="white",   # white outline looks crisp on print
-            linewidths=0.35,
+            np.full_like(vals, i, dtype=float),
+            vals,
+            s=10,            # small points
+            alpha=0.35,      # avoid turning into a solid bar
+            c=cpt,
+            linewidths=0,
             zorder=2
         )
 
-    # ✅ mean markers: white-filled diamond with black edge
+    # mean markers: white diamond w/ black edge
     means = [float(np.mean(v)) for v in data]
     ax.scatter(
         [1, 2], means,
-        s=46,
-        marker="D",
+        s=46, marker="D",
         facecolors="white",
         edgecolors="black",
         linewidths=1.0,
@@ -283,35 +279,22 @@ def main():
         label="Mean"
     )
 
-    # limits / labels
     ax.set_ylim(0.0, 1.08)
     ax.set_ylabel("Answer Consistency", fontsize=16)
     ax.tick_params(axis="both", labelsize=12)
 
-    # ✅ grid nicer
     ax.grid(True, axis="y", linewidth=0.6, alpha=0.25)
     ax.set_axisbelow(True)
-
-    # ✅ remove top/right spines (clean look)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
-    # ✅ legend (compact)
-    ax.legend(
-        frameon=True,
-        loc="lower right",
-        fontsize=10,
-        handlelength=1.1,
-        borderpad=0.25,
-        labelspacing=0.25,
-    )
+    ax.legend(frameon=True, loc="lower right", fontsize=10, handlelength=1.1, borderpad=0.25)
 
     plt.tight_layout(pad=0.2)
     out_path = "consistency_boxplot_all_ds.png"
     plt.savefig(out_path, dpi=300, bbox_inches="tight", pad_inches=0.01)
     plt.close()
     print(f"\nSaved figure: {out_path}")
-
 
 if __name__ == "__main__":
     main()
