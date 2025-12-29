@@ -79,17 +79,10 @@ def plot_confidence_kde(
     Paper-style KDE plot: Correct vs Incorrect confidence distributions.
     Saves both PDF and PNG.
     """
-    import os
-    from pathlib import Path
-    from statistics import mean
-    import numpy as np
-    import matplotlib.pyplot as plt
-    from scipy.stats import gaussian_kde
-
     os.makedirs(out_dir, exist_ok=True)
     out_dir = Path(out_dir)
 
-    # ---- Sanity check ----
+    # Basic sanity checks
     n_c = len(correct_conf)
     n_w = len(incorrect_conf)
     total = n_c + n_w
@@ -102,7 +95,7 @@ def plot_confidence_kde(
         print("[Warn] Not enough samples to draw KDE (need >=2 per class).")
         return
 
-    # ---- KDE preparation ----
+    # Prepare KDE
     correct_conf = np.asarray(correct_conf, dtype=float)
     incorrect_conf = np.asarray(incorrect_conf, dtype=float)
 
@@ -117,39 +110,35 @@ def plot_confidence_kde(
     plt.rcParams.update({
         "font.size": 11,
         "axes.titlesize": 11,
-        "axes.labelsize": 14,     # 🔑 放大坐标轴标签字体
+        "axes.labelsize": 11,
         "legend.fontsize": 10,
-        "xtick.labelsize": 12,    # 🔑 放大横坐标刻度
+        "xtick.labelsize": 10,
         "ytick.labelsize": 10,
-        "pdf.fonttype": 42,
+        "pdf.fonttype": 42,   # embed fonts nicely
         "ps.fonttype": 42,
     })
 
     fig, ax = plt.subplots(figsize=(5.2, 3.2), dpi=200)
 
-    # KDE curves
-    ax.plot(x_vals, y_c, linewidth=2.0, label="Correct")
+    # Lines (no hard-coded colors in your requirement; matplotlib default cycle is OK)
+    line_c, = ax.plot(x_vals, y_c, linewidth=2.0, label="Correct")
     ax.fill_between(x_vals, 0, y_c, alpha=0.20)
 
-    ax.plot(x_vals, y_w, linewidth=2.0, label="Incorrect")
+    line_w, = ax.plot(x_vals, y_w, linewidth=2.0, label="Incorrect")
     ax.fill_between(x_vals, 0, y_w, alpha=0.20)
 
-    # ---- Axis control ----
-    ax.set_xlabel("TRACE Stability Score", labelpad=6)  # 🔑 更清晰的横轴语义
+    ax.set_xlabel("Confidence")
+    ax.set_ylabel("Density")
+
     ax.set_xlim(*xlim)
+    ax.set_ylim(bottom=0)
 
-    # ❌ 不显示 y 轴（你明确说没意义）
-    ax.set_yticks([])
-    ax.set_ylabel(None)
-
-    # Clean paper look
+    # Cleaner look for papers
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.spines["left"].set_visible(False)  # 🔑 y 轴 spine 也去掉
     ax.grid(False)
 
     ax.legend(frameon=False, loc="upper left")
-
     fig.tight_layout()
 
     pdf_path = out_dir / f"{filename_prefix}.pdf"
@@ -160,7 +149,6 @@ def plot_confidence_kde(
 
     print(f"[Saved] {pdf_path}")
     print(f"[Saved] {png_path}")
-
 
 
 def load_jsonl(path):
@@ -217,7 +205,6 @@ def main():
     # log_entries = sorted(log_entries, key=lambda x: x[0].get("tree_id", -1) if x else -1)
 
     correct_conf, incorrect_conf = extract_confidences(log_entries, conf_key=args.conf_key)
-
 
     plot_confidence_kde(
         correct_conf=correct_conf,

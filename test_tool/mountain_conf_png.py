@@ -16,12 +16,12 @@ ALPHA_TO_PLOT = 0.7
 # 你要画的 6 个数据集（folder_name, display_name）
 # 如果你的目录名不长这样，直接改 folder_name 为真实目录名即可
 DEFAULT_DATASETS = [
-    ("OlympiadBench", "OlympiadBench"),
-    ("AIME24", "AIME24"),
-    ("AIME25", "AIME25"),
-    ("AMC23", "AMC23"),
-    ("GPQA-D", "GPQA-D"),
-    ("MATH500", "MATH500"),
+    ("olympiadbench_maths_en", "OlympiadBench"),
+    ("aime24", "AIME24"),
+    ("aime25", "AIME25"),
+    ("amc", "AMC23"),
+    ("gpqa", "GPQA-D"),
+    ("math", "MATH500"),
 ]
 
 
