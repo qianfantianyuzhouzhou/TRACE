@@ -93,6 +93,7 @@ for ax, model in zip(axes, models_in_order):
     # remove per-axes labels; we'll use global labels
     ax.set_xlabel("")
     ax.set_ylabel("")
+    ax.tick_params(axis="y", pad=1)
 
 # Global axis labels (single-column friendly)
 fig.supxlabel("Window size K", y=0.06)
@@ -103,10 +104,10 @@ handles, labels = axes[0].get_legend_handles_labels()
 fig.legend(
     handles, labels,
     loc="upper center",
-    bbox_to_anchor=(0.5, 1.02),
+    bbox_to_anchor=(0.5, 0.985),  # ✅ 更靠下（原 1.02）
     ncol=3,
     frameon=False,
-    fontsize=9,          # smaller legend font
+    fontsize=9,
     handlelength=1.6,
     columnspacing=0.9,
 )
