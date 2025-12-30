@@ -61,7 +61,9 @@ plt.rcParams.update({
     "axes.unicode_minus": False,
 })
 
-# single-column
+# -------------------------
+# Figure: single-column 2x2
+# -------------------------
 fig, axes = plt.subplots(2, 2, figsize=(3.25, 4.10), dpi=300, sharex=True)
 axes = axes.flatten()
 
@@ -72,7 +74,8 @@ for ax, model in zip(axes, models_in_order):
         y = np.array(ds_map[ds], dtype=float) * 100.0
         ax.plot(K, y, marker="o", linewidth=1.6, markersize=3.0, label=ds)
 
-    ax.set_title(model)
+    # Title: move slightly into the subplot to avoid overlapping legend
+    ax.set_title(model, pad=1)
 
     ax.set_xticks(K)
     ax.set_xlim(K.min(), K.max())
@@ -81,39 +84,46 @@ for ax, model in zip(axes, models_in_order):
     ax.spines["right"].set_visible(False)
     ax.grid(False)
 
+    # Crop lower y-range for top row models
     if model in ["Qwen3-8B", "Qwen3-4B"]:
         ax.set_ylim(50, 100)
     else:
         ax.set_ylim(30, 100)
 
-# ✅ 关键：清掉每个子图的 xlabel/ylabel（避免叠加）
-for ax in axes:
+    # remove per-axes labels; we'll use global labels
     ax.set_xlabel("")
     ax.set_ylabel("")
 
-# ✅ 全局轴标签（只出现一次）
+# Global axis labels (single-column friendly)
+fig.supxlabel("Window size K", y=0.06)
+fig.supylabel("Accuracy (%)", x=0.03)
+
+# Global legend: centered, slightly higher to avoid titles
 handles, labels = axes[0].get_legend_handles_labels()
 fig.legend(
     handles, labels,
     loc="upper center",
+    bbox_to_anchor=(0.5, 1.02),
     ncol=3,
     frameon=False,
-    fontsize=9,          # ✅ legend 字体更小
-    handlelength=1.6,    # ✅ 线段更短一点
-    columnspacing=0.9,   # ✅ 列间距更紧一点
-    bbox_to_anchor=(0.5, 0.995),
+    fontsize=9,          # smaller legend font
+    handlelength=1.6,
+    columnspacing=0.9,
 )
 
-# spacing: slightly larger gaps between subplots
+# Spacing: a bit larger gaps + more headroom
 fig.subplots_adjust(
     left=0.18, right=0.995,
-    bottom=0.16, top=0.86,
-    wspace=0.34,         # ✅ 横向子图间距更大（原 0.28）
-    hspace=0.38          # ✅ 纵向子图间距更大（原 0.30）
+    bottom=0.16, top=0.80,
+    wspace=0.34, hspace=0.38
 )
 
+# Save to current directory
+out_pdf = Path("k_sensitivity_2x2_singlecol_compact.pdf")
 out_png = Path("k_sensitivity_2x2_singlecol_compact.png")
+fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.02)
 fig.savefig(out_png, bbox_inches="tight", pad_inches=0.02)
 plt.close(fig)
 
+print(f"[Saved] {out_pdf.resolve()}")
 print(f"[Saved] {out_png.resolve()}")
