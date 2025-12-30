@@ -43,7 +43,7 @@ data = {
 }
 
 models_in_order = ["Qwen3-8B", "Qwen3-4B", "Gemini2.5", "R1-Distill-Llama"]
-datasets_order = ["OlympiadBench", "AIME24", "AIME25", "AMC23", "GPQA-D", "MATH"]
+datasets_order = ["OlympiadBench", "AIME24", "AIME25", "AMC23","MATH", "GPQA-D"]
 
 # -------------------------
 # Style (match your ablation style)
