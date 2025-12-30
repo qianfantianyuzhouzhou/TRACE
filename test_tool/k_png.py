@@ -92,24 +92,24 @@ for ax in axes:
     ax.set_ylabel("")
 
 # ✅ 全局轴标签（只出现一次）
-fig.supxlabel("Window size K", y=0.06)   # y 越小越靠下，可微调 0.05~0.08
-fig.supylabel("Accuracy (%)", x=0.03)    # x 越小越靠左，可微调 0.02~0.05
-
-# legend (top center)
 handles, labels = axes[0].get_legend_handles_labels()
 fig.legend(
     handles, labels,
     loc="upper center",
     ncol=3,
     frameon=False,
+    fontsize=9,          # ✅ legend 字体更小
+    handlelength=1.6,    # ✅ 线段更短一点
+    columnspacing=0.9,   # ✅ 列间距更紧一点
     bbox_to_anchor=(0.5, 0.995),
 )
 
-# ✅ 给全局 xlabel/ylabel 和 legend 留空间
+# spacing: slightly larger gaps between subplots
 fig.subplots_adjust(
-    left=0.18, right=0.995,   # left 增大一点给 supylabel
-    bottom=0.16, top=0.86,    # bottom 增大一点给 supxlabel
-    wspace=0.28, hspace=0.30
+    left=0.18, right=0.995,
+    bottom=0.16, top=0.86,
+    wspace=0.34,         # ✅ 横向子图间距更大（原 0.28）
+    hspace=0.38          # ✅ 纵向子图间距更大（原 0.30）
 )
 
 out_png = Path("k_sensitivity_2x2_singlecol_compact.png")
