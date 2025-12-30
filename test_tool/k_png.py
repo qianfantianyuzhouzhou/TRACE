@@ -43,27 +43,36 @@ data = {
 }
 
 models_in_order = ["Qwen3-8B", "Qwen3-4B", "Gemini2.5", "R1-Distill-Llama"]
-datasets_order = ["OlympiadBench", "AIME24", "AIME25", "AMC23", "MATH", "GPQA-D"]
+datasets_order = ["OlympiadBench", "AIME24", "AIME25", "AMC23","MATH", "GPQA-D"]
 
+# -------------------------
+# Style (match your ablation style)
+# -------------------------
 plt.rcParams.update({
     "font.size": 11,
     "axes.labelsize": 11,
     "axes.titlesize": 11,
     "xtick.labelsize": 10,
     "ytick.labelsize": 10,
-    "legend.fontsize": 9,          # legend 小一点
+    "legend.fontsize": 10,
     "pdf.fonttype": 42,
     "ps.fonttype": 42,
     "font.sans-serif": ["SimHei", "Heiti SC", "Microsoft YaHei", "Arial", "DejaVu Sans"],
     "axes.unicode_minus": False,
 })
 
+# ===== colors from matplotlib cycle =====
 prop_cycle = plt.rcParams["axes.prop_cycle"].by_key().get("color", [])
 if not prop_cycle:
     prop_cycle = ["C0", "C1", "C2", "C3", "C4", "C5"]
+
+# 保证每个数据集颜色在所有子图里一致
 ds_color = {ds: prop_cycle[i % len(prop_cycle)] for i, ds in enumerate(datasets_order)}
 
-fig, axes = plt.subplots(2, 2, figsize=(3.25, 3.85), dpi=300, sharex=True, sharey=True)
+# -------------------------
+# Figure: single-column 2x2
+# -------------------------
+fig, axes = plt.subplots(2, 2, figsize=(3.25, 4.10), dpi=300, sharex=True)
 axes = axes.flatten()
 
 for ax, model in zip(axes, models_in_order):
@@ -71,61 +80,57 @@ for ax, model in zip(axes, models_in_order):
 
     for ds in datasets_order:
         y = np.array(ds_map[ds], dtype=float) * 100.0
-
         ax.plot(
             K, y,
-            linewidth=1.2,          # ✅ 细一点更干净
-            alpha=0.95,
-            color=ds_color[ds],
+            marker="o",
+            linewidth=1.6,
+            markersize=3.0,
             label=ds,
+            color=ds_color[ds],   # ✅ 使用 prop_cycle 颜色
         )
 
-        # ✅ 只在两端加小 marker，减少“脏”
-        ax.plot([K[0], K[-1]], [y[0], y[-1]],
-                linestyle="None", marker="o", markersize=2.4,
-                color=ds_color[ds], alpha=0.95)
-
     ax.set_title(model, pad=1)
+
     ax.set_xticks(K)
     ax.set_xlim(K.min(), K.max())
 
-    # ✅ 统一 y 轴范围（论文图更统一）
-    ax.set_ylim(30, 100)
-    ax.set_yticks([40, 60, 80, 100])
-
-    # clean look
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
+    ax.grid(False)
 
-    # ✅ 只开 y 方向浅网格（更像 paper）
-    ax.grid(axis="y", linewidth=0.6, alpha=0.25)
+    if model in ["Qwen3-8B", "Qwen3-4B"]:
+        ax.set_ylim(50, 100)
+    else:
+        ax.set_ylim(30, 100)
 
     ax.set_xlabel("")
     ax.set_ylabel("")
     ax.tick_params(axis="y", pad=1)
 
-fig.supxlabel("Window size $K$", y=0.045)
-fig.supylabel("Accuracy (\%)", x=0.03)
+fig.supxlabel("Window size K", y=0.04)
+fig.supylabel("Accuracy (%)", x=0.03)
 
 handles, labels = axes[0].get_legend_handles_labels()
 fig.legend(
     handles, labels,
     loc="upper center",
-    bbox_to_anchor=(0.5, 0.985),   # ✅ 真正居中
+    bbox_to_anchor=(0.55, 0.975),
     ncol=3,
     frameon=False,
-    handlelength=1.4,
-    columnspacing=0.8,
+    fontsize=9,
+    handlelength=1.6,
+    columnspacing=0.9,
 )
 
 fig.subplots_adjust(
     left=0.18, right=0.995,
     bottom=0.14, top=0.82,
-    wspace=0.30, hspace=0.32
+    wspace=0.26,
+    hspace=0.28
 )
 
-out_pdf = Path("k_sensitivity_2x2_singlecol_clean.pdf")
-out_png = Path("k_sensitivity_2x2_singlecol_clean.png")
+out_pdf = Path("k_sensitivity_2x2_singlecol_compact_cyclecolor.pdf")
+out_png = Path("k_sensitivity_2x2_singlecol_compact_cyclecolor.png")
 fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.02)
 fig.savefig(out_png, bbox_inches="tight", pad_inches=0.02)
 plt.close(fig)
