@@ -61,6 +61,14 @@ plt.rcParams.update({
     "axes.unicode_minus": False,
 })
 
+# ===== colors from matplotlib cycle =====
+prop_cycle = plt.rcParams["axes.prop_cycle"].by_key().get("color", [])
+if not prop_cycle:
+    prop_cycle = ["C0", "C1", "C2", "C3", "C4", "C5"]
+
+# 保证每个数据集颜色在所有子图里一致
+ds_color = {ds: prop_cycle[i % len(prop_cycle)] for i, ds in enumerate(datasets_order)}
+
 # -------------------------
 # Figure: single-column 2x2
 # -------------------------
@@ -72,9 +80,15 @@ for ax, model in zip(axes, models_in_order):
 
     for ds in datasets_order:
         y = np.array(ds_map[ds], dtype=float) * 100.0
-        ax.plot(K, y, marker="o", linewidth=1.6, markersize=3.0, label=ds)
+        ax.plot(
+            K, y,
+            marker="o",
+            linewidth=1.6,
+            markersize=3.0,
+            label=ds,
+            color=ds_color[ds],   # ✅ 使用 prop_cycle 颜色
+        )
 
-    # Title: move slightly into the subplot to avoid overlapping legend
     ax.set_title(model, pad=1)
 
     ax.set_xticks(K)
@@ -84,27 +98,23 @@ for ax, model in zip(axes, models_in_order):
     ax.spines["right"].set_visible(False)
     ax.grid(False)
 
-    # Crop lower y-range for top row models
     if model in ["Qwen3-8B", "Qwen3-4B"]:
         ax.set_ylim(50, 100)
     else:
         ax.set_ylim(30, 100)
 
-    # remove per-axes labels; we'll use global labels
     ax.set_xlabel("")
     ax.set_ylabel("")
     ax.tick_params(axis="y", pad=1)
 
-# Global axis labels (single-column friendly)
 fig.supxlabel("Window size K", y=0.04)
 fig.supylabel("Accuracy (%)", x=0.03)
 
-# Global legend: centered, slightly higher to avoid titles
 handles, labels = axes[0].get_legend_handles_labels()
 fig.legend(
     handles, labels,
     loc="upper center",
-    bbox_to_anchor=(0.55, 0.975),  # ✅ 更靠下（原 1.02）
+    bbox_to_anchor=(0.55, 0.975),
     ncol=3,
     frameon=False,
     fontsize=9,
@@ -112,17 +122,15 @@ fig.legend(
     columnspacing=0.9,
 )
 
-# Spacing: a bit larger gaps + more headroom
 fig.subplots_adjust(
     left=0.18, right=0.995,
     bottom=0.14, top=0.82,
-    wspace=0.26,   # 原 0.34 -> 更紧
-    hspace=0.28    # 原 0.38 -> 更紧
+    wspace=0.26,
+    hspace=0.28
 )
 
-# Save to current directory
-out_pdf = Path("k_sensitivity_2x2_singlecol_compact.pdf")
-out_png = Path("k_sensitivity_2x2_singlecol_compact.png")
+out_pdf = Path("k_sensitivity_2x2_singlecol_compact_cyclecolor.pdf")
+out_png = Path("k_sensitivity_2x2_singlecol_compact_cyclecolor.png")
 fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.02)
 fig.savefig(out_png, bbox_inches="tight", pad_inches=0.02)
 plt.close(fig)
