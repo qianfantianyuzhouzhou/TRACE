@@ -96,7 +96,7 @@ for ax, model in zip(axes, models_in_order):
     ax.tick_params(axis="y", pad=1)
 
 # Global axis labels (single-column friendly)
-fig.supxlabel("Window size K", y=0.06)
+fig.supxlabel("Window size K", y=0.04)
 fig.supylabel("Accuracy (%)", x=0.03)
 
 # Global legend: centered, slightly higher to avoid titles
