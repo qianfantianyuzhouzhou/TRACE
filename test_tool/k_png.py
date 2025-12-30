@@ -104,7 +104,7 @@ handles, labels = axes[0].get_legend_handles_labels()
 fig.legend(
     handles, labels,
     loc="upper center",
-    bbox_to_anchor=(0.6, 0.975),  # ✅ 更靠下（原 1.02）
+    bbox_to_anchor=(0.55, 0.975),  # ✅ 更靠下（原 1.02）
     ncol=3,
     frameon=False,
     fontsize=9,
