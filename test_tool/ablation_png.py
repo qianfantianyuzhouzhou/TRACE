@@ -118,9 +118,7 @@ fig.subplots_adjust(
 # Save to current directory
 out_png = Path("k_sensitivity_2x2_singlecol_compact.png")
 out_pdf = Path("k_sensitivity_2x2_singlecol_compact.pdf")
-fig.savefig(out_png, bbox_inches="tight", pad_inches=0.02)
 fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.02)
 plt.close(fig)
 
-print(f"[Saved] {out_png.resolve()}")
 print(f"[Saved] {out_pdf.resolve()}")
