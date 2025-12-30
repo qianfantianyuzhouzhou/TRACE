@@ -57,15 +57,11 @@ plt.rcParams.update({
     "legend.fontsize": 10,
     "pdf.fonttype": 42,
     "ps.fonttype": 42,
-    # optional: Chinese 黑体 fallback
     "font.sans-serif": ["SimHei", "Heiti SC", "Microsoft YaHei", "Arial", "DejaVu Sans"],
     "axes.unicode_minus": False,
 })
 
-# -------------------------
-# Figure: single-column (similar compactness)
-# -------------------------
-# 单栏宽 ~3.25in；2x2 需要更高一点避免拥挤
+# single-column
 fig, axes = plt.subplots(2, 2, figsize=(3.25, 4.10), dpi=300, sharex=True)
 axes = axes.flatten()
 
@@ -81,44 +77,43 @@ for ax, model in zip(axes, models_in_order):
     ax.set_xticks(K)
     ax.set_xlim(K.min(), K.max())
 
-    # clean look like your ablation
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.grid(False)
 
-    # Requirement: top row remove 30–50 region
     if model in ["Qwen3-8B", "Qwen3-4B"]:
         ax.set_ylim(50, 100)
     else:
         ax.set_ylim(30, 100)
 
-# Axis labels (keep compact; single-column)
-axes[2].set_xlabel("Window size K")
-axes[3].set_xlabel("Window size K")
-axes[0].set_ylabel("Accuracy (%)")
-axes[2].set_ylabel("Accuracy (%)")
+# ✅ 关键：清掉每个子图的 xlabel/ylabel（避免叠加）
+for ax in axes:
+    ax.set_xlabel("")
+    ax.set_ylabel("")
 
-# Global legend (top center, like your ablation)
+# ✅ 全局轴标签（只出现一次）
+fig.supxlabel("Window size K", y=0.06)   # y 越小越靠下，可微调 0.05~0.08
+fig.supylabel("Accuracy (%)", x=0.03)    # x 越小越靠左，可微调 0.02~0.05
+
+# legend (top center)
 handles, labels = axes[0].get_legend_handles_labels()
 fig.legend(
     handles, labels,
     loc="upper center",
-    ncol=3,              # 单栏太窄，6列会爆；3列更接近你的 ablation 风格
+    ncol=3,
     frameon=False,
     bbox_to_anchor=(0.5, 0.995),
 )
 
-# Spacing similar to your ablation compactness
+# ✅ 给全局 xlabel/ylabel 和 legend 留空间
 fig.subplots_adjust(
-    left=0.14, right=0.995,
-    bottom=0.11, top=0.86,
+    left=0.18, right=0.995,   # left 增大一点给 supylabel
+    bottom=0.16, top=0.86,    # bottom 增大一点给 supxlabel
     wspace=0.28, hspace=0.30
 )
 
-# Save to current directory
 out_png = Path("k_sensitivity_2x2_singlecol_compact.png")
-out_pdf = Path("k_sensitivity_2x2_singlecol_compact.pdf")
-fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.02)
+fig.savefig(out_png, bbox_inches="tight", pad_inches=0.02)
 plt.close(fig)
 
-print(f"[Saved] {out_pdf.resolve()}")
+print(f"[Saved] {out_png.resolve()}")
