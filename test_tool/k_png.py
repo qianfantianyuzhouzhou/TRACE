@@ -115,8 +115,9 @@ fig.legend(
 # Spacing: a bit larger gaps + more headroom
 fig.subplots_adjust(
     left=0.18, right=0.995,
-    bottom=0.16, top=0.80,
-    wspace=0.34, hspace=0.38
+    bottom=0.14, top=0.82,
+    wspace=0.26,   # 原 0.34 -> 更紧
+    hspace=0.28    # 原 0.38 -> 更紧
 )
 
 # Save to current directory
