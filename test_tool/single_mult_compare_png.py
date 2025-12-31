@@ -61,7 +61,7 @@ plt.rcParams.update({
     "lines.markersize": 4,   # ⬅️ 小实心点
 })
 
-plt.figure(figsize=(3.3, 2.8))
+plt.figure(figsize=(3.3, 2.0))
 
 # Single-step confidence: circle
 plt.plot(

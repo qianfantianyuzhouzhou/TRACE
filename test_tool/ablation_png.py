@@ -1,53 +1,48 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from pathlib import Path
-
-# -------------------------
-# Data (from your message)
-# -------------------------
-K = np.array([4, 5, 6, 7, 8], dtype=int)
+from matplotlib.ticker import FormatStrFormatter
+# =========================
+# 6 datasets × 3 models (NO R1)
+# =========================
+models = ["Qwen3-8B", "Qwen3-4B", "Gemini2.5"]  # Gemini2.5-flash -> Gemini2.5
 
 data = {
-    "Qwen3-8B": {
-        "OlympiadBench": [0.786, 0.797, 0.798, 0.798, 0.803],
-        "AIME24": [0.633, 0.653, 0.663, 0.677, 0.690],
-        "AIME25": [0.536, 0.540, 0.540, 0.566, 0.585],
-        "AMC23":  [0.962, 0.964, 0.965, 0.965, 0.965],
-        "GPQA-D": [0.520, 0.535, 0.555, 0.555, 0.566],
-        "MATH":   [0.937, 0.931, 0.931, 0.939, 0.939],
+    "OlympiadBench": {
+        "TRACE": [0.7843, 0.7517, 0.7707],
+        "CTS":   [0.7742, 0.7383, 0.7520],
+        "ACS":   [0.7676, 0.7350, 0.7490],
     },
-    "Qwen3-4B": {
-        "OlympiadBench": [0.734, 0.754, 0.767, 0.767, 0.768],
-        "AIME24": [0.643, 0.656, 0.663, 0.663, 0.663],
-        "AIME25": [0.507, 0.510, 0.520, 0.533, 0.533],
-        "AMC23":  [0.916, 0.920, 0.925, 0.925, 0.925],
-        "GPQA-D": [0.535, 0.541, 0.546, 0.540, 0.546],
-        "MATH":   [0.912, 0.914, 0.920, 0.922, 0.936],
+    "AIME24": {
+        "TRACE": [0.6207, 0.6900, 0.7560],
+        "CTS":   [0.6207, 0.6433, 0.7010],
+        "ACS":   [0.5862, 0.6233, 0.7230],
     },
-    "Gemini2.5": {
-        "OlympiadBench": [0.747, 0.761, 0.768, 0.768, 0.768],
-        "AIME24": [0.743, 0.766, 0.766, 0.766, 0.766],
-        "AIME25": [0.610, 0.615, 0.624, 0.631, 0.631],
-        "AMC23":  [0.960, 0.975, 0.985, 0.985, 0.989],
-        "GPQA-D": [0.685, 0.710, 0.700, 0.710, 0.720],
-        "MATH":   [0.918, 0.924, 0.926, 0.926, 0.928],
+    "AIME25": {
+        "TRACE": [0.6136, 0.5120, 0.6667],
+        "CTS":   [0.5909, 0.4100, 0.6301],
+        "ACS":   [0.5455, 0.4767, 0.6330],
     },
-    "R1-Distill-Llama": {
-        "OlympiadBench": [0.578, 0.581, 0.583, 0.583, 0.581],
-        "AIME24": [0.409, 0.414, 0.420, 0.423, 0.433],
-        "AIME25": [0.319, 0.322, 0.333, 0.333, 0.333],
-        "AMC23":  [0.875, 0.895, 0.905, 0.925, 0.925],
-        "GPQA-D": [0.483, 0.492, 0.495, 0.505, 0.505],
-        "MATH":   [0.844, 0.850, 0.848, 0.852, 0.854],
+    "AMC23": {
+        "TRACE": [0.9706, 0.8889, 0.9167],
+        "CTS":   [0.9606, 0.8611, 0.8611],
+        "ACS":   [0.9412, 0.8611, 0.8710],
+    },
+    "GPQA-D": {
+        "TRACE": [0.5567, 0.5361, 0.7245],
+        "CTS":   [0.5412, 0.5052, 0.6939],
+        "ACS":   [0.5412, 0.5206, 0.6670],
+    },
+    "MATH500": {
+        "TRACE": [0.9517, 0.9009, 0.9105],
+        "CTS":   [0.9217, 0.8905, 0.8765],
+        "ACS":   [0.9257, 0.9022, 0.8820],
     },
 }
+datasets = list(data.keys())  # exactly 6
 
-models_in_order = ["Qwen3-8B", "Qwen3-4B", "Gemini2.5", "R1-Distill-Llama"]
-datasets_order = ["OlympiadBench", "AIME24", "AIME25", "AMC23", "GPQA-D", "MATH"]
-
-# -------------------------
-# Style (match your ablation style)
-# -------------------------
+# =========================
+# Plot style (font sizes unchanged)
+# =========================
 plt.rcParams.update({
     "font.size": 11,
     "axes.labelsize": 11,
@@ -57,63 +52,137 @@ plt.rcParams.update({
     "legend.fontsize": 10,
     "pdf.fonttype": 42,
     "ps.fonttype": 42,
+
+    # Prefer Chinese "黑体" if available; fall back to common sans-serif fonts
     "font.sans-serif": ["SimHei", "Heiti SC", "Microsoft YaHei", "Arial", "DejaVu Sans"],
     "axes.unicode_minus": False,
 })
 
-# single-column
-fig, axes = plt.subplots(2, 2, figsize=(3.25, 4.10), dpi=300, sharex=True)
+# Colors (fixed as requested)
+COL_TRACE = "#E9AE38"  # ours
+COL_CTS   = "#77A7BB"
+COL_ACS   = "#C3C3C3"
+
+methods = ["TRACE", "CTS", "ACS"]
+method_labels = {"TRACE": "TRACE", "CTS": "CTS-only", "ACS": "ACS-only"}
+method_colors = {"TRACE": COL_TRACE, "CTS": COL_CTS, "ACS": COL_ACS}
+
+# =========================
+# Compactness controls
+# =========================
+group_gap = 0.23   # smaller => tighter spacing between model groups
+bar_width = 0.07   # narrower bars
+inner_sep = 0.07   # smaller => tighter spacing within each group
+
+x = np.arange(len(models)) * group_gap
+offsets = {"TRACE": -inner_sep, "CTS": 0.0, "ACS": inner_sep}
+
+def add_percent_labels(ax, bars, vals_percent):
+    # label bars with 1 decimal percentage point (e.g., 78.4)
+    for b, v in zip(bars, vals_percent):
+        ax.text(
+            b.get_x() + b.get_width() / 2,
+            b.get_height() + 0.12,
+            f"{v:.1f}",
+            ha="center",
+            va="bottom",
+            fontsize=7,   # ← 原来 9，改小
+        )
+
+def set_tight_ylim(ax, all_vals_percent, pad=0.7, min_span=2.5):
+    """
+    Tight y-range to highlight small differences.
+    pad/min_span are in percentage points.
+    """
+    vmin = float(np.nanmin(all_vals_percent))
+    vmax = float(np.nanmax(all_vals_percent))
+    span = vmax - vmin
+    span = max(span + 2 * pad, min_span)
+
+    mid = (vmin + vmax) / 2.0
+    lo = max(0.0, mid - span / 2.0)
+    hi = min(100.0, mid + span / 2.0)
+
+    ax.set_ylim(lo, hi)
+
+# =========================
+# 2×3 layout (make figure physically smaller WITHOUT changing font sizes)
+# =========================
+# Smaller figsize + higher dpi is a good combo for paper figures
+fig, axes = plt.subplots(2, 3, figsize=(9.5, 4.6), dpi=300)
 axes = axes.flatten()
 
-for ax, model in zip(axes, models_in_order):
-    ds_map = data[model]
+for ax, ds in zip(axes, datasets):
+    vals_percent = {m: np.array(data[ds][m], dtype=float) * 100 for m in methods}
+    all_vals = np.concatenate([vals_percent[m] for m in methods], axis=0)
 
-    for ds in datasets_order:
-        y = np.array(ds_map[ds], dtype=float) * 100.0
-        ax.plot(K, y, marker="o", linewidth=1.6, markersize=3.0, label=ds)
+    # bars
+    for m in methods:
+        bars = ax.bar(
+            x + offsets[m],
+            vals_percent[m],
+            width=bar_width,
+            label=method_labels[m],
+            color=method_colors[m],
+            linewidth=0,
+        )
+        add_percent_labels(ax, bars, vals_percent[m])
 
-    ax.set_title(model)
+    # 数据集名放到图内（顶部空白处）
+    ax.text(
+        0.5, 0.96, ds,
+        transform=ax.transAxes,
+        ha="center", va="top",
+        fontsize=11
+    )
 
-    ax.set_xticks(K)
-    ax.set_xlim(K.min(), K.max())
+    ax.set_ylabel("Accuracy (%)", fontsize=10, labelpad=2)     # 越小越靠右（靠近坐标轴）
+    ax.yaxis.set_label_coords(-0.06, 0.5)         # x 越大越靠右；-0.06 可按需微调（比如 -0.05 / -0.04）
 
+
+    # x 轴刻度：不斜体 + 尽量不占子图外部高度
+    ax.set_xticks(x)
+    ax.set_xticklabels(
+        models,
+        rotation=0,              # 建议先用 0，最省高度；如果你必须斜着看，再改 15
+        ha="center",
+        fontstyle="normal",
+        fontfamily="sans-serif",
+    )
+    ax.tick_params(axis="x", pad=-1)  # 关键：把刻度标签往图内抬一点（减少上下子图重叠）
+
+    # y 轴刻度数字：变小 + 更贴近纵轴
+    ax.tick_params(axis="y", labelsize=7, pad=1)   # labelsize 更小；pad 越小越靠近轴（可试 0 或 -1）
+
+
+    # tight y range
+    set_tight_ylim(ax, all_vals_percent=all_vals, pad=0.7, min_span=2.5)
+
+    if ds == "AMC23":
+        ax.yaxis.set_major_formatter(FormatStrFormatter('%.0f'))  # 不显示小数点
+
+
+    # clean look
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.grid(False)
 
-    if model in ["Qwen3-8B", "Qwen3-4B"]:
-        ax.set_ylim(50, 100)
-    else:
-        ax.set_ylim(30, 100)
-
-# ✅ 关键：清掉每个子图的 xlabel/ylabel（避免叠加）
-for ax in axes:
-    ax.set_xlabel("")
-    ax.set_ylabel("")
-
-# ✅ 全局轴标签（只出现一次）
-fig.supxlabel("Window size K", y=0.06)   # y 越小越靠下，可微调 0.05~0.08
-fig.supylabel("Accuracy (%)", x=0.03)    # x 越小越靠左，可微调 0.02~0.05
-
-# legend (top center)
+# one global legend
 handles, labels = axes[0].get_legend_handles_labels()
 fig.legend(
     handles, labels,
-    loc="upper center",
-    ncol=3,
-    frameon=False,
-    bbox_to_anchor=(0.5, 0.995),
+    loc="upper center", ncol=3, frameon=False,
+    bbox_to_anchor=(0.5, 0.985)
 )
 
-# ✅ 给全局 xlabel/ylabel 和 legend 留空间
+# tighter spacing between subplots (helps shrink without touching fonts)
 fig.subplots_adjust(
-    left=0.18, right=0.995,   # left 增大一点给 supylabel
-    bottom=0.16, top=0.86,    # bottom 增大一点给 supxlabel
-    wspace=0.28, hspace=0.30
+    left=0.055, right=0.995, bottom=0.16, top=0.86,
+    wspace=0.12, hspace=0.22
 )
 
-out_png = Path("k_sensitivity_2x2_singlecol_compact.png")
-fig.savefig(out_png, bbox_inches="tight", pad_inches=0.02)
+# Save
+fig.savefig("ablation_6datasets_2x3_compact_small.png", bbox_inches="tight", pad_inches=0.02)
 plt.close(fig)
 
-print(f"[Saved] {out_png.resolve()}")
+print("[Saved] ablation_6datasets_2x3_compact_small.png")
