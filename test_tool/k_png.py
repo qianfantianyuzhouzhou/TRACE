@@ -1,7 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
-import seaborn as sns
 
 # -------------------------
 # Data
@@ -47,7 +46,7 @@ models_in_order = ["Qwen3-8B", "Qwen3-4B", "Gemini2.5", "R1-Distill-Llama"]
 datasets_order = ["OlympiadBench", "AIME24", "AIME25", "AMC23", "MATH", "GPQA-D"]
 
 # -------------------------
-# Plot Style (Paper-friendly)
+# Plot Style (论文友好)
 # -------------------------
 plt.rcParams.update({
     "font.size": 9,
@@ -65,10 +64,10 @@ plt.rcParams.update({
 })
 
 # -------------------------
-# Custom muted colors
+# 使用 Matplotlib 内建 prop_cycle 色彩
 # -------------------------
-palette = sns.color_palette("muted", n_colors=len(datasets_order))
-ds_color = {ds: palette[i] for i, ds in enumerate(datasets_order)}
+prop_cycle = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+ds_color = {ds: prop_cycle[i % len(prop_cycle)] for i, ds in enumerate(datasets_order)}
 
 # -------------------------
 # Create Figure
@@ -120,8 +119,8 @@ fig.subplots_adjust(
 )
 
 # Save output
-out_pdf = Path("k_sensitivity_cleaned_2x2.pdf")
-out_png = Path("k_sensitivity_cleaned_2x2.png")
+out_pdf = Path("k_sensitivity_cleaned_noseaborn.pdf")
+out_png = Path("k_sensitivity_cleaned_noseaborn.png")
 fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.01)
 fig.savefig(out_png, bbox_inches="tight", pad_inches=0.01)
 plt.close(fig)
