@@ -1,9 +1,10 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
+import seaborn as sns
 
 # -------------------------
-# Data (from your message)
+# Data
 # -------------------------
 K = np.array([4, 5, 6, 7, 8], dtype=int)
 
@@ -43,96 +44,86 @@ data = {
 }
 
 models_in_order = ["Qwen3-8B", "Qwen3-4B", "Gemini2.5", "R1-Distill-Llama"]
-datasets_order = ["OlympiadBench", "AIME24", "AIME25", "AMC23","MATH", "GPQA-D"]
+datasets_order = ["OlympiadBench", "AIME24", "AIME25", "AMC23", "MATH", "GPQA-D"]
 
 # -------------------------
-# Style (match your ablation style)
+# Plot Style (Paper-friendly)
 # -------------------------
 plt.rcParams.update({
-    "font.size": 11,
-    "axes.labelsize": 11,
-    "axes.titlesize": 11,
-    "xtick.labelsize": 10,
-    "ytick.labelsize": 10,
-    "legend.fontsize": 10,
+    "font.size": 9,
+    "axes.labelsize": 9,
+    "axes.titlesize": 9,
+    "xtick.labelsize": 8,
+    "ytick.labelsize": 8,
+    "legend.fontsize": 7,
+    "lines.linewidth": 1.3,
+    "lines.markersize": 2.4,
     "pdf.fonttype": 42,
     "ps.fonttype": 42,
-    "font.sans-serif": ["SimHei", "Heiti SC", "Microsoft YaHei", "Arial", "DejaVu Sans"],
+    "font.sans-serif": ["Arial", "DejaVu Sans"],
     "axes.unicode_minus": False,
 })
 
-# ===== colors from matplotlib cycle =====
-prop_cycle = plt.rcParams["axes.prop_cycle"].by_key().get("color", [])
-if not prop_cycle:
-    prop_cycle = ["C0", "C1", "C2", "C3", "C4", "C5"]
-
-# 保证每个数据集颜色在所有子图里一致
-ds_color = {ds: prop_cycle[i % len(prop_cycle)] for i, ds in enumerate(datasets_order)}
+# -------------------------
+# Custom muted colors
+# -------------------------
+palette = sns.color_palette("muted", n_colors=len(datasets_order))
+ds_color = {ds: palette[i] for i, ds in enumerate(datasets_order)}
 
 # -------------------------
-# Figure: single-column 2x2
+# Create Figure
 # -------------------------
-fig, axes = plt.subplots(2, 2, figsize=(3.25, 4.10), dpi=300, sharex=True)
+fig, axes = plt.subplots(2, 2, figsize=(3.25, 3.6), dpi=300, sharex=True)
 axes = axes.flatten()
 
 for ax, model in zip(axes, models_in_order):
-    ds_map = data[model]
-
     for ds in datasets_order:
-        y = np.array(ds_map[ds], dtype=float) * 100.0
-        ax.plot(
-            K, y,
-            marker="o",
-            linewidth=1.6,
-            markersize=3.0,
-            label=ds,
-            color=ds_color[ds],   # ✅ 使用 prop_cycle 颜色
-        )
-
-    ax.set_title(model, pad=1)
-
+        y = np.array(data[model][ds]) * 100
+        ax.plot(K, y, marker="o", label=ds, color=ds_color[ds])
+    
+    ax.set_title(model, pad=2)
     ax.set_xticks(K)
     ax.set_xlim(K.min(), K.max())
-
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.grid(False)
+    ax.tick_params(axis="y", pad=1)
 
     if model in ["Qwen3-8B", "Qwen3-4B"]:
         ax.set_ylim(50, 100)
     else:
         ax.set_ylim(30, 100)
 
-    ax.set_xlabel("")
-    ax.set_ylabel("")
-    ax.tick_params(axis="y", pad=1)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.grid(False)
 
-fig.supxlabel("Window size K", y=0.04)
-fig.supylabel("Accuracy (%)", x=0.03)
+# Global labels
+fig.supxlabel("Window size K", y=0.02)
+fig.supylabel("Accuracy (%)", x=0.015)
 
+# Legend
 handles, labels = axes[0].get_legend_handles_labels()
 fig.legend(
     handles, labels,
     loc="upper center",
-    bbox_to_anchor=(0.55, 0.975),
+    bbox_to_anchor=(0.5, 0.985),
     ncol=3,
     frameon=False,
-    fontsize=9,
-    handlelength=1.6,
-    columnspacing=0.9,
+    fontsize=7,
+    handlelength=1.5,
+    columnspacing=0.8,
 )
 
+# Tight layout
 fig.subplots_adjust(
-    left=0.18, right=0.995,
-    bottom=0.14, top=0.82,
-    wspace=0.26,
-    hspace=0.28
+    left=0.17, right=0.995,
+    bottom=0.12, top=0.87,
+    wspace=0.22, hspace=0.24
 )
 
-out_pdf = Path("k_sensitivity_2x2_singlecol_compact_cyclecolor.pdf")
-out_png = Path("k_sensitivity_2x2_singlecol_compact_cyclecolor.png")
-fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.02)
-fig.savefig(out_png, bbox_inches="tight", pad_inches=0.02)
+# Save output
+out_pdf = Path("k_sensitivity_cleaned_2x2.pdf")
+out_png = Path("k_sensitivity_cleaned_2x2.png")
+fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.01)
+fig.savefig(out_png, bbox_inches="tight", pad_inches=0.01)
 plt.close(fig)
 
 print(f"[Saved] {out_pdf.resolve()}")
