@@ -13,11 +13,10 @@ MAX_EXAMPLES = 100
 MIN_STEPS = 4              # step > 3
 STOP_INDEX_IS_ONE_BASED = False
 
-TOKENIZER_PATH = "/home/lijiakun25/models/Qwen3-8b"
+TOKENIZER_PATH = "/home/lijiakun25/models/DeepSeek-R1-Distill-Llama-8b"
 tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_PATH, use_fast=True)
 
 PAT_OURS = re.compile(r"^ans_freq_conf_score_over_([0-9]*\.?[0-9]+)_k(\d+)_alpha([0-9]*\.?[0-9]+)$")
-
 # ================== TOKEN CACHE ==================
 _TOKEN_CACHE = {}
 
@@ -76,12 +75,11 @@ def iter_target_files():
 # ================== Collect points ==================
 def collect_points():
     xs_full = []
-    ys_ratio = []
+    ys_stop = []
     used = 0
 
     for model_name, fpath in iter_target_files():
-        print(f"[scan] {model_name}")
-
+        print(f"[scan] model={model_name}")
         with open(fpath, "r", encoding="utf-8") as f:
             for ln in f:
                 if used >= MAX_EXAMPLES:
@@ -106,7 +104,6 @@ def collect_points():
                     if not isinstance(es, dict) or not es:
                         continue
 
-                    # all stop idx triggered by ours pattern
                     stop_candidates = []
                     for key, raw_idx in es.items():
                         if PAT_OURS.match(key):
@@ -118,22 +115,21 @@ def collect_points():
                     if not stop_candidates:
                         continue
 
-                    stop_idx = min(stop_candidates)  # earliest stop
+                    stop_idx = min(stop_candidates)    # earliest stop among all ours configs
                     full_tok = prefix_tokens(group, len(group) - 1)
                     stop_tok = prefix_tokens(group, stop_idx)
 
                     if full_tok <= 0 or stop_tok <= 0:
                         continue
 
-                    ratio = stop_tok / full_tok  # <-- y axis
                     xs_full.append(full_tok)
-                    ys_ratio.append(ratio)
+                    ys_stop.append(stop_tok)
                     used += 1
 
         if used >= MAX_EXAMPLES:
             break
 
-    return np.array(xs_full), np.array(ys_ratio)
+    return np.array(xs_full), np.array(ys_stop)
 
 # ================== Plot ==================
 def plot_scatter(xs, ys, out_png, out_pdf):
@@ -150,26 +146,26 @@ def plot_scatter(xs, ys, out_png, out_pdf):
         "axes.unicode_minus": False,
     })
 
-    fig = plt.figure(figsize=(3.25, 2.2), dpi=300)
+    fig = plt.figure(figsize=(3.25, 2.25), dpi=300)
 
-    # scatter
+    # scatter points
     plt.scatter(xs, ys, s=14, alpha=0.35)
 
-    # baseline y=1
-    plt.axhline(1.0, linestyle="--", linewidth=0.9, alpha=0.8, color="red", label="No speedup (y=1)")
+    # y=x baseline
+    lo = min(xs.min(), ys.min())
+    hi = max(xs.max(), ys.max())
+    plt.plot([lo, hi], [lo, hi], linestyle="--", linewidth=1.0, color="red", label="Vanilla (y=x)")
 
-    # helper lines (optional)
-    plt.axhline(0.8, linestyle=":", linewidth=0.7, alpha=0.6)
-    plt.axhline(0.6, linestyle=":", linewidth=0.7, alpha=0.6)
-
-    plt.text(xs.min(), 0.8, "20% saving", fontsize=7, va="bottom")
-    plt.text(xs.min(), 0.6, "40% saving", fontsize=7, va="bottom")
+    # optional: shaded region below diagonal as "speedup"
+    plt.fill_between([lo, hi], [lo, hi], [lo, lo], alpha=0.06)
 
     plt.xlabel("Vanilla token cost (full_tok)")
-    plt.ylabel("Normalized cost (stop_tok / full_tok)")
-    plt.ylim(0, 1.05)
+    plt.ylabel("Method token cost (stop_tok)")
+    plt.xlim(lo, hi)
+    plt.ylim(lo, hi)
 
     plt.grid(True, linewidth=0.4, alpha=0.25)
+    plt.legend(frameon=False, loc="upper left")
     plt.tight_layout()
 
     plt.savefig(out_png, bbox_inches="tight", pad_inches=0.01)
@@ -180,18 +176,20 @@ def plot_scatter(xs, ys, out_png, out_pdf):
 def main():
     xs, ys = collect_points()
     print(f"Collected {len(xs)} points.")
-
     if len(xs) == 0:
-        print("No points found. Check MODEL_KEYWORD / dataset / pattern.")
+        print("No points found. Check dataset/model filter or early_stop_dict pattern.")
         return
 
-    print(f"Mean normalized cost: {ys.mean():.3f}")
-    print(f"Median saving ratio: {(1 - np.median(ys))*100:.1f}%")
+    # summary speedup
+    speedup = xs / ys
+    print(f"P50 speedup: {np.percentile(speedup, 50):.2f}×")
+    print(f"P90 speedup: {np.percentile(speedup, 90):.2f}×")
+    print(f"Mean speedup:{np.mean(speedup):.2f}×")
 
     plot_scatter(xs, ys,
-                 out_png="speedup_scatter_cost_olympiadbench.png",
-                 out_pdf="speedup_scatter_cost_olympiadbench.pdf")
-    print("[Saved] speedup_scatter_cost_olympiadbench.png / .pdf")
+                 out_png="cost_scatter_olympiadbench.png",
+                 out_pdf="cost_scatter_olympiadbench.pdf")
+    print("[Saved] cost_scatter_olympiadbench.png / .pdf")
 
 if __name__ == "__main__":
     main()
