@@ -138,12 +138,14 @@ def collect_points():
     return np.array(xs_full), np.array(ys_stop)
 
 def plot_scatter(xs, ys, out_png, out_pdf):
+
     plt.rcParams.update({
         "font.size": 8,
         "axes.labelsize": 8,
         "axes.titlesize": 8,
         "xtick.labelsize": 7,
         "ytick.labelsize": 7,
+        "legend.fontsize": 7,
         "axes.linewidth": 0.6,
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
@@ -151,33 +153,46 @@ def plot_scatter(xs, ys, out_png, out_pdf):
         "axes.unicode_minus": False,
     })
 
-    # ✅ scale to "k tokens"
+    SCALE = 1000.0  # k tokens display
     xs_k = xs / SCALE
     ys_k = ys / SCALE
 
+    # ✅ average ratio in original scale (same as in scaled)
+    ratios = ys / xs
+    r_avg = float(np.mean(ratios))
+
     fig = plt.figure(figsize=(3.25, 2.25), dpi=300)
 
-    # scatter (lighter & cleaner)
+    # scatter
     plt.scatter(xs_k, ys_k, s=14, alpha=0.30)
 
-    # diagonal baseline y=x
     lo = min(xs_k.min(), ys_k.min())
     hi = max(xs_k.max(), ys_k.max())
-    plt.plot([lo, hi], [lo, hi], linestyle="--", linewidth=1.0, color="red")
 
-    # axis labels (paper-friendly)
-    plt.xlabel("Vanilla Token Budget (×1k)")
+    # ✅ vanilla baseline y=x
+    plt.plot([lo, hi], [lo, hi],
+             linestyle="--", linewidth=1.0, color="red",
+             label="Vanilla (y=x)")
+
+    # ✅ average cost line y = r_avg * x
+    plt.plot([lo, hi], [r_avg*lo, r_avg*hi],
+             linestyle="-", linewidth=1.0, alpha=0.9,
+             label=f"Avg. cost (y={r_avg:.2f}x)")
+
+    plt.xlabel("Token Budget (×1k)")
     plt.ylabel("Generation Time (proxy, ×1k)")
-
     plt.xlim(lo, hi)
     plt.ylim(lo, hi)
 
     plt.grid(True, linewidth=0.4, alpha=0.22)
+    plt.legend(frameon=False, loc="upper left", handlelength=1.6)
     plt.tight_layout()
 
     plt.savefig(out_png, bbox_inches="tight", pad_inches=0.01)
     plt.savefig(out_pdf, bbox_inches="tight", pad_inches=0.01)
     plt.close(fig)
+
+    print(f"[Info] Avg(method/vanilla) = {r_avg:.4f}")
 # ================== MAIN ==================
 def main():
     xs, ys = collect_points()
