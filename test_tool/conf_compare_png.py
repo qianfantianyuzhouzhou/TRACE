@@ -309,6 +309,7 @@ def main():
             xlim=(0.2, 1.0),
             xlabel=xlabel_ss
         )
+        row += 1
         
         print(f"[{ds}] TRACE points: correct={len(all_c_trace)}, incorrect={len(all_w_trace)}")
         print(f"[{ds}] Single-step points: correct={len(all_c_ss)}, incorrect={len(all_w_ss)}")
