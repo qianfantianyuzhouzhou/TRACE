@@ -176,7 +176,7 @@ def plot_scatter(xs, ys, out_png, out_pdf):
 
 
     plt.xlabel("Token Budget (×1k)")
-    plt.ylabel("Generation Time (proxy, ×1k)")
+    plt.ylabel("Generation Time")
     plt.xlim(lo, hi)
     plt.ylim(lo, hi)
 
