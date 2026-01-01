@@ -8,7 +8,7 @@ from scipy.stats import gaussian_kde
 # =========================
 # Config
 # =========================
-K_TO_PLOT = [4]          # 你如果只要一个 k，就用 [4]
+K_TO_PLOT = [5]          # 你如果只要一个 k，就用 [5]
 ALPHA_TO_PLOT = 0.7
 
 DATASETS = ["olympiadbench_maths_en", "math"]   # ✅ 两个数据集
@@ -310,7 +310,7 @@ def main():
             xlabel=xlabel_ss
         )
         row += 1
-        
+
         print(f"[{ds}] TRACE points: correct={len(all_c_trace)}, incorrect={len(all_w_trace)}")
         print(f"[{ds}] Single-step points: correct={len(all_c_ss)}, incorrect={len(all_w_ss)}")
 
