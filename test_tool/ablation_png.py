@@ -116,7 +116,6 @@ for i, (ax, ds) in enumerate(zip(axes, datasets)):
     vals_percent = {m: np.array(data[ds][m], dtype=float) * 100 for m in methods}
     all_vals = np.concatenate([vals_percent[m] for m in methods], axis=0)
 
-    # bars
     for m in methods:
         bars = ax.bar(
             x + offsets[m],
@@ -129,60 +128,50 @@ for i, (ax, ds) in enumerate(zip(axes, datasets)):
         add_percent_labels(ax, bars, vals_percent[m])
 
     # dataset name inside plot
-    ax.text(
-        0.5, 0.96, ds,
-        transform=ax.transAxes,
-        ha="center", va="top",
-        fontsize=11
-    )
+    ax.text(0.5, 0.96, ds, transform=ax.transAxes,
+            ha="center", va="top", fontsize=11)
 
     # x ticks
     ax.set_xticks(x)
-    ax.set_xticklabels(
-        models,
-        rotation=0,
-        ha="center",
-        fontstyle="normal",
-        fontfamily="sans-serif",
-    )
+    ax.set_xticklabels(models, rotation=0, ha="center",
+                       fontstyle="normal", fontfamily="sans-serif")
     ax.tick_params(axis="x", pad=-1)
-
-    # ✅ y ticks: only keep for left column (i % 3 == 0)
-    if i % 3 == 0:
-        ax.tick_params(axis="y", labelsize=7, pad=1)
-    else:
-        ax.set_yticklabels([])
-        ax.tick_params(axis="y", length=0)
 
     # tight y range
     set_tight_ylim(ax, all_vals_percent=all_vals, pad=0.7, min_span=2.5)
-
     if ds == "AMC23":
         ax.yaxis.set_major_formatter(FormatStrFormatter('%.0f'))
 
     # clean look
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
+
+    # ✅ Y axis style: only left column keeps y spine, no y ticks anywhere
+    if i % 3 == 0:
+        ax.spines["left"].set_visible(True)
+        ax.tick_params(axis="y", which="both", left=False, labelleft=False)
+    else:
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(axis="y", which="both", left=False, labelleft=False)
+
     ax.grid(False)
 
-# global legend (higher + tighter)
-handles, labels = axes[0].get_legend_handles_labels()
-fig.legend(
-    handles, labels,
-    loc="upper center", ncol=3, frameon=False,
-    bbox_to_anchor=(0.5, 0.995),
-    handlelength=1.2,
-    columnspacing=0.8
-)
+# ✅ global y label only
+fig.supylabel("Accuracy (%)", x=0.01)
 
-# tighter layout
+# global legend
+handles, labels = axes[0].get_legend_handles_labels()
+fig.legend(handles, labels, loc="upper center", ncol=3, frameon=False,
+           bbox_to_anchor=(0.5, 0.995),
+           handlelength=1.2, columnspacing=0.8)
+
 fig.subplots_adjust(
-    left=0.045, right=0.995, bottom=0.14, top=0.84,
+    left=0.035, right=0.995, bottom=0.14, top=0.84,
     wspace=0.10, hspace=0.18
 )
 
-fig.savefig("ablation_6datasets_2x3_compact_noylabel_leftytick.png",
+fig.savefig("ablation_6datasets_2x3_compact_onlyleftspine.png",
             bbox_inches="tight", pad_inches=0.015)
 plt.close(fig)
 
-print("[Saved] ablation_6datasets_2x3_compact_noylabel_leftytick.png")
+print("[Saved] ablation_6datasets_2x3_compact_onlyleftspine.png")
