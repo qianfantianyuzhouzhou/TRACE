@@ -147,6 +147,36 @@ def collect_single_step_conf(group, conf_key: str):
 # =========================
 # Plot helper: draw KDE on one axis (style same as your version)
 # =========================
+def subsample_to_match(correct_ss, incorrect_ss, correct_trace, incorrect_trace, seed=42):
+    """
+    Subsample (correct_ss, incorrect_ss) to match total size of (correct_trace, incorrect_trace),
+    keeping the correct/incorrect ratio in ss.
+    """
+    rng = np.random.default_rng(seed)
+
+    n_target = len(correct_trace) + len(incorrect_trace)
+    n_total = len(correct_ss) + len(incorrect_ss)
+
+    # if ss already smaller or equal, do nothing
+    if n_total <= n_target or n_target <= 0:
+        return correct_ss, incorrect_ss
+
+    # keep class proportion
+    p = len(correct_ss) / n_total if n_total > 0 else 0.5
+    n_c = int(round(n_target * p))
+    n_w = n_target - n_c
+
+    correct_ss = np.asarray(correct_ss)
+    incorrect_ss = np.asarray(incorrect_ss)
+
+    if len(correct_ss) > n_c:
+        correct_ss = rng.choice(correct_ss, size=n_c, replace=False)
+    if len(incorrect_ss) > n_w:
+        incorrect_ss = rng.choice(incorrect_ss, size=n_w, replace=False)
+
+    return list(correct_ss), list(incorrect_ss)
+
+
 def draw_kde_on_ax(ax, correct_conf, incorrect_conf, bw_method="scott", xlim=(0.2, 1.0), xlabel=""):
     if len(correct_conf) < 2 or len(incorrect_conf) < 2:
         ax.text(0.5, 0.5, "Not enough samples", ha="center", va="center", transform=ax.transAxes)
@@ -265,6 +295,13 @@ def main():
             all_c_ss.extend(c)
             all_w_ss.extend(w)
 
+        # ✅ ADD: subsample single-step to match TRACE sample count
+        all_c_ss, all_w_ss = subsample_to_match(
+            all_c_ss, all_w_ss,
+            all_c_trace, all_w_trace,
+            seed=42
+        )
+
         xlabel_ss = f"Single-step Confidence ({title_ds})"
         h1, h2 = draw_kde_on_ax(
             axes[row], all_c_ss, all_w_ss,
@@ -272,10 +309,7 @@ def main():
             xlim=(0.2, 1.0),
             xlabel=xlabel_ss
         )
-        if legend_handles is None and h1 is not None:
-            legend_handles = [h1, h2]
-        row += 1
-
+        
         print(f"[{ds}] TRACE points: correct={len(all_c_trace)}, incorrect={len(all_w_trace)}")
         print(f"[{ds}] Single-step points: correct={len(all_c_ss)}, incorrect={len(all_w_ss)}")
 
