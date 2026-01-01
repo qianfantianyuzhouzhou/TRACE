@@ -229,7 +229,7 @@ def main():
     parser.add_argument("--conf_key", type=str, default="my_confidence")
     parser.add_argument("--out_dir", type=str, default=None)
     parser.add_argument("--bw", type=str, default="scott", choices=["scott", "silverman"])
-    parser.add_argument("--k", type=int, default=4)
+    parser.add_argument("--k", type=int, default=5)
     args = parser.parse_args()
 
     k = args.k
