@@ -1,88 +1,104 @@
 import argparse
 import json
-import os
 from pathlib import Path
-from statistics import mean
-
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.stats import gaussian_kde
 
 
+# =========================
+# Basic parsing utilities
+# =========================
 def parse_is_true(entry: dict) -> bool:
-    """
-    Determine correctness from a step entry.
-    - If entry["is_equal"] == True -> True
-    - Else if entry["llm_judge_equal"][0] == "true" -> True
-    - Otherwise False
-    """
     if not isinstance(entry, dict):
         return False
-
     if entry.get("is_equal") is True:
         return True
-
     llm = entry.get("llm_judge_equal")
     if isinstance(llm, list) and len(llm) > 0:
         return str(llm[0]).strip().lower() == "true"
-
     return False
 
 
-def extract_confidences(log_entries, conf_key="my_confidence"):
-    """
-    Collect confidence values from entries that contain is_equal.
-    Returns: correct_conf, incorrect_conf (lists of floats)
-    """
-    correct_conf = []
-    incorrect_conf = []
+def get_conf(entry: dict, conf_key: str):
+    c = entry.get(conf_key, None)
+    if c is None:
+        return None
+    if isinstance(c, list) and len(c) > 0:
+        c = c[0]
+    try:
+        return float(c)
+    except Exception:
+        return None
 
-    for sample in log_entries:
-        # sample: list[dict] (a multi-step reasoning trace)
-        if not isinstance(sample, list):
-            continue
 
-        for item in sample:
-            if not isinstance(item, dict):
+def load_jsonl(path: Path):
+    """Normalize each line to list[list[dict]] -> return list of groups (list[dict])."""
+    data = []
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
                 continue
-            if "is_equal" not in item:
-                continue
-
-            c = item.get(conf_key, None)
-            if c is None:
-                continue
-            # some logs store as list
-            if isinstance(c, list) and len(c) > 0:
-                c = c[0]
             try:
-                c = float(c)
-            except Exception:
+                obj = json.loads(line)
+            except json.JSONDecodeError:
                 continue
+            if isinstance(obj, list):
+                if len(obj) > 0 and isinstance(obj[0], list):
+                    data.extend(obj)
+                else:
+                    data.append(obj)
+    return data
 
-            if parse_is_true(item):
-                correct_conf.append(c)
-            else:
-                incorrect_conf.append(c)
 
+# =========================
+# Single-step confidence collection
+# =========================
+def collect_single_step_conf(group, conf_key: str):
+    """
+    Return (correct_conf, incorrect_conf) for this group, step-level single-step confidence.
+    Each step contributes one confidence value.
+    """
+    correct_conf, incorrect_conf = [], []
+    for e in group:
+        if not isinstance(e, dict):
+            continue
+        c = get_conf(e, conf_key)
+        if c is None:
+            continue
+        if parse_is_true(e):
+            correct_conf.append(c)
+        else:
+            incorrect_conf.append(c)
     return correct_conf, incorrect_conf
 
 
+# =========================
+# KDE Plot (style unchanged)
+# =========================
 def plot_confidence_kde(
     correct_conf,
     incorrect_conf,
     out_dir,
-    filename_prefix="confidence_kde",
+    filename_prefix="single_step_confidence_kde",
     bw_method="scott",
-    xlim=(0.0, 1.0),
+    xlim=(0.2, 1.0),
 ):
     """
     Paper-style KDE plot: Correct vs Incorrect confidence distributions.
-    Saves both PDF and PNG.
+    Saves both PDF and PNG into out_dir.
     """
+    import os
+    from pathlib import Path
+    from statistics import mean
+    import numpy as np
+    import matplotlib.pyplot as plt
+    from scipy.stats import gaussian_kde
+
     os.makedirs(out_dir, exist_ok=True)
     out_dir = Path(out_dir)
 
-    # Basic sanity checks
     n_c = len(correct_conf)
     n_w = len(incorrect_conf)
     total = n_c + n_w
@@ -95,7 +111,6 @@ def plot_confidence_kde(
         print("[Warn] Not enough samples to draw KDE (need >=2 per class).")
         return
 
-    # Prepare KDE
     correct_conf = np.asarray(correct_conf, dtype=float)
     incorrect_conf = np.asarray(incorrect_conf, dtype=float)
 
@@ -106,39 +121,40 @@ def plot_confidence_kde(
     y_c = kde_c(x_vals)
     y_w = kde_w(x_vals)
 
-    # ---- Plot styling (paper-like) ----
+    # ---- Plot styling (paper-like, unchanged from your current version) ----
     plt.rcParams.update({
         "font.size": 11,
         "axes.titlesize": 11,
-        "axes.labelsize": 11,
+        "axes.labelsize": 14,
         "legend.fontsize": 10,
-        "xtick.labelsize": 10,
+        "xtick.labelsize": 12,
         "ytick.labelsize": 10,
-        "pdf.fonttype": 42,   # embed fonts nicely
+        "pdf.fonttype": 42,
         "ps.fonttype": 42,
     })
 
     fig, ax = plt.subplots(figsize=(5.2, 3.2), dpi=200)
 
-    # Lines (no hard-coded colors in your requirement; matplotlib default cycle is OK)
-    line_c, = ax.plot(x_vals, y_c, linewidth=2.0, label="Correct")
+    ax.plot(x_vals, y_c, linewidth=2.0, label="Correct")
     ax.fill_between(x_vals, 0, y_c, alpha=0.20)
 
-    line_w, = ax.plot(x_vals, y_w, linewidth=2.0, label="Incorrect")
+    ax.plot(x_vals, y_w, linewidth=2.0, label="Incorrect")
     ax.fill_between(x_vals, 0, y_w, alpha=0.20)
 
-    ax.set_xlabel("Confidence")
-    ax.set_ylabel("Density")
-
+    ax.set_xlabel("Single-step Confidence", labelpad=6)
     ax.set_xlim(*xlim)
-    ax.set_ylim(bottom=0)
 
-    # Cleaner look for papers
+    # hide y-axis (as you requested)
+    ax.set_yticks([])
+    ax.set_ylabel(None)
+
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
+    ax.spines["left"].set_visible(False)
     ax.grid(False)
 
     ax.legend(frameon=False, loc="upper left")
+
     fig.tight_layout()
 
     pdf_path = out_dir / f"{filename_prefix}.pdf"
@@ -151,33 +167,9 @@ def plot_confidence_kde(
     print(f"[Saved] {png_path}")
 
 
-def load_jsonl(path):
-    """
-    Each line is one sample: either a list[dict] or list[list[dict]].
-    We normalize to list[list[dict]].
-    """
-    data = []
-    with open(path, "r", encoding="utf-8") as f:
-        for i, line in enumerate(f, 1):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                obj = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-
-            # normalize
-            if isinstance(obj, list):
-                if len(obj) > 0 and isinstance(obj[0], list):
-                    # already list of groups
-                    data.extend(obj)
-                else:
-                    # one group
-                    data.append(obj)
-    return data
-
-
+# =========================
+# MAIN
+# =========================
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data_name", type=str, default="olympiadbench_maths_en")
@@ -186,34 +178,36 @@ def main():
     parser.add_argument("--conf_key", type=str, default="my_confidence")
     parser.add_argument("--out_dir", type=str, default=None)
     parser.add_argument("--bw", type=str, default="scott", choices=["scott", "silverman"])
-    parser.add_argument("--x_min", type=float, default=0.0)
-    parser.add_argument("--x_max", type=float, default=1.0)
     args = parser.parse_args()
 
     jsonl_path = Path(args.base_dir) / args.data_name / args.model_name / "split_steps.jsonl"
     if not jsonl_path.exists():
         raise FileNotFoundError(f"split_steps.jsonl not found: {jsonl_path}")
 
-    if args.out_dir is None:
-        out_dir = Path(args.base_dir) / args.data_name / args.model_name / "conf_analysis_paper"
-    else:
-        out_dir = Path(args.out_dir)
+    out_dir = Path(args.out_dir) if args.out_dir else (Path(args.base_dir) / args.data_name / args.model_name / "single_step_kde")
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     log_entries = load_jsonl(jsonl_path)
 
-    # (Optional) sort if you want deterministic order; not necessary for KDE
-    # log_entries = sorted(log_entries, key=lambda x: x[0].get("tree_id", -1) if x else -1)
-
-    correct_conf, incorrect_conf = extract_confidences(log_entries, conf_key=args.conf_key)
+    # Aggregate across all groups
+    all_correct, all_incorrect = [], []
+    for group in log_entries:
+        if not isinstance(group, list):
+            continue
+        c, w = collect_single_step_conf(group, conf_key=args.conf_key)
+        all_correct.extend(c)
+        all_incorrect.extend(w)
 
     plot_confidence_kde(
-        correct_conf=correct_conf,
-        incorrect_conf=incorrect_conf,
+        all_correct,
+        all_incorrect,
         out_dir=out_dir,
-        filename_prefix="confidence_kde",
+        filename_prefix="single_step_confidence_kde",
         bw_method=args.bw,
-        xlim=(args.x_min, args.x_max),
+        xlim=(0.2, 1.0),
     )
+
+    print(f"[Done] correct={len(all_correct)}, incorrect={len(all_incorrect)}")
 
 
 if __name__ == "__main__":
