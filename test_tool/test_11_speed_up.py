@@ -161,7 +161,7 @@ def plot_scatter(xs, ys, out_png, out_pdf):
     ratios = ys / xs
     r_avg = float(np.mean(ratios))
 
-    fig = plt.figure(figsize=(3.25, 2.25), dpi=300)
+    fig = plt.figure(figsize=(3.25, 1.85), dpi=300)
 
     # scatter
     plt.scatter(xs_k, ys_k, s=14, alpha=0.30)
