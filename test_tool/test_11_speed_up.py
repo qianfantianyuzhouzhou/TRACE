@@ -12,6 +12,8 @@ MODEL_KEYWORD = "lama"     # 你可以改成具体模型名片段
 MAX_EXAMPLES = 100
 MIN_STEPS = 4              # step > 3
 STOP_INDEX_IS_ONE_BASED = False
+MAX_FULLTOK = 20000      # 扔掉 full_tok > 20000
+SCALE = 1000.0           # 坐标按 1k tokens 缩放，tick 显示 10, 20...
 
 TOKENIZER_PATH = "/home/lijiakun25/models/DeepSeek-R1-Distill-Llama-8b"
 tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_PATH, use_fast=True)
@@ -115,11 +117,15 @@ def collect_points():
                     if not stop_candidates:
                         continue
 
-                    stop_idx = min(stop_candidates)    # earliest stop among all ours configs
+                    stop_idx = min(stop_candidates)
                     full_tok = prefix_tokens(group, len(group) - 1)
                     stop_tok = prefix_tokens(group, stop_idx)
 
                     if full_tok <= 0 or stop_tok <= 0:
+                        continue
+
+                    # ✅ filter out very long tails
+                    if full_tok > MAX_FULLTOK:
                         continue
 
                     xs_full.append(full_tok)
@@ -131,7 +137,6 @@ def collect_points():
 
     return np.array(xs_full), np.array(ys_stop)
 
-# ================== Plot ==================
 def plot_scatter(xs, ys, out_png, out_pdf):
     plt.rcParams.update({
         "font.size": 8,
@@ -146,32 +151,33 @@ def plot_scatter(xs, ys, out_png, out_pdf):
         "axes.unicode_minus": False,
     })
 
+    # ✅ scale to "k tokens"
+    xs_k = xs / SCALE
+    ys_k = ys / SCALE
+
     fig = plt.figure(figsize=(3.25, 2.25), dpi=300)
 
-    # scatter points
-    plt.scatter(xs, ys, s=14, alpha=0.35)
+    # scatter (lighter & cleaner)
+    plt.scatter(xs_k, ys_k, s=14, alpha=0.30)
 
-    # y=x baseline
-    lo = min(xs.min(), ys.min())
-    hi = max(xs.max(), ys.max())
-    plt.plot([lo, hi], [lo, hi], linestyle="--", linewidth=1.0, color="red", label="Vanilla (y=x)")
+    # diagonal baseline y=x
+    lo = min(xs_k.min(), ys_k.min())
+    hi = max(xs_k.max(), ys_k.max())
+    plt.plot([lo, hi], [lo, hi], linestyle="--", linewidth=1.0, color="red")
 
-    # optional: shaded region below diagonal as "speedup"
-    plt.fill_between([lo, hi], [lo, hi], [lo, lo], alpha=0.06)
+    # axis labels (paper-friendly)
+    plt.xlabel("Vanilla Token Budget (×1k)")
+    plt.ylabel("Generation Time (proxy, ×1k)")
 
-    plt.xlabel("Vanilla token cost (full_tok)")
-    plt.ylabel("Method token cost (stop_tok)")
     plt.xlim(lo, hi)
     plt.ylim(lo, hi)
 
-    plt.grid(True, linewidth=0.4, alpha=0.25)
-    plt.legend(frameon=False, loc="upper left")
+    plt.grid(True, linewidth=0.4, alpha=0.22)
     plt.tight_layout()
 
     plt.savefig(out_png, bbox_inches="tight", pad_inches=0.01)
     plt.savefig(out_pdf, bbox_inches="tight", pad_inches=0.01)
     plt.close(fig)
-
 # ================== MAIN ==================
 def main():
     xs, ys = collect_points()
