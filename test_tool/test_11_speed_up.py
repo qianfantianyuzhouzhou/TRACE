@@ -7,21 +7,16 @@ from transformers import AutoTokenizer
 
 # ================== CONFIG ==================
 BASE_DIR = "/home/lijiakun25/math-inference/llm_output"
-
-DATASET = "olympiadbench_maths_en"          # 指定数据集
-MODEL_KEYWORD = "lama"             # 先用关键词过滤模型，你可以改成具体模型名
-MAX_EXAMPLES = 100                 # 只取前100个满足条件的例子
-MIN_STEPS = 4                      # step > 3  => 至少4步
-
+DATASET = "OlympiadBench"
+MODEL_KEYWORD = "lama"     # 你可以改成具体模型名片段
+MAX_EXAMPLES = 100
+MIN_STEPS = 4              # step > 3
 STOP_INDEX_IS_ONE_BASED = False
 
-TOKENIZER_PATH = "/home/lijiakun25/models/DeepSeek-R1-Distill-Llama-8b"
+TOKENIZER_PATH = "/home/lijiakun25/models/Qwen3-8b"
 tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_PATH, use_fast=True)
 
-# ours trigger pattern
-PAT_OURS = re.compile(
-    r"^ans_freq_conf_score_over_([0-9]*\.?[0-9]+)_k(\d+)_alpha([0-9]*\.?[0-9]+)$"
-)
+PAT_OURS = re.compile(r"^ans_freq_conf_score_over_([0-9]*\.?[0-9]+)_k(\d+)_alpha([0-9]*\.?[0-9]+)$")
 
 # ================== TOKEN CACHE ==================
 _TOKEN_CACHE = {}
@@ -48,10 +43,7 @@ def get_step_tokens(entry) -> int:
     return token_len(get_step_text(entry))
 
 def prefix_tokens(group, stop_idx) -> int:
-    s = 0
-    for i in range(stop_idx + 1):
-        s += get_step_tokens(group[i])
-    return s
+    return sum(get_step_tokens(group[i]) for i in range(stop_idx + 1))
 
 def safe_stop_idx(raw_idx):
     try:
@@ -70,39 +62,30 @@ def normalize_to_groups(obj):
             return [obj]
     return []
 
-# ================== locate file ==================
 def iter_target_files():
-    """
-    Iterate BASE_DIR/<dataset>/<model>/split_steps.jsonl
-    with dataset fixed and model filtered by MODEL_KEYWORD
-    """
     ds_path = os.path.join(BASE_DIR, DATASET)
-    if not os.path.isdir(ds_path):
-        raise FileNotFoundError(f"Dataset path not found: {ds_path}")
-
     for model_name in sorted(os.listdir(ds_path)):
         if "nothinking" in model_name:
             continue
-        if MODEL_KEYWORD and (MODEL_KEYWORD not in model_name):
+        if MODEL_KEYWORD and MODEL_KEYWORD not in model_name:
             continue
-        model_path = os.path.join(ds_path, model_name)
-        fpath = os.path.join(model_path, "split_steps.jsonl")
+        fpath = os.path.join(ds_path, model_name, "split_steps.jsonl")
         if os.path.isfile(fpath):
             yield model_name, fpath
 
-# ================== core: collect speedups ==================
-def collect_speedups():
-    speedups = []
+# ================== Collect points ==================
+def collect_points():
+    xs_full = []
+    ys_ratio = []
     used = 0
 
     for model_name, fpath in iter_target_files():
-        print(f"[scan] model={model_name} file={fpath}")
+        print(f"[scan] {model_name}")
 
         with open(fpath, "r", encoding="utf-8") as f:
             for ln in f:
                 if used >= MAX_EXAMPLES:
                     break
-
                 ln = ln.strip()
                 if not ln:
                     continue
@@ -115,7 +98,6 @@ def collect_speedups():
                 for group in normalize_to_groups(obj):
                     if used >= MAX_EXAMPLES:
                         break
-
                     if (not group) or (len(group) < MIN_STEPS):
                         continue
 
@@ -124,82 +106,37 @@ def collect_speedups():
                     if not isinstance(es, dict) or not es:
                         continue
 
-                    # find ALL triggers that match ours pattern (any k/alpha/thr)
+                    # all stop idx triggered by ours pattern
                     stop_candidates = []
                     for key, raw_idx in es.items():
                         if PAT_OURS.match(key):
                             idx = safe_stop_idx(raw_idx)
-                            if idx is None:
-                                continue
-                            if idx >= len(group):
+                            if idx is None or idx >= len(group):
                                 continue
                             stop_candidates.append(idx)
 
                     if not stop_candidates:
                         continue
 
-                    # choose earliest stop among any ours triggers
-                    stop_idx = min(stop_candidates)
-
+                    stop_idx = min(stop_candidates)  # earliest stop
                     full_tok = prefix_tokens(group, len(group) - 1)
                     stop_tok = prefix_tokens(group, stop_idx)
 
-                    if stop_tok <= 0:
+                    if full_tok <= 0 or stop_tok <= 0:
                         continue
 
-                    speedup = full_tok / stop_tok
-                    speedups.append(speedup)
+                    ratio = stop_tok / full_tok  # <-- y axis
+                    xs_full.append(full_tok)
+                    ys_ratio.append(ratio)
                     used += 1
 
         if used >= MAX_EXAMPLES:
             break
 
-    return speedups
+    return np.array(xs_full), np.array(ys_ratio)
 
-# ================== plotting ==================
-def plot_cdf(speedups, out_png, out_pdf):
-    x = np.sort(np.array(speedups))
-    y = np.arange(1, len(x) + 1) / len(x)
-
-    plt.rcParams.update({
-        "font.size": 8,
-        "axes.labelsize": 8,
-        "axes.titlesize": 8,
-        "xtick.labelsize": 7,
-        "ytick.labelsize": 7,
-        "legend.fontsize": 7,
-        "lines.linewidth": 1.2,
-        "axes.linewidth": 0.6,
-        "pdf.fonttype": 42,
-        "ps.fonttype": 42,
-        "font.sans-serif": ["Arial", "DejaVu Sans"],
-        "axes.unicode_minus": False,
-    })
-
-    fig = plt.figure(figsize=(3.25, 2.1), dpi=300)
-    plt.plot(x, y, marker=None)
-
-    # annotate median & p90
-    med = np.percentile(x, 50)
-    p90 = np.percentile(x, 90)
-    plt.axvline(med, linestyle="--", linewidth=0.8, alpha=0.7)
-    plt.axvline(p90, linestyle="--", linewidth=0.8, alpha=0.7)
-
-    plt.text(med, 0.05, f"P50={med:.2f}×", rotation=90, va="bottom", ha="right", fontsize=7)
-    plt.text(p90, 0.05, f"P90={p90:.2f}×", rotation=90, va="bottom", ha="right", fontsize=7)
-
-    plt.xlabel("Token Speedup  (Vanilla tokens / Early-stop tokens)")
-    plt.ylabel("Fraction of examples")
-    plt.ylim(0, 1.0)
-    plt.xlim(max(1.0, x.min()*0.98), x.max()*1.02)
-
-    plt.grid(True, linewidth=0.4, alpha=0.3)
-    plt.tight_layout()
-    plt.savefig(out_png, bbox_inches="tight", pad_inches=0.01)
-    plt.savefig(out_pdf, bbox_inches="tight", pad_inches=0.01)
-    plt.close(fig)
-
-def plot_hist(speedups, out_png, out_pdf):
+# ================== Plot ==================
+def plot_scatter(xs, ys, out_png, out_pdf):
     plt.rcParams.update({
         "font.size": 8,
         "axes.labelsize": 8,
@@ -213,39 +150,48 @@ def plot_hist(speedups, out_png, out_pdf):
         "axes.unicode_minus": False,
     })
 
-    fig = plt.figure(figsize=(3.25, 2.1), dpi=300)
-    plt.hist(speedups, bins=20)
-    plt.xlabel("Token Speedup  (Vanilla / Early-stop)")
-    plt.ylabel("# Examples")
-    plt.grid(True, linewidth=0.4, alpha=0.3)
+    fig = plt.figure(figsize=(3.25, 2.2), dpi=300)
+
+    # scatter
+    plt.scatter(xs, ys, s=14, alpha=0.35)
+
+    # baseline y=1
+    plt.axhline(1.0, linestyle="--", linewidth=0.9, alpha=0.8, color="red", label="No speedup (y=1)")
+
+    # helper lines (optional)
+    plt.axhline(0.8, linestyle=":", linewidth=0.7, alpha=0.6)
+    plt.axhline(0.6, linestyle=":", linewidth=0.7, alpha=0.6)
+
+    plt.text(xs.min(), 0.8, "20% saving", fontsize=7, va="bottom")
+    plt.text(xs.min(), 0.6, "40% saving", fontsize=7, va="bottom")
+
+    plt.xlabel("Vanilla token cost (full_tok)")
+    plt.ylabel("Normalized cost (stop_tok / full_tok)")
+    plt.ylim(0, 1.05)
+
+    plt.grid(True, linewidth=0.4, alpha=0.25)
     plt.tight_layout()
+
     plt.savefig(out_png, bbox_inches="tight", pad_inches=0.01)
     plt.savefig(out_pdf, bbox_inches="tight", pad_inches=0.01)
     plt.close(fig)
 
 # ================== MAIN ==================
 def main():
-    speedups = collect_speedups()
-    print(f"\nCollected {len(speedups)} examples.")
+    xs, ys = collect_points()
+    print(f"Collected {len(xs)} points.")
 
-    if not speedups:
-        print("No examples found. Check dataset/model filter or early_stop_dict keys.")
+    if len(xs) == 0:
+        print("No points found. Check MODEL_KEYWORD / dataset / pattern.")
         return
 
-    print(f"P50 speedup = {np.percentile(speedups, 50):.3f}×")
-    print(f"P90 speedup = {np.percentile(speedups, 90):.3f}×")
-    print(f"Mean speedup= {np.mean(speedups):.3f}×")
+    print(f"Mean normalized cost: {ys.mean():.3f}")
+    print(f"Median saving ratio: {(1 - np.median(ys))*100:.1f}%")
 
-    # save plots
-    plot_cdf(speedups,
-             out_png="speedup_cdf_olympiadbench.png",
-             out_pdf="speedup_cdf_olympiadbench.pdf")
-    plot_hist(speedups,
-              out_png="speedup_hist_olympiadbench.png",
-              out_pdf="speedup_hist_olympiadbench.pdf")
-
-    print("[Saved] speedup_cdf_olympiadbench.png / .pdf")
-    print("[Saved] speedup_hist_olympiadbench.png / .pdf")
+    plot_scatter(xs, ys,
+                 out_png="speedup_scatter_cost_olympiadbench.png",
+                 out_pdf="speedup_scatter_cost_olympiadbench.pdf")
+    print("[Saved] speedup_scatter_cost_olympiadbench.png / .pdf")
 
 if __name__ == "__main__":
     main()
