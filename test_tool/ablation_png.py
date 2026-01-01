@@ -167,7 +167,7 @@ fig.legend(handles, labels, loc="upper center", ncol=3, frameon=False,
 
 fig.subplots_adjust(
     left=0.035, right=0.995, bottom=0.14, top=0.84,
-    wspace=0.10, hspace=0.18
+    wspace=0.05, hspace=0.18
 )
 
 fig.savefig("ablation_6datasets_2x3_compact_onlyleftspine.png",
