@@ -174,10 +174,6 @@ def plot_scatter(xs, ys, out_png, out_pdf):
              linestyle="--", linewidth=1.0, color="red",
              label="Vanilla (y=x)")
 
-    # ✅ average cost line y = r_avg * x
-    plt.plot([lo, hi], [r_avg*lo, r_avg*hi],
-             linestyle="-", linewidth=1.0, alpha=0.9,
-             label=f"Avg. cost (y={r_avg:.2f}x)")
 
     plt.xlabel("Token Budget (×1k)")
     plt.ylabel("Generation Time (proxy, ×1k)")
