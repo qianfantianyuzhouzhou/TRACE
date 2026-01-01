@@ -109,7 +109,7 @@ def set_tight_ylim(ax, all_vals_percent, pad=0.7, min_span=2.5):
 # 2×3 layout (make figure physically smaller WITHOUT changing font sizes)
 # =========================
 # Smaller figsize + higher dpi is a good combo for paper figures
-fig, axes = plt.subplots(2, 3, figsize=(9.0, 4.15), dpi=300)
+fig, axes = plt.subplots(2, 3, figsize=(8.9, 4.15), dpi=300)
 axes = axes.flatten()
 
 for i, (ax, ds) in enumerate(zip(axes, datasets)):
