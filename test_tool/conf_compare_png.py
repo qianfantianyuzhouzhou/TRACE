@@ -273,7 +273,7 @@ def main():
             axes[0, j], all_c_trace, all_w_trace,
             bw_method=args.bw,
             xlim=(0.2, 1.0),
-            xlabel=f"TRACE Score ({title_ds})"
+            xlabel=f"TRACE Score"
         )
         axes[0, j].set_title(title_ds)
 
@@ -296,8 +296,10 @@ def main():
             axes[1, j], all_c_ss, all_w_ss,
             bw_method=args.bw,
             xlim=(0.2, 1.0),
-            xlabel=f"Single-step Confidence ({title_ds})"
+            xlabel=f"Single-step Confidence"
         )
+        axes[1, j].set_title(title_ds)
+        
         if legend_handles is None and h1 is not None:
             legend_handles = [h1, h2]
 
