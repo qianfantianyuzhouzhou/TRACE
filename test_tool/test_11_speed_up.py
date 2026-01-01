@@ -101,32 +101,34 @@ def collect_points():
                     if (not group) or (len(group) < MIN_STEPS):
                         continue
 
-                    last = group[-1] if isinstance(group[-1], dict) else {}
-                    es = last.get("early_stop_dict", {})
-                    if not isinstance(es, dict) or not es:
-                        continue
-
-                    stop_candidates = []
-                    for key, raw_idx in es.items():
-                        if PAT_OURS.match(key):
-                            idx = safe_stop_idx(raw_idx)
-                            if idx is None or idx >= len(group):
-                                continue
-                            stop_candidates.append(idx)
-
-                    if not stop_candidates:
-                        continue
-
-                    stop_idx = min(stop_candidates)
+                    # vanilla cost
                     full_tok = prefix_tokens(group, len(group) - 1)
-                    stop_tok = prefix_tokens(group, stop_idx)
-
-                    if full_tok <= 0 or stop_tok <= 0:
+                    if full_tok <= 0:
                         continue
-
-                    # ✅ filter out very long tails
                     if full_tok > MAX_FULLTOK:
                         continue
+
+                    # default: no early stop
+                    stop_tok = full_tok
+
+                    # check early_stop_dict for ours triggers
+                    last = group[-1] if isinstance(group[-1], dict) else {}
+                    es = last.get("early_stop_dict", {})
+                    if isinstance(es, dict) and es:
+                        stop_candidates = []
+                        for key, raw_idx in es.items():
+                            if PAT_OURS.match(key):
+                                idx = safe_stop_idx(raw_idx)
+                                if idx is None or idx >= len(group):
+                                    continue
+                                stop_candidates.append(idx)
+
+                        # if triggered, use earliest stop
+                        if stop_candidates:
+                            stop_idx = min(stop_candidates)
+                            stop_tok = prefix_tokens(group, stop_idx)
+                            if stop_tok <= 0:
+                                stop_tok = full_tok   # fallback safety
 
                     xs_full.append(full_tok)
                     ys_stop.append(stop_tok)
@@ -136,6 +138,7 @@ def collect_points():
             break
 
     return np.array(xs_full), np.array(ys_stop)
+
 
 def plot_scatter(xs, ys, out_png, out_pdf):
 
