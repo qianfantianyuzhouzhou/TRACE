@@ -109,10 +109,10 @@ def set_tight_ylim(ax, all_vals_percent, pad=0.7, min_span=2.5):
 # 2×3 layout (make figure physically smaller WITHOUT changing font sizes)
 # =========================
 # Smaller figsize + higher dpi is a good combo for paper figures
-fig, axes = plt.subplots(2, 3, figsize=(9.5, 4.6), dpi=300)
+fig, axes = plt.subplots(2, 3, figsize=(9.0, 4.15), dpi=300)
 axes = axes.flatten()
 
-for ax, ds in zip(axes, datasets):
+for i, (ax, ds) in enumerate(zip(axes, datasets)):
     vals_percent = {m: np.array(data[ds][m], dtype=float) * 100 for m in methods}
     all_vals = np.concatenate([vals_percent[m] for m in methods], axis=0)
 
@@ -128,7 +128,7 @@ for ax, ds in zip(axes, datasets):
         )
         add_percent_labels(ax, bars, vals_percent[m])
 
-    # 数据集名放到图内（顶部空白处）
+    # dataset name inside plot
     ax.text(
         0.5, 0.96, ds,
         transform=ax.transAxes,
@@ -136,53 +136,53 @@ for ax, ds in zip(axes, datasets):
         fontsize=11
     )
 
-    ax.set_ylabel("Accuracy (%)", fontsize=10, labelpad=2)     # 越小越靠右（靠近坐标轴）
-    ax.yaxis.set_label_coords(-0.06, 0.5)         # x 越大越靠右；-0.06 可按需微调（比如 -0.05 / -0.04）
-
-
-    # x 轴刻度：不斜体 + 尽量不占子图外部高度
+    # x ticks
     ax.set_xticks(x)
     ax.set_xticklabels(
         models,
-        rotation=0,              # 建议先用 0，最省高度；如果你必须斜着看，再改 15
+        rotation=0,
         ha="center",
         fontstyle="normal",
         fontfamily="sans-serif",
     )
-    ax.tick_params(axis="x", pad=-1)  # 关键：把刻度标签往图内抬一点（减少上下子图重叠）
+    ax.tick_params(axis="x", pad=-1)
 
-    # y 轴刻度数字：变小 + 更贴近纵轴
-    ax.tick_params(axis="y", labelsize=7, pad=1)   # labelsize 更小；pad 越小越靠近轴（可试 0 或 -1）
-
+    # ✅ y ticks: only keep for left column (i % 3 == 0)
+    if i % 3 == 0:
+        ax.tick_params(axis="y", labelsize=7, pad=1)
+    else:
+        ax.set_yticklabels([])
+        ax.tick_params(axis="y", length=0)
 
     # tight y range
     set_tight_ylim(ax, all_vals_percent=all_vals, pad=0.7, min_span=2.5)
 
     if ds == "AMC23":
-        ax.yaxis.set_major_formatter(FormatStrFormatter('%.0f'))  # 不显示小数点
-
+        ax.yaxis.set_major_formatter(FormatStrFormatter('%.0f'))
 
     # clean look
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.grid(False)
 
-# one global legend
+# global legend (higher + tighter)
 handles, labels = axes[0].get_legend_handles_labels()
 fig.legend(
     handles, labels,
     loc="upper center", ncol=3, frameon=False,
-    bbox_to_anchor=(0.5, 0.985)
+    bbox_to_anchor=(0.5, 0.995),
+    handlelength=1.2,
+    columnspacing=0.8
 )
 
-# tighter spacing between subplots (helps shrink without touching fonts)
+# tighter layout
 fig.subplots_adjust(
-    left=0.055, right=0.995, bottom=0.16, top=0.86,
-    wspace=0.12, hspace=0.22
+    left=0.045, right=0.995, bottom=0.14, top=0.84,
+    wspace=0.10, hspace=0.18
 )
 
-# Save
-fig.savefig("ablation_6datasets_2x3_compact_small.png", bbox_inches="tight", pad_inches=0.02)
+fig.savefig("ablation_6datasets_2x3_compact_noylabel_leftytick.png",
+            bbox_inches="tight", pad_inches=0.015)
 plt.close(fig)
 
-print("[Saved] ablation_6datasets_2x3_compact_small.png")
+print("[Saved] ablation_6datasets_2x3_compact_noylabel_leftytick.png")
