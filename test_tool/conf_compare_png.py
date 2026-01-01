@@ -147,7 +147,7 @@ def collect_single_step_conf(group, conf_key: str):
 # =========================
 # Plot helper: draw KDE on one axis (style same as your version)
 # =========================
-def subsample_to_match(correct_ss, incorrect_ss, correct_trace, incorrect_trace, seed=42):
+def subsample_to_match(correct_ss, incorrect_ss, correct_trace, incorrect_trace, seed=40):
     """
     Subsample (correct_ss, incorrect_ss) to match total size of (correct_trace, incorrect_trace),
     keeping the correct/incorrect ratio in ss.
