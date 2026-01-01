@@ -166,6 +166,10 @@ def plot_scatter(xs, ys, out_png, out_pdf):
     # scatter
     plt.scatter(xs_k, ys_k, s=14, alpha=0.30)
 
+    ax = plt.gca()
+    ax.tick_params(axis="x", pad=1)
+    ax.tick_params(axis="y", pad=1)
+
     lo = min(xs_k.min(), ys_k.min())
     hi = max(xs_k.max(), ys_k.max())
 
@@ -175,8 +179,8 @@ def plot_scatter(xs, ys, out_png, out_pdf):
              label="Vanilla (y=x)")
 
 
-    plt.xlabel("Token Budget (×1k)")
-    plt.ylabel("Generation Time")
+    plt.xlabel("Token Budget (×1k)", labelpad=1)
+    plt.ylabel("Generation Time", labelpad=1)
     plt.xlim(lo, hi)
     plt.ylim(lo, hi)
 
