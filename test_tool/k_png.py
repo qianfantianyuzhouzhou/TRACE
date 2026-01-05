@@ -1,10 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from pathlib import Path
 
-# -------------------------
-# Data (from your message)
-# -------------------------
 K = np.array([4, 5, 6, 7, 8], dtype=int)
 
 data = {
@@ -43,84 +39,95 @@ data = {
 }
 
 models_in_order = ["Qwen3-8B", "Qwen3-4B", "Gemini2.5", "R1-Distill-Llama"]
-datasets_order = ["OlympiadBench", "AIME24", "AIME25", "AMC23", "GPQA-D", "MATH"]
+datasets_order = ["OlympiadBench", "AIME24", "AIME25", "AMC23", "MATH", "GPQA-D"]
+datasets_display = ["Olympiad\nBench", "AIME24", "AIME25", "AMC23", "MATH", "GPQA-D"]
 
-# -------------------------
-# Style (match your ablation style)
-# -------------------------
+# ✅ 更小的字体 + 更细线宽
 plt.rcParams.update({
-    "font.size": 11,
-    "axes.labelsize": 11,
-    "axes.titlesize": 11,
-    "xtick.labelsize": 10,
-    "ytick.labelsize": 10,
-    "legend.fontsize": 10,
+    "font.size": 6.4,
+    "axes.labelsize": 6.4,
+    "axes.titlesize": 6.6,
+    "xtick.labelsize": 6.0,
+    "ytick.labelsize": 6.0,
+    "axes.linewidth": 0.55,
     "pdf.fonttype": 42,
     "ps.fonttype": 42,
-    # optional: Chinese 黑体 fallback
-    "font.sans-serif": ["SimHei", "Heiti SC", "Microsoft YaHei", "Arial", "DejaVu Sans"],
+    "font.sans-serif": ["Arial", "DejaVu Sans"],
     "axes.unicode_minus": False,
 })
 
-# -------------------------
-# Figure: single-column (similar compactness)
-# -------------------------
-# 单栏宽 ~3.25in；2x2 需要更高一点避免拥挤
-fig, axes = plt.subplots(2, 2, figsize=(3.25, 4.10), dpi=300, sharex=True)
+# delta mats
+delta_mats = {}
+for model in models_in_order:
+    mat = []
+    for ds in datasets_order:
+        raw = np.array(data[model][ds], dtype=float)
+        mat.append((raw - raw[0]) * 100.0)
+    delta_mats[model] = np.vstack(mat)
+
+vmin, vmax = -1.0, 6.0
+cmap = "YlGnBu"
+
+# ✅ 压缩高度（关键：把 height 从 2.85 → 2.25）
+fig, axes = plt.subplots(
+    2, 2,
+    figsize=(3.25, 2.25),
+    dpi=300,
+    sharex=True,
+    sharey=True
+)
 axes = axes.flatten()
 
+im = None
 for ax, model in zip(axes, models_in_order):
-    ds_map = data[model]
+    im = ax.imshow(
+        delta_mats[model],
+        aspect="auto",
+        vmin=vmin,
+        vmax=vmax,
+        interpolation="nearest",
+        origin="upper",
+        cmap=cmap
+    )
+    ax.set_title(model, pad=1.0)
 
-    for ds in datasets_order:
-        y = np.array(ds_map[ds], dtype=float) * 100.0
-        ax.plot(K, y, marker="o", linewidth=1.6, markersize=3.0, label=ds)
+    ax.set_xticks(np.arange(len(K)))
+    ax.set_xticklabels(K)
+    ax.set_yticks(np.arange(len(datasets_display)))
+    ax.set_yticklabels(datasets_display)
 
-    ax.set_title(model)
+    ax.set_xticks(np.arange(-.5, len(K), 1), minor=True)
+    ax.set_yticks(np.arange(-.5, len(datasets_display), 1), minor=True)
+    ax.grid(which="minor", linewidth=0.30, alpha=0.22)
+    ax.tick_params(which="minor", bottom=False, left=False)
 
-    ax.set_xticks(K)
-    ax.set_xlim(K.min(), K.max())
-
-    # clean look like your ablation
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.grid(False)
 
-    # Requirement: top row remove 30–50 region
-    if model in ["Qwen3-8B", "Qwen3-4B"]:
-        ax.set_ylim(50, 100)
-    else:
-        ax.set_ylim(30, 100)
+# ✅ 进一步减少 sup label 占用空间
+fig.supxlabel("Window size K", y=0.03, fontsize=6.4)
+fig.supylabel("Dataset", x=0.02, fontsize=6.4)
 
-# Axis labels (keep compact; single-column)
-axes[2].set_xlabel("Window size K")
-axes[3].set_xlabel("Window size K")
-axes[0].set_ylabel("Accuracy (%)")
-axes[2].set_ylabel("Accuracy (%)")
-
-# Global legend (top center, like your ablation)
-handles, labels = axes[0].get_legend_handles_labels()
-fig.legend(
-    handles, labels,
-    loc="upper center",
-    ncol=3,              # 单栏太窄，6列会爆；3列更接近你的 ablation 风格
-    frameon=False,
-    bbox_to_anchor=(0.5, 0.995),
-)
-
-# Spacing similar to your ablation compactness
+# ✅ 更紧的布局（进一步压缩上下）
 fig.subplots_adjust(
-    left=0.14, right=0.995,
-    bottom=0.11, top=0.86,
-    wspace=0.28, hspace=0.30
+    left=0.25,
+    right=0.85,
+    bottom=0.17,
+    top=0.92,
+    wspace=0.22,
+    hspace=0.12
 )
 
-# Save to current directory
-out_png = Path("k_sensitivity_2x2_singlecol_compact.png")
-out_pdf = Path("k_sensitivity_2x2_singlecol_compact.pdf")
-fig.savefig(out_png, bbox_inches="tight", pad_inches=0.02)
-fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.02)
-plt.close(fig)
+# ✅ Colorbar 高度也缩短一点
+cax = fig.add_axes([0.87, 0.26, 0.028, 0.52])
+cbar = fig.colorbar(im, cax=cax)
+cbar.set_label("Δ Accuracy vs. K=4 (%)", fontsize=6.2, labelpad=5)
+cbar.ax.tick_params(labelsize=6.0)
+cbar.outline.set_linewidth(0.55)
+cbar.set_ticks([-1, 0, 1, 2, 3, 4, 5, 6])
 
-print(f"[Saved] {out_png.resolve()}")
-print(f"[Saved] {out_pdf.resolve()}")
+out_png = "k_sensitivity_delta_heatmap_light_wrap_compact.png"
+out_pdf = "/k_sensitivity_delta_heatmap_light_wrap_compact.pdf"
+fig.savefig(out_png, bbox_inches="tight", pad_inches=0.01)
+fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.01)
+plt.close(fig)
