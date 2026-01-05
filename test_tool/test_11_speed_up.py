@@ -15,7 +15,7 @@ STOP_INDEX_IS_ONE_BASED = False
 MAX_FULLTOK = 20000      # 扔掉 full_tok > 20000
 SCALE = 1000.0           # 坐标按 1k tokens 缩放，tick 显示 10, 20...
 
-TOKENIZER_PATH = "/home/lijiakun25/models/DeepSeek-R1-Distill-Llama-8b"
+TOKENIZER_PATH = "/home/lijiakun25/models/Qwen3-8b"
 tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_PATH, use_fast=True)
 
 PAT_OURS = re.compile(r"^ans_freq_conf_score_over_([0-9]*\.?[0-9]+)_k(\d+)_alpha([0-9]*\.?[0-9]+)$")
