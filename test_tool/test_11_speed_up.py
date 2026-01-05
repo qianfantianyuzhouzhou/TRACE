@@ -8,7 +8,7 @@ from transformers import AutoTokenizer
 # ================== CONFIG ==================
 BASE_DIR = "/home/lijiakun25/math-inference/llm_output"
 DATASET = "olympiadbench_maths_en"
-MODEL_KEYWORD = "lama"     # 你可以改成具体模型名片段
+MODEL_KEYWORD = "Qwen3-8"     # 你可以改成具体模型名片段
 MAX_EXAMPLES = 200
 MIN_STEPS = 4              # step > 3
 STOP_INDEX_IS_ONE_BASED = False
