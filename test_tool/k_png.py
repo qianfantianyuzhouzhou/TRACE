@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 
 # -------------------------
-# Data
+# Data (from your message)
 # -------------------------
 K = np.array([4, 5, 6, 7, 8], dtype=int)
 
@@ -43,87 +43,84 @@ data = {
 }
 
 models_in_order = ["Qwen3-8B", "Qwen3-4B", "Gemini2.5", "R1-Distill-Llama"]
-datasets_order = ["OlympiadBench", "AIME24", "AIME25", "AMC23", "MATH", "GPQA-D"]
+datasets_order = ["OlympiadBench", "AIME24", "AIME25", "AMC23", "GPQA-D", "MATH"]
 
 # -------------------------
-# Plot Style (论文友好)
+# Style (match your ablation style)
 # -------------------------
 plt.rcParams.update({
-    "font.size": 9,
-    "axes.labelsize": 9,
-    "axes.titlesize": 9,
-    "xtick.labelsize": 8,
-    "ytick.labelsize": 8,
-    "legend.fontsize": 7,
-    "lines.linewidth": 1.3,
-    "lines.markersize": 2.4,
+    "font.size": 11,
+    "axes.labelsize": 11,
+    "axes.titlesize": 11,
+    "xtick.labelsize": 10,
+    "ytick.labelsize": 10,
+    "legend.fontsize": 10,
     "pdf.fonttype": 42,
     "ps.fonttype": 42,
-    "font.sans-serif": ["Arial", "DejaVu Sans"],
+    # optional: Chinese 黑体 fallback
+    "font.sans-serif": ["SimHei", "Heiti SC", "Microsoft YaHei", "Arial", "DejaVu Sans"],
     "axes.unicode_minus": False,
 })
 
 # -------------------------
-# 使用 Matplotlib 内建 prop_cycle 色彩
+# Figure: single-column (similar compactness)
 # -------------------------
-prop_cycle = plt.rcParams["axes.prop_cycle"].by_key()["color"]
-ds_color = {ds: prop_cycle[i % len(prop_cycle)] for i, ds in enumerate(datasets_order)}
-
-# -------------------------
-# Create Figure
-# -------------------------
-fig, axes = plt.subplots(2, 2, figsize=(3.25, 3.6), dpi=300, sharex=True)
+# 单栏宽 ~3.25in；2x2 需要更高一点避免拥挤
+fig, axes = plt.subplots(2, 2, figsize=(3.25, 4.10), dpi=300, sharex=True)
 axes = axes.flatten()
 
 for ax, model in zip(axes, models_in_order):
+    ds_map = data[model]
+
     for ds in datasets_order:
-        y = np.array(data[model][ds]) * 100
-        ax.plot(K, y, marker="o", label=ds, color=ds_color[ds])
-    
-    ax.set_title(model, pad=2)
+        y = np.array(ds_map[ds], dtype=float) * 100.0
+        ax.plot(K, y, marker="o", linewidth=1.6, markersize=3.0, label=ds)
+
+    ax.set_title(model)
+
     ax.set_xticks(K)
     ax.set_xlim(K.min(), K.max())
-    ax.tick_params(axis="y", pad=1)
 
+    # clean look like your ablation
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.grid(False)
+
+    # Requirement: top row remove 30–50 region
     if model in ["Qwen3-8B", "Qwen3-4B"]:
         ax.set_ylim(50, 100)
     else:
         ax.set_ylim(30, 100)
 
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.grid(False)
+# Axis labels (keep compact; single-column)
+axes[2].set_xlabel("Window size K")
+axes[3].set_xlabel("Window size K")
+axes[0].set_ylabel("Accuracy (%)")
+axes[2].set_ylabel("Accuracy (%)")
 
-# Global labels
-fig.supxlabel("Window size K", y=0.02)
-fig.supylabel("Accuracy (%)", x=0.015)
-
-# Legend
+# Global legend (top center, like your ablation)
 handles, labels = axes[0].get_legend_handles_labels()
 fig.legend(
     handles, labels,
     loc="upper center",
-    bbox_to_anchor=(0.5, 0.985),
-    ncol=3,
+    ncol=3,              # 单栏太窄，6列会爆；3列更接近你的 ablation 风格
     frameon=False,
-    fontsize=7,
-    handlelength=1.5,
-    columnspacing=0.8,
+    bbox_to_anchor=(0.5, 0.995),
 )
 
-# Tight layout
+# Spacing similar to your ablation compactness
 fig.subplots_adjust(
-    left=0.17, right=0.995,
-    bottom=0.12, top=0.87,
-    wspace=0.22, hspace=0.24
+    left=0.14, right=0.995,
+    bottom=0.11, top=0.86,
+    wspace=0.28, hspace=0.30
 )
 
-# Save output
-out_pdf = Path("k_sensitivity_cleaned_noseaborn.pdf")
-out_png = Path("k_sensitivity_cleaned_noseaborn.png")
-fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.01)
-fig.savefig(out_png, bbox_inches="tight", pad_inches=0.01)
+# Save to current directory
+out_png = Path("k_sensitivity_2x2_singlecol_compact.png")
+out_pdf = Path("k_sensitivity_2x2_singlecol_compact.pdf")
+fig.savefig(out_png, bbox_inches="tight", pad_inches=0.02)
+fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.02)
 plt.close(fig)
 
-print(f"[Saved] {out_pdf.resolve()}")
 print(f"[Saved] {out_png.resolve()}")
+print(f"[Saved] {out_pdf.resolve()}")

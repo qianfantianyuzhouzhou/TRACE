@@ -81,7 +81,7 @@ ax.plot(
     marker='o',
     linewidth=2.6,
     color="#AB84B6",
-    label="No early-stop (full reasoning)"
+    label="No early-exit (full reasoning)"
 )
 
 # Early stop (single-step early exit; using first-entry correctness curve)
@@ -90,10 +90,10 @@ ax.plot(
     marker='o',
     linewidth=2.6,
     color="#E4E45F",
-    label="Early-stop (single-step)"
+    label="single-step early-exit"
 )
 
-ax.set_xlabel("Early-stop trigger step")
+ax.set_xlabel("Early-exit trigger step")
 ax.set_ylabel("Cumulative accuracy")
 
 # Limits with small padding
