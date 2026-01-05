@@ -140,63 +140,88 @@ def collect_points():
     return np.array(xs_full), np.array(ys_stop)
 
 
-def plot_scatter(xs, ys, out_png, out_pdf):
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter, MaxNLocator
 
+def plot_scatter(xs, ys, out_png, out_pdf):
+    """
+    xs: full reasoning tokens (vanilla / budget / total)
+    ys: TRACE actual tokens (our method)
+    """
+
+    # --- 1) Bigger text ---
     plt.rcParams.update({
-        "font.size": 8,
-        "axes.labelsize": 8,
-        "axes.titlesize": 8,
-        "xtick.labelsize": 7,
-        "ytick.labelsize": 7,
-        "legend.fontsize": 7,
-        "axes.linewidth": 0.6,
+        "font.size": 10,            # was 8
+        "axes.labelsize": 10,       # was 8
+        "axes.titlesize": 10,       # was 8
+        "xtick.labelsize": 9,       # was 7
+        "ytick.labelsize": 9,       # was 7
+        "legend.fontsize": 9,       # was 7
+        "axes.linewidth": 0.8,      # was 0.6
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
         "font.sans-serif": ["Arial", "DejaVu Sans"],
         "axes.unicode_minus": False,
     })
 
-    SCALE = 1000.0  # k tokens display
+    SCALE = 1000.0
     xs_k = xs / SCALE
     ys_k = ys / SCALE
 
-    # ✅ average ratio in original scale (same as in scaled)
+    # ✅ average ratio (TRACE / vanilla)
     ratios = ys / xs
     r_avg = float(np.mean(ratios))
 
-    fig = plt.figure(figsize=(3.2, 2.3), dpi=300)
+    fig = plt.figure(figsize=(3.6, 2.6), dpi=300)  # slightly larger than before
 
     # scatter
-    plt.scatter(xs_k, ys_k, s=14, alpha=0.30)
+    plt.scatter(xs_k, ys_k, s=18, alpha=0.35)
 
     ax = plt.gca()
-    ax.tick_params(axis="x", pad=1)
-    ax.tick_params(axis="y", pad=1)
+    ax.tick_params(axis="x", pad=2, length=3)
+    ax.tick_params(axis="y", pad=2, length=3)
 
-    lo = min(xs_k.min(), ys_k.min())
-    hi = max(xs_k.max(), ys_k.max())
+    lo = float(min(xs_k.min(), ys_k.min()))
+    hi = float(max(xs_k.max(), ys_k.max()))
 
-    # ✅ vanilla baseline y=x
+    # ✅ baseline y=x (vanilla)
     plt.plot([lo, hi], [lo, hi],
-             linestyle="--", linewidth=1.0, color="red",
+             linestyle="--", linewidth=1.2, color="red",
              label="Vanilla (y=x)")
 
+    # --- 2) Axis labels ---
+    plt.xlabel("Full reasoning tokens", labelpad=2)
+    plt.ylabel("TRACE tokens (actual)", labelpad=2)
 
-    plt.xlabel("Token Budget (×1k)", labelpad=1)
-    plt.ylabel("Generation Time", labelpad=1)
     plt.xlim(lo, hi)
     plt.ylim(lo, hi)
 
-    plt.grid(True, linewidth=0.4, alpha=0.22)
-    plt.legend(frameon=False, loc="upper left", handlelength=1.6)
-    plt.tight_layout()
+    # --- 3) Fewer ticks + show as 5k/10k... ---
+    def k_formatter(val, pos):
+        # val is already in "k" units (since xs_k / ys_k)
+        # show as integer when possible, else one decimal
+        if abs(val - round(val)) < 1e-6:
+            return f"{int(round(val))}k"
+        return f"{val:.1f}k"
 
+    ax.xaxis.set_major_formatter(FuncFormatter(k_formatter))
+    ax.yaxis.set_major_formatter(FuncFormatter(k_formatter))
+
+    # Make ticks "coarser": fewer bins ≈ bigger spacing
+    ax.xaxis.set_major_locator(MaxNLocator(nbins=5))
+    ax.yaxis.set_major_locator(MaxNLocator(nbins=5))
+
+    plt.grid(True, linewidth=0.5, alpha=0.22)
+    plt.legend(frameon=False, loc="upper left", handlelength=1.6)
+
+    plt.tight_layout()
     plt.savefig(out_png, bbox_inches="tight", pad_inches=0.01)
     plt.savefig(out_pdf, bbox_inches="tight", pad_inches=0.01)
     plt.close(fig)
 
-    print(f"[Info] Avg(method/vanilla) = {r_avg:.4f}")
-# ================== MAIN ==================
+    print(f"[Info] Avg(TRACE/vanilla) = {r_avg:.4f}")
+
 def main():
     xs, ys = collect_points()
     print(f"Collected {len(xs)} points.")

@@ -42,8 +42,11 @@ models_in_order = ["Qwen3-8B", "Qwen3-4B", "Gemini2.5", "R1-Distill-Llama"]
 datasets_order = ["OlympiadBench", "AIME24", "AIME25", "AMC23", "MATH", "GPQA-D"]
 datasets_display = ["Olympiad\nBench", "AIME24", "AIME25", "AMC23", "MATH", "GPQA-D"]
 
-# ✅ 更小的字体 + 更细线宽
+# ===== Font: match Fig2 (serif / Times-like) =====
 plt.rcParams.update({
+    "font.family": "serif",
+    "font.serif": ["Times New Roman", "Times", "DejaVu Serif"],
+    "mathtext.fontset": "stix",
     "font.size": 6.4,
     "axes.labelsize": 6.4,
     "axes.titlesize": 6.6,
@@ -52,7 +55,6 @@ plt.rcParams.update({
     "axes.linewidth": 0.55,
     "pdf.fonttype": 42,
     "ps.fonttype": 42,
-    "font.sans-serif": ["Arial", "DejaVu Sans"],
     "axes.unicode_minus": False,
 })
 
@@ -68,7 +70,6 @@ for model in models_in_order:
 vmin, vmax = -1.0, 6.0
 cmap = "YlGnBu"
 
-# ✅ 压缩高度（关键：把 height 从 2.85 → 2.25）
 fig, axes = plt.subplots(
     2, 2,
     figsize=(3.25, 2.25),
@@ -79,7 +80,7 @@ fig, axes = plt.subplots(
 axes = axes.flatten()
 
 im = None
-for ax, model in zip(axes, models_in_order):
+for idx, (ax, model) in enumerate(zip(axes, models_in_order)):
     im = ax.imshow(
         delta_mats[model],
         aspect="auto",
@@ -101,14 +102,17 @@ for ax, model in zip(axes, models_in_order):
     ax.grid(which="minor", linewidth=0.30, alpha=0.22)
     ax.tick_params(which="minor", bottom=False, left=False)
 
+    # 1) Remove x-axis tick marks on the TOP row (both major & minor)
+    if idx in (0, 1):
+        ax.tick_params(axis="x", which="both", bottom=False, top=False, length=0)
+
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
-# ✅ 进一步减少 sup label 占用空间
-fig.supxlabel("Window size K", y=0.03, fontsize=6.4)
+# 3) Move "Window size K" upward a bit
+fig.supxlabel("Window size K", y=0.055, fontsize=6.4)
 fig.supylabel("Dataset", x=0.02, fontsize=6.4)
 
-# ✅ 更紧的布局（进一步压缩上下）
 fig.subplots_adjust(
     left=0.25,
     right=0.85,
@@ -118,7 +122,6 @@ fig.subplots_adjust(
     hspace=0.12
 )
 
-# ✅ Colorbar 高度也缩短一点
 cax = fig.add_axes([0.87, 0.26, 0.028, 0.52])
 cbar = fig.colorbar(im, cax=cax)
 cbar.set_label("Δ Accuracy vs. K=4 (%)", fontsize=6.2, labelpad=5)
@@ -126,8 +129,10 @@ cbar.ax.tick_params(labelsize=6.0)
 cbar.outline.set_linewidth(0.55)
 cbar.set_ticks([-1, 0, 1, 2, 3, 4, 5, 6])
 
-out_png = "k_sensitivity_delta_heatmap_light_wrap_compact.png"
-out_pdf = "/k_sensitivity_delta_heatmap_light_wrap_compact.pdf"
+out_png = "/mnt/data/k_sensitivity_delta_heatmap_serif_compact.png"
+out_pdf = "/mnt/data/k_sensitivity_delta_heatmap_serif_compact.pdf"
 fig.savefig(out_png, bbox_inches="tight", pad_inches=0.01)
 fig.savefig(out_pdf, bbox_inches="tight", pad_inches=0.01)
 plt.close(fig)
+
+out_png, out_pdf
