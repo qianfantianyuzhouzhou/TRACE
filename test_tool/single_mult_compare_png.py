@@ -14,6 +14,7 @@ plt.rcParams.update({
     "lines.markersize": 6,
 })
 
+
 # =========================
 # Data
 # =========================
