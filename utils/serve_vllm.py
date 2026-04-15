@@ -208,16 +208,13 @@ def chat_completion_request(
                         top_dict.append(c.top_logprobs or {})
 
             elif lp and getattr(lp, "top_logprobs", None):
-                # ⚠️ 兼容旧式：只有 top_logprobs: List[Dict[str, logprob]]
                 top_dict = lp.top_logprobs or []
-                # 没有 tokens / token_logprobs 明确值时，用占位（不影响你后面只用 top 的逻辑）
                 tokens = [""] * len(top_dict)
                 token_logprobs = [0.0] * len(top_dict)
 
             logits_list = []
             tokens_logits_list = []
             for token, token_logprob, top in zip(tokens, token_logprobs, top_dict):
-                # 你原样保持：把 logprob 转成 prob
                 tokens_logits_list.append({token: float("%.6f" % (2.718281828 ** float(token_logprob)))})
                 if next_token:
                     filtered = {
@@ -241,46 +238,6 @@ def chat_completion_request(
 
             usage = resp.usage.completion_tokens
 
-    #         except Exception:
-    #             # 降级：把 messages 串成一个 prompt，用 completions 拿 logprobs
-    #             # 注意：这会丢失严格的 role 结构，但可作为兜底手段
-    #             joined = []
-    #             for m in messages:
-    #                 role = m.get("role", "user")
-    #                 content = m.get("content", "")
-    #                 joined.append(f"{role.upper()}: {content}")
-    #             prompt = "\n".join(joined) + "\nASSISTANT:"
-
-    #             # 直接复用你现有 completions 端点的逻辑
-    #             resp = client.completions.create(
-    #                 model=model_id,
-    #                 prompt=prompt,
-    #                 max_tokens=max_tokens,
-    #                 temperature=0.0,
-    #                 logprobs=max(20, 1),
-    #                 echo=False,
-    #                 stop=stop_list,
-    #                 n=1,
-    #                 timeout=timeout_sec,
-    #             )
-    #             choice = resp.choices[0]
-    #             next_text = choice.text or ""
-    #             texts_out.append([next_text.strip()])
-
-    #             # completions 的 logprobs 结构与你原函数一致
-    #             top = choice.logprobs.top_logprobs[0] if choice.logprobs and choice.logprobs.top_logprobs else {}
-    #             token_logits_list = []
-    #             filtered = {}
-    #             for tok, lp in top.items():
-    #                 prob = math.e ** float(lp)
-    #                 token_logits_list.append({tok: float("%.6f" % prob)})
-    #                 if next_token is None or tok.strip() in next_token:
-    #                     filtered[tok] = float("%.6f" % prob)
-    #             tokens_logits_out.append(token_logits_list)
-    #             logits_out.append([filtered])
-    #             usage = resp.usage.completion_tokens
-
-    # # ---- 3) 常规生成分支 ----
     else:
         for messages in questions:
             resp = _call_with_retry(
