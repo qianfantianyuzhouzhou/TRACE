@@ -257,31 +257,6 @@ def chat_completion_request(
                 texts_out.append([c.message.content.strip() for c in resp.choices])
             usage = getattr(resp, "usage", None) and resp.usage.completion_tokens
 
-    # ---- 4) 调试输出（与原函数保持一致）----
-    if args.debug and tree_id != -1:
-        num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
-        file_index = tree_id % num_processes
-        output_path = Path("llm_output") / f"{file_index}.jsonl"
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-
-        # 为了与原函数兼容，这里把“输入”也记录为 question 原值
-        # 如果需要更精确，也可记录 messages
-        prompts_for_log = [question] if isinstance(question, str) else question
-        outputs = texts_out if texts_out is not None else [{}] * len(prompts_for_log)
-        logit_outputs = logits_out if logits_out is not None else [{}] * len(prompts_for_log)
-
-        with open(output_path, "a", encoding="utf-8") as f:
-            for prompt, output, logit in zip(prompts_for_log, outputs, logit_outputs):
-                log_entry = {
-                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
-                    "tree_id": tree_id,
-                    "prompt": prompt,
-                    "output": output,
-                    "logits": logit,
-                    "model_id": model_id
-                }
-                f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
-
     return {
         "texts": texts_out,          # list[list[str]]
         "logits": logits_out,        # list[list[dict]] or None
@@ -426,26 +401,7 @@ def completion_request(
             
             usage = resp.usage
     
-    if args.debug and tree_id != -1:
-        num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
-        file_index = tree_id % num_processes
-        output_path = Path("llm_output") / f"{file_index}.jsonl"
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-
-        prompts = [question] if isinstance(question, str) else question
-        outputs = texts_out if texts_out is not None else [{}] * len(prompts)
-        logit_outputs = logits_out if logits_out is not None else [{}] * len(prompts)
-        with open(output_path, "a", encoding="utf-8") as f:
-            for prompt, output, logit in zip(prompts, outputs, logit_outputs):
-                log_entry = {
-                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
-                    "tree_id": tree_id,
-                    "prompt": prompt,
-                    "output": output,
-                    "logits": logit,
-                    "model_id": model_id
-                }
-                f.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
+    
     return {
         "texts": texts_out,
         "logits": logits_out,
