@@ -362,6 +362,10 @@ def llm_judge_once(question: str,
       - chat_resp: raw response (including logits), used for debugging/logging
     """
     # Use the global REQUEST / REQUEST_INPUT defined above
+
+    if not getattr(args, "need_llm_judge", False):
+        return "Error", 0.0, 0.0, {"info": "llm_judge is disabled by args.need_llm_judge"}
+    
     verify_text = REQUEST + REQUEST_INPUT.format(question=question,
                                                  ground_truth=ground_truth,
                                                  partial_response=partial_response)

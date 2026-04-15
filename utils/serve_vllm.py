@@ -26,8 +26,9 @@ BASE_PORT = 8000
 #   --tensor-parallel-size 2 \
 #   --host 0.0.0.0 \
 #   --port 8000 \
-#   --max-batch-tokens 4096 \
+#   --max-token 32768 \
 #   --trust-remote-code
+
 
 def client_demo():
     client = OpenAI(
