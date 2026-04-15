@@ -34,7 +34,6 @@ def load_data(data_name,data_path):
             filter_langs = {"zh", "en"} if "zh" not in name_parts and "en" not in name_parts else set(name_parts) & {"zh", "en"}
 
 
-            # 遍历文件筛选
             parquet_files = []
             for fname in os.listdir(OLYMPIADBENCH_DATASET_DIR):
                 if not fname.endswith(".parquet"):
@@ -50,7 +49,6 @@ def load_data(data_name,data_path):
             if not parquet_files:
                 raise ValueError("No matching parquet files found for given filters.")
 
-            # 读取为一个合并的大 Dataset
             datasets_list = [
                 load_dataset("parquet", data_files={"test": f})["test"]
                 for f in parquet_files

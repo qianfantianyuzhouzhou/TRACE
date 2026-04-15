@@ -230,11 +230,9 @@ def chat_completion_request(
                     }
                 logits_list.append(filtered)
 
-            # 这行原来写成了 append 自己本身（bug），这里顺手修一下（最小必要变更）
             tokens_logits_out.append(tokens_logits_list)
             logits_out.append(logits_list)
 
-            # chat 路径取文本应为 choice.message.content（最小修正）
             texts_out.append([choice.message.content.strip()])
 
             usage = resp.usage.completion_tokens
@@ -265,7 +263,6 @@ def chat_completion_request(
     }
 
 
-# question 可能是 list[str], str分别处理。 list[dict], list[list[dict]]交给completion_chat_request处理
 def completion_request(
     question: Union[str, list],
     args,
@@ -284,7 +281,6 @@ def completion_request(
     if isinstance(question, str):
         questions = [question]
     elif isinstance(question, list):
-        # chat 格式在此处直接抛给外部处理
         questions = question
         if use_chat or (questions and isinstance(questions[0], dict)):
             raise ValueError(
@@ -332,12 +328,11 @@ def completion_request(
                     raise RuntimeError(
                         f"OpenAI request failed after {max_retry} attempts: {e}"
                     ) from e
-                # 小退避，避免请求风暴
                 time.sleep(1.5 * attempt)
-            except Exception:              # 其余异常直接抛
+            except Exception:            
                 raise
     
-    texts_out: list | None = []           # 每个 prompt 一个条目
+    texts_out: list | None = []    
     logits_out: list | None = None
     tokens_logits_out: list|None = None
     if need_get_next_token_prob:
@@ -350,8 +345,8 @@ def completion_request(
                     model=model_id,
                     prompt=prompt,
                     max_tokens=max_tokens,
-                    temperature=1.0,      # 取模型分布，不做采样
-                    logprobs=min(20,max_tokens),            # 要多少 top-k
+                    temperature=1.0,      
+                    logprobs=min(20,max_tokens),      
                     echo=False,
                     stop=stop_list,
                     n=1,
@@ -390,11 +385,9 @@ def completion_request(
                     stop=stop_list,
                 )
             )
-            # n_sampling == 1 -> 单条字符串
             if n_sampling == 1:
                 texts_out.append([resp.choices[0].text.strip()])
             else:
-                # 多采样：每个 prompt 对应一个字符串列表
                 texts_out.append(
                     [c.text.strip() for c in resp.choices]
                 )

@@ -4,7 +4,7 @@ import math
 
 def certainty_from_choice(top_probs):
     H_norm = []
-    for top in top_probs: # top 是 {token: p, ....}
+    for top in top_probs: # top is {token: p, ....}
         token_probs = list(top.values())
         kept = [p for p in token_probs if p >= 1e-5]
         s = sum(kept)

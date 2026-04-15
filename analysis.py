@@ -1,34 +1,14 @@
-from sympy import isprime
 from transformers import AutoTokenizer
-import math
-import datasets
-from utils.serve_vllm import completion_request,chat_completion_request
 from tqdm import tqdm
-from utils.parse import parse_ground_truth,parse_question
-from utils.strip_string import extract_answer
-from utils.grader import math_equal
 import argparse
-import multiprocessing
 from pathlib import Path
-import time
 import json
-import re
-import Levenshtein
-import os
-import matplotlib.pyplot as plt
-from scipy.stats import gaussian_kde
-from statistics import mean
-from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor, as_completed
-import numpy as np
-from collections import defaultdict
-import copy
 
 def parse_is_true(entry):
         """
-        从 entry 中抽取布尔判定:
+        Extract a boolean judgment from an entry:
         - is_equal: bool
-        - llm_judge_equal: list[str]，取第一个元素，看是不是 "True"
+        - llm_judge_equal: list[str], use the first element and check whether it is "True"
         """
         if "is_equal" in entry and "llm_judge_equal" in entry:
             if entry.get("is_equal") is True:
@@ -42,7 +22,7 @@ def parse_is_true(entry):
 def deal_early_stop(log_entrys, early_stop_name_list, args, log_entrys_tokens):
     total_steps = 0
     total_token_count = 0
-    early_stop_count = [0,0,0,0,0,0] # 第一个代表早停对，最终对，第二个代表早停错，最终对，第三个代表早停对，最终错，第四个代表早停错，最终错,第五个代表无早停，最终对，第六个代表无早停，最终错
+    early_stop_count = [0,0,0,0,0,0]
     early_stop_idx_list = [[],[],[],[],[],[]]
     
     for group_idx, group in enumerate(log_entrys):
@@ -92,10 +72,6 @@ from utils.data_loader import load_data
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--num_of_models", type=int, default=1)
-    parser.add_argument("--max_func_call", type=int, default=1)
-    parser.add_argument("--debug", type=bool, default=False)
-    parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="math",type=str)
     args = parser.parse_args()
@@ -122,7 +98,7 @@ if __name__ == "__main__":
                 log_entry = json.loads(line)
                 log_entrys.append(log_entry)
             except json.JSONDecodeError as e:
-                print(f"读取错误：{e}")
+                print(f"Error: {e}")
 
     sorted_log_entrys = sorted(log_entrys, key=lambda x: x[0]['tree_id'])
     log_entrys = sorted_log_entrys
@@ -165,9 +141,8 @@ if __name__ == "__main__":
     for key in early_stop_key_list:
 
         early_stop_count, early_stop_idx_list, total_steps, avg_token_count = deal_early_stop(log_entrys=log_entrys, early_stop_name_list=[key], args=args, log_entrys_tokens=log_entrys_tokens)
-        # 第一个代表早停对，最终对，第二个代表早停错，最终对，第三个代表早停对，最终错，第四个代表早停错，最终错,第五个代表无早停，最终对，第六个代表无早停，最终错
-        correct_early_stops = early_stop_count[0] + early_stop_count[2]  # 正确的早停次数
-        total_early_stops = sum(early_stop_count[:4])  # 只计算早停的总次数，忽略无早停的部分
+        correct_early_stops = early_stop_count[0] + early_stop_count[2]
+        total_early_stops = sum(early_stop_count[:4])
         correct_drop_rate = correct_early_stops / total_early_stops if total_early_stops > 0 else 0
 
         total_correct = early_stop_count[0] + early_stop_count[2] + early_stop_count[4]
@@ -180,41 +155,19 @@ if __name__ == "__main__":
             early_stop_recall = 0
         
         early_stop_metrics.append({
-            'key': key,
-            'total_early_stops': total_early_stops,
-            'total_acc': total_acc,
-            'correct_drop_rate': correct_drop_rate,
-            'total_steps': total_steps,
-            'avg_token_count': avg_token_count,
-            'early_stop_recall': early_stop_recall,
-            'early_stop_count': copy.deepcopy(early_stop_count),
-            'all_acc': all_acc,
-            'all_steps': all_steps,
-            'all_avg_token_count': all_avg_token_count,
+            'early_stop_method': key,
+            'early_stops_count': total_early_stops,
+            'early_stop_acc': total_acc,
+            'early_stop_steps_count': total_steps,
+            'early_stop_steps_avg_token_count': avg_token_count,
+            'no_stop_acc': all_acc,
+            'no_stop_steps_cont': all_steps,
+            'no_stop_avg_token_count': all_avg_token_count,
         })
-    
-    # 按照 total_early_stops, total_acc, correct_drop_rate, total_steps 进行排序
-    sorted_metrics = sorted(early_stop_metrics, key=lambda x: (
-        -x['total_acc'],  # 按早停的总次数升序排序
-        -x['avg_token_count'],# 按正确下降率降序排序
-        -x['early_stop_recall'],
-        -x['total_early_stops'], # 按总体准确率降序排序
-        x['total_steps']         # 按步数升序排序
-    ))
-
-    # 保存排序后的结果到文件
-    with open(output_path / "early_stop_diff_strategy.txt", "w", encoding="utf-8") as f:
-        for metric in sorted_metrics:
-            line = f"Key: {metric['key']:<45} " \
-                   f"Total Early Stops: {metric['total_early_stops']:>5} " \
-                   f"Total Accuracy: {metric['total_acc']:>7.4f} " \
-                   f"avg_token_count: {metric['avg_token_count']:>7.4f} " \
-                   f"Early Stop Recall: {metric['early_stop_recall']:>7.4f} " \
-                   f"Total Steps: {metric['total_steps']:>6}\n"
-            f.write(line)
     
     jsonl_output_path = output_path / "early_stop_diff_strategy_detailed.jsonl"
     with open(jsonl_output_path, "w", encoding="utf-8") as f:
-        for metric in sorted_metrics:
-            # 将每个 metric 写入文件
+        for metric in early_stop_metrics:
             f.write(json.dumps(metric, ensure_ascii=False) + "\n")
+
+    print(f"Saved detailed results to: {jsonl_output_path}")
