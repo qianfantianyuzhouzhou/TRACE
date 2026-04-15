@@ -3,12 +3,12 @@ import json
 import datasets
 from datasets import load_dataset, Dataset, concatenate_datasets
 
-MATH500_DATASET_DIR = "/home/lijiakun25/models/datasets/math500/test.jsonl"
-AIME24_DATASET_DIR = "/home/lijiakun25/models/datasets/AIME24/aime_2024_problems.parquet"
-AIME25_DATASET_DIR = "/home/lijiakun25/models/datasets/AIME25/test.jsonl"
-OLYMPIADBENCH_DATASET_DIR = "/home/lijiakun25/models/datasets/OlympiadBench_OE_TO"
-AMC_DATASET_DIR = "/home/lijiakun25/models/datasets/amc/test.jsonl"
-GPQA_DATASET_DIR = "/home/lijiakun25/models/datasets/gpqa/test.jsonl"
+MATH500_DATASET_DIR = "/datasets/math/test.jsonl"
+AIME24_DATASET_DIR = ""
+AIME25_DATASET_DIR = ""
+OLYMPIADBENCH_DATASET_DIR = "/datasets/olympiadbench/"
+AMC_DATASET_DIR = ""
+GPQA_DATASET_DIR = ""
 
 
 def load_data(data_name,data_path):
