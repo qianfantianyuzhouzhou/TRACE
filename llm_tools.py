@@ -1,11 +1,12 @@
 from openai import OpenAI
 import random
-from utils.serve_vllm import completion_request,chat_completion_request
+from utils.serve_vllm import completion_request, chat_completion_request
 import copy
+
 
 def _is_ctx_overflow_error(e: Exception) -> bool:
     try:
-        # 尝试从 OpenAI 异常中提取 message
+        # Try to extract the error message from an OpenAI exception
         if hasattr(e, 'response') and hasattr(e.response, 'json'):
             error_info = e.response.json()
             msg = error_info.get("message", "").lower()
@@ -20,29 +21,31 @@ def _is_ctx_overflow_error(e: Exception) -> bool:
     except Exception:
         return False
 
+
 def split_llm_output(llm_output: str, stop_tokens: list[str], match_limit: int):
     """
-    根据 stop_tokens 和 match_limit 对 llm_output 切分。
-    逻辑与 batched_gpt_chatcompletion_cut_before_match 相同，只是去掉 API 调用。
-    
+    Split llm_output according to stop_tokens and match_limit.
+    The logic is the same as batched_gpt_chatcompletion_cut_before_match,
+    but without any API call.
+
     Args:
-        llm_output (str): 已经生成好的完整 LLM 输出文本
-        stop_tokens (list[str]): 匹配切分用的 token 列表
-        match_limit (int): 每 match_limit 个 stop_token 切一刀
+        llm_output (str): The full generated LLM output text.
+        stop_tokens (list[str]): Tokens used for matching and splitting.
+        match_limit (int): Split once every match_limit matched stop tokens.
 
     Returns:
-        segments: list[str] 分段结果
-        matched_tokens_in_order_list: list[list[str]] 每段对应匹配到的 stop_tokens
-        "local_output": 固定标识
-        llm_output: 原始完整文本
-        0: dummy token 数（因为本地没有 token_count）
+        segments: list[str], the split segments.
+        matched_tokens_in_order_list: list[list[str]], matched stop tokens for each segment.
+        "local_output": fixed identifier.
+        llm_output: the original full output text.
+        0: dummy token count, since no token_count is available locally.
     """
     slice_text = llm_output
     seen_matches = set()
     match_positions = []
-    current_position = 0  # 用于保持一致性
+    current_position = 0  # Keep position handling consistent
 
-    # ------- 找每个 stop_token 的出现位置 -------
+    # ------- Find the occurrence positions of each stop token -------
     for stop_token in stop_tokens:
         search_pos = current_position
         while True:
@@ -55,11 +58,11 @@ def split_llm_output(llm_output: str, stop_tokens: list[str], match_limit: int):
                 seen_matches.add((stop_token, idx_abs))
             search_pos = idx_rel + len(stop_token)
 
-    # 去重 & 排序
+    # Deduplicate and sort
     match_positions = list({(tok, idx) for tok, idx in match_positions})
     match_positions.sort(key=lambda x: x[1])
 
-    # ------- 切片 -------
+    # ------- Split into segments -------
     segments = []
     matched_tokens_in_order_list = []
     matched_tokens_in_order = []
@@ -69,7 +72,7 @@ def split_llm_output(llm_output: str, stop_tokens: list[str], match_limit: int):
     for i, (tok, idx) in enumerate(match_positions, start=1):
         matched_tokens_in_order.append(tok)
 
-        # 每 match_limit 个 stop_token 切一刀（包含该 stop_token）
+        # Split once every match_limit stop tokens, including the current token
         if i % match_limit == 0:
             cut_end = idx + len(tok)
             segments.append(slice_text[prev_cut:cut_end])
@@ -77,12 +80,13 @@ def split_llm_output(llm_output: str, stop_tokens: list[str], match_limit: int):
             matched_tokens_in_order = []
             prev_cut = cut_end
 
-    # ------- 收尾 -------
+    # ------- Append the remaining tail -------
     if prev_cut < len(slice_text):
         segments.append(slice_text[prev_cut:])
         matched_tokens_in_order_list.append(copy.deepcopy(matched_tokens_in_order))
 
     return segments, matched_tokens_in_order_list, "local_output", llm_output, 0
+
 
 def batched_gpt_chatcompletion_cut_before_match(
     stop_tokens: list[str],
@@ -110,7 +114,7 @@ def batched_gpt_chatcompletion_cut_before_match(
 
     full_output = ""
     match_positions = []
-    current_position = 0  # 跟踪当前位置
+    current_position = 0  # Track the current position
 
     try:
         response = client.chat.completions.create(
@@ -120,9 +124,9 @@ def batched_gpt_chatcompletion_cut_before_match(
             **kwargs
         )
     except Exception as e:
-        # 出错时返回一个标记，让上层走 error 分支
+        # Return a sentinel value on error so the caller can enter the error branch
         return ["unknown_error"], [["exception"]], "error", str(e), 0
-    
+
     full_output = response.choices[0].message.content
     out_token = response.usage.completion_tokens
     slice_text = full_output
@@ -130,16 +134,16 @@ def batched_gpt_chatcompletion_cut_before_match(
     for stop_token in stop_tokens:
         search_pos = current_position
         while True:
-            idx_rel = slice_text.find(stop_token, search_pos)  # 查找stop_token的出现位置
+            idx_rel = slice_text.find(stop_token, search_pos)  # Find the occurrence position of stop_token
             if idx_rel == -1:
-                break  # 如果没有找到，跳出循环
+                break  # Stop if no further match is found
 
-            idx_abs = idx_rel  # 获取绝对位置
+            idx_abs = idx_rel  # Absolute position in the full text
             if (stop_token, idx_abs) not in seen_matches:
                 match_positions.append((stop_token, idx_abs))
 
             search_pos = idx_rel + len(stop_token)
-    
+
     match_positions = list({(tok, idx) for tok, idx in match_positions})
     match_positions.sort(key=lambda x: x[1])
 
@@ -149,20 +153,21 @@ def batched_gpt_chatcompletion_cut_before_match(
     matched_tokens_in_order = []
     for i, (tok, idx) in enumerate(match_positions, start=1):
         matched_tokens_in_order.append(tok)
-        # 每凑够 match_limit 个匹配就切一刀；切在“该匹配词末尾”
+        # Split once every match_limit matches, cutting at the end of the matched token
         if i % match_limit == 0:
-            cut_end = idx + + len(tok) 
+            cut_end = idx + + len(tok)
             segments.append(slice_text[prev_cut:cut_end])
             matched_tokens_in_order_list.append(copy.deepcopy(matched_tokens_in_order))
             matched_tokens_in_order = []
             prev_cut = cut_end
 
-    # 收尾：把剩余内容追加为最后一段
+    # Append the remaining text as the final segment
     if prev_cut < len(slice_text):
         segments.append(slice_text[prev_cut:])
         matched_tokens_in_order_list.append(copy.deepcopy(matched_tokens_in_order))
-    
+
     return segments, matched_tokens_in_order_list, "gpt_with_no_reason", full_output, out_token
+
 
 def batched_stream_completion_cut_before_match(
     stop_tokens: list[str],
@@ -175,7 +180,7 @@ def batched_stream_completion_cut_before_match(
     num_of_models = args.num_of_models
     ports = [8000 + i for i in range(num_of_models)]
     urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
-    base_url = random.choice(urls) 
+    base_url = random.choice(urls)
     api_key = "EMPTY"
     match_limit = args.match_limit
 
@@ -215,8 +220,7 @@ def batched_stream_completion_cut_before_match(
                     last_finish_reason = f"{fr}"
 
                 if len(token_buffer) >= check_every_n_tokens:
-                    # print("\n[DEBUG] Checking for matches...")
-                    # 检查 seqs 是否在 full_output 中
+                    # Check whether stop sequences appear in full_output
                     start = max(last_scan_from - (max_seq_len - 1), 0)
                     slice_text = full_output[start:]
                     for seq in stop_tokens:
@@ -231,38 +235,38 @@ def batched_stream_completion_cut_before_match(
                                 match_positions.append((seq, idx_abs))
                                 seen_matches.add((seq, idx_abs))
                             search_pos = idx_rel + len(seq)
-                    
+
                     last_scan_from = len(full_output)
-                    
+
                     if len(match_positions) >= match_limit:
                         break
-                        
 
-                    token_buffer = []  # 清空 buffer，继续流式收集
-        
+                    token_buffer = []  # Clear the buffer and continue streaming
+
         finally:
             if hasattr(response, "close"):
                 try:
                     response.close()
                 except Exception:
                     pass
-        
+
         if len(match_positions) >= match_limit:
             seq_to_cut, match_index = match_positions[match_limit - 1]
-            final_output = full_output[:match_index]  # 截断在最后一个匹配词前
+            final_output = full_output[:match_index]  # Cut before the last matched token
             finish_reason = "match_limit_reached"
             return final_output, [s for s, _ in match_positions[:match_limit]], finish_reason
-        
+
         finish_reason = last_finish_reason or "unknown"
         return full_output, [s for s, _ in match_positions], finish_reason
-        
+
     except Exception as e:
-        # 只有“上下文超长”被吞掉并用哨兵值返回；其余异常全部抛出
+        # Only swallow context-overflow errors and return a sentinel value;
+        # reclassify all other exceptions as unknown_error
         if _is_ctx_overflow_error(e):
             finish_reason = "token_max_reached"
             return "context_overflow", str(e), finish_reason
         return "unknown_error", str(e), "unknown_error"
-        #raise 
+        # raise
 
 
 def get_answer_response(tree_id, generate_prompt, sample, args):
@@ -278,14 +282,15 @@ def get_answer_response(tree_id, generate_prompt, sample, args):
 
     while True:
         question = get_answer_prompt + all_text
-        # 由于openAI的api最多支持返回30个token的prob，所以必须分组返回
+        # The OpenAI API supports returning probabilities for at most about 30 tokens,
+        # so the result must be generated in multiple chunks
         comp_resp = completion_request(
             question=question,
             args=args,
             tree_id=tree_id,
             model_id=args.model_name_or_path,
             need_get_next_token_prob=True,
-            stop_tokens=["\n", "\n\n",".","***"],
+            stop_tokens=["\n", "\n\n", ".", "***"],
             max_tokens=25,
             n_sampling=1,
             use_verify_model=True
@@ -298,14 +303,14 @@ def get_answer_response(tree_id, generate_prompt, sample, args):
         if gen_tokens < 24 or all_token_usage >= target_len:
             break
     top_probs = all_logits
-    for prob_idx,top in enumerate(top_probs):
+    for prob_idx, top in enumerate(top_probs):
         sorted_top = sorted(top.items(), key=lambda x: x[1], reverse=True)[:5]
         top_probs[prob_idx] = dict(sorted_top)
 
     return all_text, top_probs
 
 
-REQUEST='''
+REQUEST = '''
 You are given a math question, a model's boxed answer, and the ground-truth.
 If the boxed answer is mathematically correct, output True. Otherwise, output False.
 Only compare the final answer. Reply with one word: True or False.
@@ -348,50 +353,52 @@ def llm_judge_once(question: str,
                    prob_threshold: float = 0.3,
                    tree_id: int = 0):
     """
-    依据 predict_ans 与 ground_truth 调用模型做 Yes/No 判定，并计算 yes/no 概率。
-    返回: (judge, yes_prob, no_prob, chat_resp)
+    Call the model to make a True/False judgment based on predict_ans and ground_truth,
+    and compute the corresponding True/False probabilities.
+
+    Returns: (judge, yes_prob, no_prob, chat_resp)
       - judge: "True" / "False" / "Error"
-      - yes_prob/no_prob: 汇总到达阈值前的概率
-      - chat_resp: 原始响应(含 logits),用于调试/记录
+      - yes_prob/no_prob: accumulated probabilities before reaching the threshold
+      - chat_resp: raw response (including logits), used for debugging/logging
     """
-    # 依赖你上面定义的全局 REQUEST / REQUEST_INPUT
+    # Use the global REQUEST / REQUEST_INPUT defined above
     verify_text = REQUEST + REQUEST_INPUT.format(question=question,
                                                  ground_truth=ground_truth,
                                                  partial_response=partial_response)
     messages = [{"role": "user", "content": verify_text}]
 
-    # 组装请求参数（保持与你项目里一致）
+    # Build request arguments to stay consistent with the rest of the project
     kwargs = dict(
         question=messages,
         args=args,
-        tree_id=tree_id,                 # 若不需要可设为 0 或省略
+        tree_id=tree_id,
         n_sampling=1,
         timeout_sec=3600,
         need_get_next_token_prob=True,
-        next_token=["True","true","False","false"," True"," true"," False"," false"],
+        next_token=["True", "true", "False", "false", " True", " true", " False", " false"],
         max_tokens=max_tokens,
         # use_chat=False, stop_tokens=None, next_token=["Yes","No"], ...
     )
 
     try:
-        chat_resp = chat_completion_request(use_verify_model=True,**kwargs)
+        chat_resp = chat_completion_request(use_verify_model=True, **kwargs)
     except Exception as e:
-        # 调用失败一律视作 Error
+        # Any request failure is treated as Error
         return "Error", 0.0, 0.0, {"error": str(e)}
 
-    # 读取 logits 并累计 yes/no 概率
+    # Read logits and accumulate True/False probabilities
     try:
         yes_prob = 0.0
         no_prob = 0.0
         k = 0
-        # 有些实现 logits 结构：logits[采样索引][步索引] -> {token: prob}
+        # In some implementations: logits[sampling_idx][step_idx] -> {token: prob}
         steps = chat_resp["logits"][0] if "logits" in chat_resp else []
         limit = min(max_tokens, len(steps))
 
         while (k < limit) and (yes_prob + no_prob < prob_threshold):
             prob_map = dict(steps[k])
             yes_prob += prob_map.get("True", 0.0) + prob_map.get("true", 0.0) + prob_map.get(" True", 0.0) + prob_map.get(" true", 0.0)
-            no_prob  += prob_map.get("False", 0.0)  + prob_map.get(" False", 0.0) + prob_map.get("false", 0.0)  + prob_map.get(" false", 0.0)
+            no_prob += prob_map.get("False", 0.0) + prob_map.get(" False", 0.0) + prob_map.get("false", 0.0) + prob_map.get(" false", 0.0)
             k += 1
 
         if (yes_prob + no_prob) > prob_threshold:
@@ -402,7 +409,5 @@ def llm_judge_once(question: str,
         return judge, float(yes_prob), float(no_prob), chat_resp["texts"][0][0]
 
     except Exception as e:
-        # 解析失败也视作 Error
+        # Parsing failure is also treated as Error
         return "Error", 0.0, 0.0, {"error": f"parse_logits_failed: {e}"}
-
-
