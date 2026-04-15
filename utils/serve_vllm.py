@@ -12,15 +12,6 @@ import math
 
 BASE_PORT = 8000
 
-# CUDA_VISIBLE_DEVICES=0,1 \
-# python -m vllm.entrypoints.openai.api_server \
-#   --model /home/lijiakun25/models/Qwen2.5-3b-Instruct \
-#   --tensor-parallel-size 2 \
-#   --host 0.0.0.0 \
-#   --port 8000 \
-#   --max-token 32768 \
-#   --trust-remote-code
-
 
 def client_demo():
     client = OpenAI(
@@ -33,7 +24,7 @@ def client_demo():
         {"role": "user",   "content": "Please explain the continuous batching in one sentence."},
     ]
     resp = client.chat.completions.create(
-        model="/home/lijiakun25/models/Qwen2.5-3b-Instruct",
+        model="Qwen3-8b",
         messages=messages,
         temperature=0.2,
         stream=False,      
@@ -105,8 +96,6 @@ def chat_completion_request(
 
     num_of_models = args.num_of_models
     model_id = args.model_name_or_path
-    if use_verify_model and "home" not in model_id:
-        model_id = args.verify_model_name_or_path
 
     
     ports = [BASE_PORT + i for i in range(num_of_models)]
@@ -114,10 +103,6 @@ def chat_completion_request(
     base_url = random.choice(urls)
     api_key="EMPTY"
 
-    if "home" not in model_id:
-        base_url = "https://api.chatanywhere.tech/v1"
-        api_key = "sk-wQe1R9mTFuEFdlpHR6ijP1ISNSqbws6eQ35i7o1h1LVZyNmV"
-        
     client = OpenAI(
         api_key=api_key,
         base_url=base_url,
@@ -244,7 +229,7 @@ def completion_request(
     args,
     tree_id: int,
     use_chat: bool = False,
-    model_id: str = MODEL_NAME,
+    model_id: str = "",
     stop_tokens: Optional[Union[str, list]] = None,
     n_sampling: int=1,
     next_token: list[str]|None = None,
@@ -281,12 +266,6 @@ def completion_request(
     urls = [f"http://127.0.0.1:{p}/v1" for p in ports]
     base_url = random.choice(urls)
     api_key="EMPTY"
-
-    if use_verify_model and "home" not in model_id:
-        model_id = args.verify_model_name_or_path
-    if "home" not in model_id:
-        base_url = "https://api.chatanywhere.tech/v1"
-        api_key = "sk-wQe1R9mTFuEFdlpHR6ijP1ISNSqbws6eQ35i7o1h1LVZyNmV"
 
     client = OpenAI(
         api_key=api_key,

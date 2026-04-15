@@ -4,6 +4,24 @@ import argparse
 from pathlib import Path
 import json
 
+
+"""
+Output fields:
+
+- early_stop_method: name of the early stopping strategy
+- early_stops_count: number of early-stop triggers
+- early_stop_acc: accuracy under early stopping
+- early_stop_steps_count: total reasoning steps
+- early_stop_steps_avg_token_count: avg tokens per instance
+
+- no_stop_acc: accuracy without early stopping
+- no_stop_steps_cont: total steps without stopping
+- no_stop_avg_token_count: avg tokens without stopping
+
+See README for detailed explanation.
+"""
+
+
 def parse_is_true(entry):
         """
         Extract a boolean judgment from an entry:
@@ -72,13 +90,11 @@ from utils.data_loader import load_data
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
+    parser.add_argument("--model_name_or_path", type=str, default="Qwen3-8b")
     parser.add_argument("--data_name",default="math",type=str)
     args = parser.parse_args()
 
     tokenizer_model_id = args.model_name_or_path
-    if"home" not in args.model_name_or_path:
-        tokenizer_model_id = args.model_name_or_path
 
     tokenizer = AutoTokenizer.from_pretrained(
         tokenizer_model_id,
@@ -164,6 +180,7 @@ if __name__ == "__main__":
             'no_stop_steps_cont': all_steps,
             'no_stop_avg_token_count': all_avg_token_count,
         })
+        
     
     jsonl_output_path = output_path / "early_stop_diff_strategy_detailed.jsonl"
     with open(jsonl_output_path, "w", encoding="utf-8") as f:
