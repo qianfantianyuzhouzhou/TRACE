@@ -3,10 +3,10 @@ import json
 import datasets
 from datasets import load_dataset, Dataset, concatenate_datasets
 
-MATH500_DATASET_DIR = "/datasets/math/test.jsonl"
+MATH500_DATASET_DIR = "./datasets/math/test.jsonl"
 AIME24_DATASET_DIR = ""
 AIME25_DATASET_DIR = ""
-OLYMPIADBENCH_DATASET_DIR = "/datasets/olympiadbench/"
+OLYMPIADBENCH_DATASET_DIR = "./datasets/olympiadbench/"
 AMC_DATASET_DIR = ""
 GPQA_DATASET_DIR = ""
 
