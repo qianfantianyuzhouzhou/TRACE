@@ -197,26 +197,15 @@ def construct_prompt(question, model_name):
 
 
 def clear_files(data_name, model_name, args):
-    if args.data_splition > 0:
-        output_path = Path("llm_output") / f"{data_name}/{model_name}"
-        output_path.mkdir(parents=True, exist_ok=True)
-        output_file = output_path / f"split_steps_{str(args.data_splition)}.jsonl"
-        with open(output_file, "w", encoding="utf-8") as f:
-            pass
-        error_file = output_path / f"error_{str(args.data_splition)}.txt"
-        with open(error_file, "w", encoding="utf-8") as f:
-            pass
-        return output_file, error_file
-    else:
-        output_path = Path("llm_output") / f"{data_name}/{model_name}"
-        output_path.mkdir(parents=True, exist_ok=True)
-        output_file = output_path / f"split_steps.jsonl"
-        with open(output_file, "w", encoding="utf-8") as f:
-            pass
-        error_file = output_path / f"error.txt"
-        with open(error_file, "w", encoding="utf-8") as f:
-            pass
-        return output_file, error_file
+    output_path = Path("llm_output") / f"{data_name}/{model_name}"
+    output_path.mkdir(parents=True, exist_ok=True)
+    output_file = output_path / f"split_steps.jsonl"
+    with open(output_file, "w", encoding="utf-8") as f:
+        pass
+    error_file = output_path / f"error.txt"
+    with open(error_file, "w", encoding="utf-8") as f:
+        pass
+    return output_file, error_file
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
