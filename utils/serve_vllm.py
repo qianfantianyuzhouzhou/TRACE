@@ -10,14 +10,6 @@ import json
 from pathlib import Path
 import math
 
-MODEL_NAME: str           = "/home/lijiakun25/models/Qwen2.5-3b-Instruct"  # HF 仓库名或本地路径
-TENSOR_PARALLEL: int      = 2        # 用几张 GPU；1=单卡
-HOST: str                 = "0.0.0.0"  # 监听地址（局域网可访问）
-PORT: int                 = 8000     # HTTP 端口
-MAX_BATCH_TOKENS: int     = 4096     # 每个批次 token 上限
-GPU_MEM_UTIL: float | None = None    # 0–1，None 代表默认
-API_KEY: str | None        = None    # 若需鉴权填字符串；None=关闭鉴权
-
 BASE_PORT = 8000
 
 # CUDA_VISIBLE_DEVICES=0,1 \
@@ -37,14 +29,14 @@ def client_demo():
     )
 
     messages = [
-        {"role": "system", "content": "你是一位中文助手。"},
-        {"role": "user",   "content": "用一句话解释 continuous batching 的原理"},
+        {"role": "system", "content": "hello!"},
+        {"role": "user",   "content": "Please explain the continuous batching in one sentence."},
     ]
     resp = client.chat.completions.create(
         model="/home/lijiakun25/models/Qwen2.5-3b-Instruct",
         messages=messages,
         temperature=0.2,
-        stream=False,        # TRUE 可改成流式返回
+        stream=False,      
     )
 
     print(resp.choices[0].message.content)
@@ -53,12 +45,12 @@ def clean_llm_output_files(args):
     num_processes = args.max_func_call if args.max_func_call != 0 else multiprocessing.cpu_count()
 
     output_dir = Path("./llm_output")
-    output_dir.mkdir(parents=True, exist_ok=True)  # 创建目录（如果不存在）
+    output_dir.mkdir(parents=True, exist_ok=True)  
 
     for i in range(num_processes):
         file_path = output_dir / f"{i}.jsonl"
         with open(file_path, "w", encoding="utf-8") as f:
-            pass  # 打开文件并立即关闭，相当于清空或创建
+            pass 
 
 def _serialize_entry(prompt: str,
                      result: dict,
@@ -70,7 +62,6 @@ def _serialize_entry(prompt: str,
         "model_id": model_id,
         "latency_sec": round(elapsed, 3),
         "prompt": prompt,
-        # 只存储文本输出；logits 很大时可按需裁剪或去掉
         "texts": result.get("texts"),
         "logits": result.get("logits"),
     }
@@ -93,7 +84,6 @@ def chat_completion_request(
     - 自动识别 question 是字符串、字符串列表，还是 chat messages 列表
     - 与 completion_request 的返回结构保持一致
     """
-    # ---- 1) 归一化 questions -> list[ messages:list[dict] ] ----
     if isinstance(question, str):
         questions = [[{"role": "user", "content": question}]]
     elif isinstance(question,list):
@@ -103,11 +93,9 @@ def chat_completion_request(
             questions = question
     else:
         questions = question
-    # 温度与多采样逻辑保持一致
     if n_sampling > 1:
         temp = max(temp, 0.9)
 
-    # stop 列表
     if stop_tokens is None:
         stop_list: list[str] | None = None
     elif isinstance(stop_tokens, str):
@@ -115,7 +103,6 @@ def chat_completion_request(
     else:
         stop_list = list(stop_tokens)
 
-    # 多模型本地路由与客户端
     num_of_models = args.num_of_models
     model_id = args.model_name_or_path
     if use_verify_model and "home" not in model_id:
@@ -156,45 +143,35 @@ def chat_completion_request(
     tokens_logits_out: list | None = None
     usage = None
 
-    # ---- 2) 需要 next-token 概率的分支 ----
     if need_get_next_token_prob:
-        # 说明：
-        # 1) 并非所有兼容实现都在 chat 端点支持 logprobs/top_logprobs
-        # 2) 这里先尝试 chat 的 logprobs；失败再降级到 completions（把 messages 拼接）
         logits_out = []
         tokens_logits_out = []
         texts_out = []
 
         for messages in questions:
-            # 优先尝试 chat 端点的 logprobs（若你的后端支持）
-            # try:
             resp = _call_with_retry(
                 dict(
                     model=model_id,
                     messages=messages,
                     max_tokens=max_tokens,
-                    temperature=0.0,       # 拿分布
+                    temperature=0.0,    
                     n=1,
                     stop=stop_list,
-                    logprobs=True,         # 关键：需要后端支持
+                    logprobs=True,      
                     top_logprobs=max(20, 1)
                 )
             )
             choice = resp.choices[0]
-            # 某些实现为 choice.logprobs.content[0].top_logprobs
             lp = choice.logprobs
 
-    # 统一抽取三个并行列表：tokens, token_logprobs, top_dict（每个位置一个 top 字典）
             tokens = []
             token_logprobs = []
             top_dict = []
 
             if lp and getattr(lp, "content", None):
-                # ✅ chat.completions 正常结构
                 for c in lp.content:  # c: ContentLogprob
                     tokens.append(c.token)
                     token_logprobs.append(c.logprob)
-                    # c.top_logprobs: List[TopLogprob] -> 转成 {token: logprob}
                     if isinstance(c.top_logprobs, list):
                         td = {}
                         for t in c.top_logprobs:
@@ -205,7 +182,6 @@ def chat_completion_request(
                             td[tok] = logp
                         top_dict.append(td)
                     else:
-                        # 兼容某些实现可能直接给 dict
                         top_dict.append(c.top_logprobs or {})
 
             elif lp and getattr(lp, "top_logprobs", None):
