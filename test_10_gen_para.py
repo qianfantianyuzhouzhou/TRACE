@@ -1,5 +1,5 @@
 from tqdm import tqdm
-from utils.parse import parse_ground_truth,parse_question
+from utils.parse import parse_ground_truth, parse_question
 from utils.strip_string import extract_answer
 from utils.grader import math_equal
 from utils.data_loader import load_data
@@ -10,7 +10,7 @@ import json
 from threading import Lock
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import copy
-from test_10_tools import (
+from llm_tools import (
     batched_stream_completion_cut_before_match,
     get_answer_response,
     llm_judge_once,
@@ -18,10 +18,11 @@ from test_10_tools import (
 from utils.confidence_calculate import certainty_from_choice
 
 file_lock = Lock()
+
 def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, output_file, error_file):
     """
-    每个样本在自己的线程里处理，并在产生 row 时立即写入文件。
-    这样同一题目的 step 写入顺序与生成顺序一致。
+    Process each sample in its own thread and write rows to the output file immediately.
+    This ensures that the step order for the same question remains consistent with the generation order.
     """
     generate_step_list = []
     cnt = 0
@@ -30,7 +31,7 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
     gen_prompt = sample[1]
 
     step_rows = []
-    
+
     early_stop_reason = ""
     early_stop_dict = {}
 
@@ -48,26 +49,35 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
                 with open(error_file, "a", encoding="utf-8") as f:
                     f.write(f"question: {i}, error type: {stop_matches}\n")
 
-            with open(error_file, "a", encoding="utf-8") as f:
-                f.write(json.dumps({
-                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
-                    "tree_id": i, "n_of_samplings": n_of_sampling,
-                    "question": sample[0], "gt_ans": sample[2],
-                    "model_id": args.model_name_or_path,
-                    "status": "context_overflow", "detail": stop_matches
-                }, ensure_ascii=False) + "\n")
-            break
+            with file_lock:
+                with open(error_file, "a", encoding="utf-8") as f:
+                    f.write(json.dumps({
+                        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+                        "tree_id": i,
+                        "n_of_samplings": n_of_sampling,
+                        "question": sample[0],
+                        "gt_ans": sample[2],
+                        "model_id": args.model_name_or_path,
+                        "status": "context_overflow",
+                        "detail": stop_matches
+                    }, ensure_ascii=False) + "\n")
+                break
 
         if stop_matches and stop_matches[-1] == "</think>":
             cut_resp += stop_matches[-1]
-        
+
         generate_step_list.append(cut_resp)
         generated_output = "".join(gen_step for gen_step in generate_step_list)
         gen_prompt = sample[1] + generated_output
-        ans_resp_text, ans_resp_logits = get_answer_response(tree_id=i, generate_prompt=gen_prompt, sample=sample, args=args)
+        ans_resp_text, ans_resp_logits = get_answer_response(
+            tree_id=i,
+            generate_prompt=gen_prompt,
+            sample=sample,
+            args=args
+        )
 
         my_confidence = certainty_from_choice(ans_resp_logits)
-        
+
         llm_judge_partial_sol = "*** We can get the question's Final Answer: \\boxed" + ans_resp_text
         new_ans = extract_answer(llm_judge_partial_sol, data_name=data_name)
         is_equal = math_equal(new_ans, sample[2])
@@ -80,19 +90,17 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
         )
         llm_judge_equal_print = llm_judge_equal[:3]
         print(
-            f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={my_confidence:.4f}, is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
+            f"[Q{i} Solution{n_of_sampling} step{cnt}] confidence={my_confidence:.4f}, "
+            f"is_equal={is_equal}, llm_judge_equal={llm_judge_equal_print}, "
             f"new_ans={new_ans}, gt_ans={sample[2]}"
         )
-        # print(top_probs)
         answer_list.append(new_ans)
         confidence_list.append(my_confidence)
-
-        # print(f"[Q{i} Solution{n_of_sampling} step{cnt}] early stop {early_stop_reason}")
 
         step_row = {
             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
             "tree_id": i,
-            "n_of_samplings":n_of_sampling,
+            "n_of_samplings": n_of_sampling,
             "question": sample[0],
             "gt_ans": sample[2],
             "stop_matches": stop_matches,
@@ -104,62 +112,58 @@ def process_one_sample(i, n_of_sampling, sample, args, stop_seqs, data_name, out
             "is_equal": is_equal,
             "llm_judge_equal": llm_judge_equal,
             "model_id": args.model_name_or_path,
-            "pre_step_answer": copy.deepcopy(answer_list), 
+            "pre_step_answer": copy.deepcopy(answer_list),
             "pre_step_confidence": copy.deepcopy(confidence_list),
             "batch_finish_reason": batch_finish_reason,
         }
         step_rows.append(step_row)
 
-        # 答案频率 + confidence 动态
-        # 停止条件：
-        # score(a) = α * freq(a) + (1 - α) * avgConf(a)
-        # 若存在答案 a 满足 score(a) > threshold 则 early stop
+        # Dynamic stopping based on answer frequency and confidence.
+        # Stopping criterion:
+        # score(a) = alpha * freq(a) + (1 - alpha) * avgConf(a)
+        # If there exists an answer a such that score(a) > threshold,
+        # record an early-stop signal.
 
-        if len(step_rows) >= 2:
-            k_list = [4, 5, 6, 7, 8]  # 窗口大小
-            alpha_list = [0.3, 0.5, 0.7]  # 频率的权重
-            threshold_list = [0.7, 0.8, 0.9]  # 分数阈值
+        if len(step_rows) >= args.k:
+            k = args.k
+            alpha = args.alpha
+            threshold = args.threshold
 
-            for k in k_list:
-                if len(step_rows) >= k:
-                    recent_rows = step_rows[-k:]
-                    answers = [row.get("answer") for row in recent_rows]
-                    confs = [row.get("my_confidence", 0) for row in recent_rows]
+            recent_rows = step_rows[-k:]
+            answers = [row.get("answer") for row in recent_rows]
+            confs = [row.get("my_confidence", 0.0) for row in recent_rows]
 
-                    # 统计：答案 -> (频率, 平均confidence)
-                    stats = {}  # { ans : {"freq": x, "conf_sum": y} }
+            stats = {}
+            for ans, conf in zip(answers, confs):
+                if ans not in stats:
+                    stats[ans] = {"freq": 0, "conf_sum": 0.0}
+                stats[ans]["freq"] += 1
+                stats[ans]["conf_sum"] += conf
 
-                    for ans, conf in zip(answers, confs):
-                        if ans not in stats:
-                            stats[ans] = {"freq": 0, "conf_sum": 0.0}
-                        stats[ans]["freq"] += 1
-                        stats[ans]["conf_sum"] += conf
+            for ans, st in stats.items():
+                freq = st["freq"] / k
+                avg_conf = st["conf_sum"] / st["freq"]
+                score = alpha * freq + (1 - alpha) * avg_conf
 
-                    # 遍历每个出现过的答案，计算 score
-                    for ans, st in stats.items():
-                        freq = st["freq"] / k
-                        avg_conf = st["conf_sum"] / st["freq"]
+                if score >= threshold:
+                    early_stop_step = len(step_rows) - 1
+                    early_stop_reason = (
+                        f"ans_freq_conf_score_over_{threshold}"
+                        f"_k{k}_alpha{alpha}"
+                    )
+                    if early_stop_reason not in early_stop_dict:
+                        early_stop_dict[early_stop_reason] = early_stop_step
 
-                        for alpha in alpha_list:
-                            score = alpha * freq + (1 - alpha) * avg_conf
-
-                            for threshold in threshold_list:
-                                if score >= threshold:
-                                    early_stop_step = len(step_rows) - 1
-                                    early_stop_reason = (
-                                        f"ans_freq_conf_score_over_{threshold}"
-                                        f"_k{k}_alpha{alpha}"
-                                    )
-                                    if early_stop_reason not in early_stop_dict:
-                                        early_stop_dict[early_stop_reason] = early_stop_step
-        
         step_row["early_stop_dict"] = copy.deepcopy(early_stop_dict)
 
-        print(f"[Q{i} Solution{n_of_sampling} step{cnt}] len of stop is {len(stop_matches)}, batch_finish_reason is {batch_finish_reason}")
+        print(
+            f"[Q{i} Solution{n_of_sampling} step{cnt}] "
+            f"len of stop is {len(stop_matches)}, batch_finish_reason is {batch_finish_reason}"
+        )
         cnt += 1
         if len(stop_matches) < args.match_limit and batch_finish_reason != "length":
             break
-        
+
     with file_lock:
         with open(output_file, "a", encoding="utf-8") as f:
             f.write(json.dumps(step_rows, ensure_ascii=False) + "\n")
@@ -179,7 +183,12 @@ def construct_prompt(question, model_name):
         context = input_template.format(input=question)
         full_prompt = context + "<think>\n"
     elif "Llama" in model_name or "llama" in model_name:
-        request = "<|im_start|>user\n{input}\nYou are an expert in this topic.Think about the problem internally.Then output A short explanation. and put your final answer within \\boxed{{}}.<|im_end|>\n<|im_start|>assistant\n"
+        request = (
+            "<|im_start|>user\n{input}\n"
+            "You are an expert in this topic.Think about the problem internally."
+            "Then output A short explanation. and put your final answer within \\boxed{{}}."
+            "<|im_end|>\n<|im_start|>assistant\n"
+        )
         full_prompt = request.format(input=question)
         input_template = request
         full_prompt = input_template.format(input=question)
@@ -199,13 +208,14 @@ def construct_prompt(question, model_name):
 def clear_files(data_name, model_name, args):
     output_path = Path("llm_output") / f"{data_name}/{model_name}"
     output_path.mkdir(parents=True, exist_ok=True)
-    output_file = output_path / f"split_steps.jsonl"
+    output_file = output_path / "split_steps.jsonl"
     with open(output_file, "w", encoding="utf-8") as f:
         pass
-    error_file = output_path / f"error.txt"
+    error_file = output_path / "error.txt"
     with open(error_file, "w", encoding="utf-8") as f:
         pass
     return output_file, error_file
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -214,24 +224,27 @@ if __name__ == "__main__":
     parser.add_argument("--max_generate_workers", type=int, default=16)
     parser.add_argument("--model_name_or_path", type=str, required=True)
     parser.add_argument("--verify_model_name_or_path", type=str, required=True)
-    parser.add_argument("--data_name",default="aime25",type=str)
-    parser.add_argument("--n_samplings",default=1,type=int)
+    parser.add_argument("--data_name", default="aime25", type=str)
+    parser.add_argument("--n_samplings", default=1, type=int)
     parser.add_argument("--match_limit", default=7, type=int)
+    parser.add_argument("--k", type=int, default=5)
+    parser.add_argument("--alpha", type=float, default=0.7)
+    parser.add_argument("--threshold", type=float, default=0.8)
     args = parser.parse_args()
 
-    examples = load_data(data_name=args.data_name,data_path="")
-    # examples = examples.select(range(min(len(examples),30)))
+    examples = load_data(data_name=args.data_name, data_path="")
+    # examples = examples.select(range(min(len(examples), 30)))
     data_name = args.data_name
     model_name = args.model_name_or_path.strip("/").split("/")[-1]
 
     samples = []
-    for local_i,example in enumerate(tqdm(examples,total=len(examples),disable=False)):
+    for local_i, example in enumerate(tqdm(examples, total=len(examples), disable=False)):
         question = parse_question(example, data_name)
         gt_cot, gt_ans = parse_ground_truth(example, data_name)
-        prompt = construct_prompt(question=question,model_name=model_name)
+        prompt = construct_prompt(question=question, model_name=model_name)
         samples.append((question, prompt, gt_ans, gt_cot, local_i))
 
-    stop_seqs = ["Wait","But","Let me think","</think>", "Alternatively"]
+    stop_seqs = ["Wait", "But", "Let me think", "</think>", "Alternatively"]
     output_file, error_file = clear_files(data_name=data_name, model_name=model_name, args=args)
 
     max_workers = max(1, int(args.max_generate_workers) * int(args.num_of_models))
