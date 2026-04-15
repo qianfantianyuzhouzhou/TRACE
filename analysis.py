@@ -96,18 +96,17 @@ if __name__ == "__main__":
     parser.add_argument("--max_func_call", type=int, default=1)
     parser.add_argument("--debug", type=bool, default=False)
     parser.add_argument("--max_generate_workers", type=int, default=16)
-    parser.add_argument("--model_name_or_path", type=str, default="gemini-2.5-flash-nothinking")
-    parser.add_argument("--verify_model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
+    parser.add_argument("--model_name_or_path", type=str, default="/home/lijiakun25/models/Qwen3-8b")
     parser.add_argument("--data_name",default="math",type=str)
     args = parser.parse_args()
 
     tokenizer_model_id = args.model_name_or_path
     if"home" not in args.model_name_or_path:
-        tokenizer_model_id = args.verify_model_name_or_path
+        tokenizer_model_id = args.model_name_or_path
 
     tokenizer = AutoTokenizer.from_pretrained(
         tokenizer_model_id,
-        trust_remote_code=True,  # Qwen 系列一般要这个
+        trust_remote_code=True,
     )
 
     examples = load_data(data_name=args.data_name,data_path="")
